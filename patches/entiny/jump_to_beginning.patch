@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:41 +0200
+Subject: add a toggle that adds a jump to the beginning button to the chat calendar
+
+---
+ Telegram/CMakeLists.txt                                   | 2 ++
+ Telegram/Resources/langs/lang.strings                     | 2 ++
+ Telegram/SourceFiles/window/window_session_controller.cpp | 8 +++++++-
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1024,6 +1024,8 @@ PRIVATE
+     editor/video/video_timeline_seeker.h
+     editor/video_item_timeline.cpp
+     editor/video_item_timeline.h
++    entiny/calendar/entiny_jump_to_beginning.cpp
++    entiny/calendar/entiny_jump_to_beginning.h
+     entiny/chats/entiny_chats.cpp
+     entiny/chats/entiny_chats.h
+     entiny/chats/entiny_local_hide.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -551,6 +551,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_linked_channel" = "Linked channel in group profiles";
+ "lng_entiny_open_by_id" = "Find chats by numeric ID";
+ "lng_entiny_create_supergroup" = "Create new groups as supergroups";
++"lng_entiny_jump_to_beginning" = "Calendar button to jump to the start";
++"lng_entiny_calendar_beginning" = "To the start";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/add_contact_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/star_gift_auction_box.h"
++#include "entiny/calendar/entiny_jump_to_beginning.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "window/window_chat_preview.h"
+@@ -3274,16 +3275,21 @@ void SessionController::showCalendar(ShowCalendarDescriptor &&descriptor) {
+ 		}
+ 	};
+ 	const auto requireImage = !!searchCalendarResult.customJump;
++	auto beginning = ::Entiny::Calendar::JumpToBeginning(
++		jump,
++		selectionChanged,
++		!requireImage);
+ 	show(Box<Ui::CalendarBox>(Ui::CalendarBoxArgs{
+ 		.month = highlighted,
+ 		.highlighted = highlighted,
+ 		.callback = searchCalendarResult.customJump
+ 			? std::move(searchCalendarResult.customJump)
+ 			: jump,
++		.finalize = std::move(beginning.finalize),
+ 		.minDate = minPeerDate,
+ 		.maxDate = maxPeerDate,
+ 		.allowsSelection = history->peer->isUser(),
+-		.selectionChanged = selectionChanged,
++		.selectionChanged = std::move(beginning.selectionChanged),
+ 		.dynamicImageForDate = std::move(searchCalendarResult.factory),
+ 		.requireImage = requireImage,
+ 	}));

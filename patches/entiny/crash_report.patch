@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:52 +0200
+Subject: add an optional report window after a crash and an optional automatic restart
+
+---
+ Telegram/CMakeLists.txt                   | 2 ++
+ Telegram/Resources/langs/lang.strings     | 6 ++++++
+ Telegram/SourceFiles/core/application.cpp | 2 ++
+ Telegram/SourceFiles/core/launcher.cpp    | 4 ++++
+ 4 files changed, 14 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1046,6 +1046,8 @@ PRIVATE
+     entiny/confirm/entiny_confirm.h
+     entiny/confirm/entiny_confirm_reaction.cpp
+     entiny/confirm/entiny_confirm_reaction.h
++    entiny/crash/entiny_crash.cpp
++    entiny/crash/entiny_crash.h
+     entiny/datacenter/entiny_datacenter.cpp
+     entiny/datacenter/entiny_datacenter.h
+     entiny/deleted/entiny_deleted.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -565,6 +565,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_order_settings_rows" = "Settings screen";
+ "lng_entiny_order_about" = "Drag an icon to move a row, turn a row off to hide it.";
+ "lng_entiny_order_reset" = "Reset";
++"lng_entiny_crash_report" = "Report after a crash";
++"lng_entiny_crash_restart" = "Restart after a crash";
++"lng_entiny_crash_title" = "entinyGram crashed last time";
++"lng_entiny_crash_text" = "Sorry about that. You can send the crash log to the developer to help fix it.";
++"lng_entiny_crash_show" = "Show files";
++"lng_entiny_crash_copy" = "Copy log";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/platform/base_platform_last_input.h"
+ #include "base/platform/base_platform_info.h"
+ #include "base/platform/base_platform_process.h"
++#include "entiny/crash/entiny_crash.h"
+ #include "platform/platform_specific.h"
+ #include "platform/platform_integration.h"
+ #include "history/history.h"
+@@ -454,6 +455,7 @@ void Application::run() {
+ 
+ 	DEBUG_LOG(("Application Info: showing."));
+ 	_lastActivePrimaryWindow->finishFirstShow();
++	::Entiny::Crash::ShowPending(_lastActivePrimaryWindow);
+ 
+ 	if (!_lastActivePrimaryWindow->locked() && cStartToSettings()) {
+ 		_lastActivePrimaryWindow->showSettings();
+diff --git a/Telegram/SourceFiles/core/launcher.cpp b/Telegram/SourceFiles/core/launcher.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/launcher.cpp
++++ b/Telegram/SourceFiles/core/launcher.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "core/launcher.h"
+ 
++#include "entiny/crash/entiny_crash.h"
+ #include "platform/platform_launcher.h"
+ #include "platform/platform_specific.h"
+ #include "base/options.h"
+@@ -390,6 +391,8 @@ int Launcher::exec() {
+ 		return psFixPrevious();
+ 	}
+ 
++	::Entiny::Crash::WaitPrevious();
++
+ 	// Before Logs::start(), which is where the working directory gets
+ 	// chosen: a translocated bundle never sees its TelegramForcePortable.
+ 	if (!Platform::CheckAppTranslocation()) {
+@@ -399,6 +402,7 @@ int Launcher::exec() {
+ 	// Must be started before Platform is started.
+ 	Logs::start();
+ 	base::options::init(cWorkingDir() + "tdata/experimental_options.json");
++	::Entiny::Crash::Install();
+ 
+ 	// Must be called after options are inited.
+ 	initHighDpi();

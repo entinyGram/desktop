@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:23 +0200
+Subject: add a toggle that hides the stories tab in profiles
+
+---
+ Telegram/Resources/langs/lang.strings                       | 1 +
+ .../info/profile/info_profile_shared_media_classic.cpp      | 3 ++-
+ .../info/profile/tabs/adapters/info_profile_tab_stories.cpp | 6 +++++-
+ 3 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -523,6 +523,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_disable_chat_themes" = "Chat themes and wallpapers";
+ "lng_entiny_hide_folder_counters" = "Folder unread counters";
+ "lng_entiny_hide_hashtags" = "Hashtag suggestions";
++"lng_entiny_hide_stories_tab" = "Stories tab in profiles";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_saved_sublist.h"
+ #include "data/data_session.h"
+ #include "data/data_stories_ids.h"
++#include "entiny/config/entiny_config.h"
+ #include "data/data_user.h"
+ #include "data/stickers/data_custom_emoji.h"
+ #include "history/view/history_view_chat_section.h"
+@@ -300,7 +301,7 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
+ 	const auto addStoriesButton = [&](
+ 			not_null<PeerData*> peer,
+ 			const style::icon &icon) {
+-		if (peer->isChat()) {
++		if (peer->isChat() || ::Entiny::Config::HideStoriesTab.current()) {
+ 			return;
+ 		}
+ 		auto result = AddStoriesButton(
+diff --git a/Telegram/SourceFiles/info/profile/tabs/adapters/info_profile_tab_stories.cpp b/Telegram/SourceFiles/info/profile/tabs/adapters/info_profile_tab_stories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/tabs/adapters/info_profile_tab_stories.cpp
++++ b/Telegram/SourceFiles/info/profile/tabs/adapters/info_profile_tab_stories.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "data/data_stories.h"
+ #include "data/data_stories_ids.h"
++#include "entiny/config/entiny_config.h"
+ #include "info/info_controller.h"
+ #include "info/media/info_media_list_widget.h"
+ #include "info/stories/info_stories_common.h"
+@@ -157,7 +158,10 @@ MediaTabDescriptor MakeStoriesTabDescriptor(not_null<PeerData*> peer) {
+ 		.title = (peer->isChannel()
+ 			? tr::lng_media_type_posts(tr::marked)
+ 			: tr::lng_media_type_stories(tr::marked)),
+-		.shown = StoriesCountValue(peer) | rpl::map(_1 > 0),
++		.shown = rpl::combine(
++			StoriesCountValue(peer),
++			::Entiny::Config::HideStoriesTab.value()
++		) | rpl::map(_1 > 0 && !_2),
+ 		.factory = [](MediaTabContext context) {
+ 			return std::make_unique<StoriesTabAdapter>(std::move(context));
+ 		},

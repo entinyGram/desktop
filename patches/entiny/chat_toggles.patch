@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:51 +0200
+Subject: add switches that stop link previews from being attached and show stock playback, unread order and profile id options in the entinyGram settings
+
+---
+ Telegram/Resources/langs/lang.strings                      | 7 +++++++
+ Telegram/SourceFiles/apiwrap.cpp                           | 3 +++
+ .../view/controls/history_view_webpage_processor.cpp       | 6 ++++++
+ 3 files changed, 16 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -446,6 +446,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_chats_skip_confirm" = "Open links without confirmation";
+ "lng_entiny_chats_hide_greeting" = "Hide the greeting sticker";
+ "lng_entiny_chats_about" = "Rounding affects views, replies and reactions. Links with suspicious characters still ask before opening. Reopen the chat or restart the app to apply changes.";
++"lng_entiny_chats_messages" = "Messages";
++"lng_entiny_chats_list" = "Chat list";
++"lng_entiny_chats_profiles" = "Profiles";
++"lng_entiny_chats_no_previews" = "Don't attach link previews";
++"lng_entiny_chats_stop_autoplay" = "Don't play the next track or voice message";
++"lng_entiny_chats_unread_top" = "Keep unmuted unread chats on top";
++"lng_entiny_chats_peer_id" = "Show IDs in profiles";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_chat_filters.h"
+ #include "data/data_histories.h"
+ #include "data/data_history_messages.h"
++#include "entiny/chats/entiny_chats.h"
+ #include "entiny/ghost/entiny_ghost.h"
+ #include "core/core_cloud_password.h"
+ #include "core/application.h"
+@@ -4893,6 +4894,8 @@ void ApiWrap::sendMessage(
+ 			mediaFlags |= MTPmessages_SendMedia::Flag::f_reply_to;
+ 		}
+ 		const auto ignoreWebPage = message.webPage.removed
++			|| (::Entiny::Chats::DisablesLinkPreviews()
++				&& !message.webPage.manual)
+ 			|| (exactWebPage && !isLast);
+ 		const auto manualWebPage = exactWebPage
+ 			&& !ignoreWebPage
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_file_origin.h"
+ #include "data/data_session.h"
+ #include "data/data_web_page.h"
++#include "entiny/chats/entiny_chats.h"
+ #include "history/history.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+@@ -369,6 +370,11 @@ void WebpageProcessor::checkPreview() {
+ 		return;
+ 	} else if (_draft.manual) {
+ 		return;
++	} else if (!_draft.id
++		&& !_parsedLinks.empty()
++		&& ::Entiny::Chats::DisablesLinkPreviews()) {
++		apply({ .removed = true });
++		return;
+ 	} else if (_links == _parsedLinks) {
+ 		return;
+ 	}

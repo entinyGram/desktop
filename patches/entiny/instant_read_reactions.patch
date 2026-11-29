@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:43 +0200
+Subject: add a setting that makes a right click on the reactions jump button mark all reactions as read without the menu. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings   |  1 +
+ Telegram/SourceFiles/menu/menu_send.cpp | 20 ++++++++++++++++++--
+ 2 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -480,6 +480,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_post_silently" = "Post without notifications";
+ "lng_entiny_post_notify" = "Notify subscribers about posts";
+ "lng_entiny_disable_set_reactions" = "Disable setting reactions";
++"lng_entiny_instant_read_reactions" = "Instantly mark reactions as read";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/menu/menu_send.cpp b/Telegram/SourceFiles/menu/menu_send.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_send.cpp
++++ b/Telegram/SourceFiles/menu/menu_send.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "menu/menu_send.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "menu/menu_checked_action.h"
+ 
+ #include "api/api_common.h"
+@@ -928,7 +929,8 @@ void SetupReadAllMenu(
+ 		not_null<Ui::RpWidget*> button,
+ 		Fn<Data::Thread*()> currentThread,
+ 		const QString &text,
+-		Fn<void(not_null<Data::Thread*>, Fn<void()>)> sendReadRequest) {
++		Fn<void(not_null<Data::Thread*>, Fn<void()>)> sendReadRequest,
++		const ::Entiny::Toggle *instantly = nullptr) {
+ 	using Entries = base::flat_set<base::weak_ptr<Data::Thread>>;
+ 	const auto menu = std::make_shared<base::unique_qptr<Ui::PopupMenu>>();
+ 	const auto sentForEntries = std::make_shared<Entries>();
+@@ -937,6 +939,15 @@ void SetupReadAllMenu(
+ 		if (!thread) {
+ 			return;
+ 		}
++		if (instantly && instantly->current()) {
++			const auto strong = thread.get();
++			if (strong && sentForEntries->emplace(thread).second) {
++				sendReadRequest(strong, [=] {
++					sentForEntries->remove(thread);
++				});
++			}
++			return;
++		}
+ 		*menu = base::make_unique_q<Ui::PopupMenu>(
+ 			button,
+ 			st::popupMenuWithIcons);
+@@ -1047,7 +1058,12 @@ void SetupUnreadReactionsMenu(
+ 			Fn<void()> done) {
+ 		sendOne(base::make_weak(thread), std::move(done), sendOne);
+ 	};
+-	SetupReadAllMenu(button, currentThread, text, sendRequest);
++	SetupReadAllMenu(
++		button,
++		currentThread,
++		text,
++		sendRequest,
++		&::Entiny::Config::InstantReadReactions);
+ }
+ 
+ void SetupUnreadPollVotesMenu(

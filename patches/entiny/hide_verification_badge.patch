@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:56 +0200
+Subject: adds a switch that hides verification icons given by third party organizations, the official verified check stays.
+
+---
+ Telegram/Resources/langs/lang.strings                 | 1 +
+ Telegram/SourceFiles/boxes/peers/verify_peers_box.cpp | 9 ++++++++-
+ Telegram/SourceFiles/data/data_peer.cpp               | 4 ++++
+ 3 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -494,6 +494,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_similar_tab" = "Similar channels and bots tab";
+ "lng_entiny_hide_psa" = "Public service announcement chat";
+ "lng_entiny_hide_premium_stickers" = "Locked Premium stickers";
++"lng_entiny_hide_verification_badge" = "Organization verification badge";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/peers/verify_peers_box.cpp b/Telegram/SourceFiles/boxes/peers/verify_peers_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/peers/verify_peers_box.cpp
++++ b/Telegram/SourceFiles/boxes/peers/verify_peers_box.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ #include "boxes/peer_list_controllers.h"
+ #include "chat_helpers/message_field.h"
++#include "data/data_channel.h"
+ #include "data/data_user.h"
+ #include "history/history.h"
+ #include "main/main_app_config.h"
+@@ -108,7 +109,13 @@ Main::Session &Controller::session() const {
+ 
+ void Controller::rowClicked(gsl::not_null<PeerListRow*> row) {
+ 	const auto peer = row->peer();
+-	const auto details = peer->botVerifyDetails();
++	const auto user = peer->asUser();
++	const auto channel = peer->asChannel();
++	const auto details = user
++		? user->botVerifyDetails()
++		: channel
++		? channel->botVerifyDetails()
++		: nullptr;
+ 	const auto already = details && (details->botId == peerToUser(_bot->id));
+ 	if (already) {
+ 		confirmRemove(peer);
+diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_peer.cpp
++++ b/Telegram/SourceFiles/data/data_peer.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_cloud_themes.h"
+ #include "base/unixtime.h"
+ #include "base/crc32hash.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "apiwrap.h"
+ #include "api/api_chat_participants.h"
+@@ -1677,6 +1678,9 @@ void PeerData::setStoriesHidden(bool hidden) {
+ }
+ 
+ Ui::BotVerifyDetails *PeerData::botVerifyDetails() const {
++	if (::Entiny::Config::HideVerificationBadge.current()) {
++		return nullptr;
++	}
+ 	if (const auto user = asUser()) {
+ 		return user->botVerifyDetails();
+ 	} else if (const auto channel = asChannel()) {

@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:39 +0200
+Subject: remember previous text versions of edited messages in memory and show them from the message menu.
+
+---
+ Telegram/CMakeLists.txt                                   | 2 ++
+ Telegram/Resources/langs/lang.strings                     | 3 +++
+ Telegram/SourceFiles/history/history_inner_widget.cpp     | 8 ++++++++
+ Telegram/SourceFiles/history/history_item.cpp             | 5 +++++
+ Telegram/SourceFiles/history/history_item.h               | 5 +++++
+ .../history/view/history_view_context_menu.cpp            | 8 ++++++++
+ 6 files changed, 31 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1040,6 +1040,8 @@ PRIVATE
+     entiny/datacenter/entiny_datacenter.h
+     entiny/deleted/entiny_deleted.cpp
+     entiny/deleted/entiny_deleted.h
++    entiny/edits/entiny_edits.cpp
++    entiny/edits/entiny_edits.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
+     entiny/gifts/entiny_gifts.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -500,6 +500,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_quote_protected" = "Quote protected messages in other chats";
+ "lng_entiny_quote_to_chat" = "Quote in another chat";
+ "lng_entiny_keep_deleted" = "Keep deleted messages";
++"lng_entiny_keep_edit_history" = "Keep edit history";
++"lng_entiny_edit_history" = "Edit history";
++"lng_entiny_edit_history_no_text" = "No text";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
+ #include "entiny/chats/entiny_local_hide.h"
++#include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/history_item_helpers.h"
+@@ -3913,6 +3914,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 				: HistoryView::SelectedQuote()));
+ 	}
+ 
++	if (isUponSelected != 2 && isUponSelected != -2) {
++		::Entiny::Edits::AddAction(
++			_menu.get(),
++			_controller,
++			_dragStateItem);
++	}
++
+ 	if (_dragStateItem) {
+ 		const auto view = viewByItem(_dragStateItem);
+ 		const auto textItem = view ? view->textItem() : _dragStateItem;
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_transcribes.h"
+ #include "entiny/chats/entiny_chats.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+@@ -2088,6 +2089,7 @@ void HistoryItem::returnSavedMedia() {
+ 	_media = std::move(data->media);
+ 	setText(data->text);
+ 	clearSavedMedia();
++	::Entiny::Edits::Restored(this);
+ 	if (wasGrouped) {
+ 		history()->owner().groups().refreshMessage(this, true);
+ 	} else {
+@@ -2448,6 +2450,7 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
+ 		return;
+ 	}
+ 	history()->session().ephemeralMessages().revertAnchored(this);
++	auto entinyWas = ::Entiny::Edits::Snapshot(this);
+ 
+ 	int keyboardTop = -1;
+ 	//if (!pendingResize()) {// #TODO edit bot message
+@@ -2611,6 +2614,8 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
+ 		history()->owner().groups().unregisterMessage(this);
+ 	}
+ 
++	::Entiny::Edits::Remember(this, std::move(entinyWas));
++
+ 	finishEdition(keyboardTop);
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/history_item.h b/Telegram/SourceFiles/history/history_item.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.h
++++ b/Telegram/SourceFiles/history/history_item.h
+@@ -82,6 +82,10 @@ namespace Iv {
+ struct RichPage;
+ } // namespace Iv
+ 
++namespace Entiny::Edits {
++struct Versions;
++} // namespace Entiny::Edits
++
+ namespace Ui {
+ struct ColorCollectible;
+ } // namespace Ui
+@@ -686,6 +690,7 @@ public:
+ 	[[nodiscard]] QString fromRank() const;
+ 
+ 	MsgId id;
++	std::shared_ptr<::Entiny::Edits::Versions> entinyEdits;
+ 	bool entinyDeleted = false;
+ 
+ private:
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/unixtime.h"
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+@@ -1957,6 +1958,13 @@ void FillContextMenuItems(
+ 			request.item);
+ 	}
+ 
++	if (request.selectedItems.empty()) {
++		::Entiny::Edits::AddAction(
++			result,
++			list->controller(),
++			request.item);
++	}
++
+ 	const auto wasAmount = result->actions().size();
+ 	if (const auto textItem = view ? view->textItem() : item) {
+ 		AddEmojiPacksAction(

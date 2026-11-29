@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:41 +0200
+Subject: add a setting that asks before opening an unread story while ghost mode is not hiding story views. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                           | 2 ++
+ Telegram/Resources/langs/lang.strings             | 3 +++
+ Telegram/SourceFiles/window/window_controller.cpp | 4 ++++
+ 3 files changed, 9 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1044,6 +1044,8 @@ PRIVATE
+     entiny/edits/entiny_edits.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
++    entiny/ghost/entiny_story_alert.cpp
++    entiny/ghost/entiny_story_alert.h
+     entiny/gifts/entiny_gifts.cpp
+     entiny/gifts/entiny_gifts.h
+     entiny/hide/entiny_hide.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -503,6 +503,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_keep_edit_history" = "Keep edit history";
+ "lng_entiny_edit_history" = "Edit history";
+ "lng_entiny_edit_history_no_text" = "No text";
++"lng_entiny_story_alert" = "Ask before opening unread stories";
++"lng_entiny_story_alert_text" = "Ghost mode is not hiding this view. Open the story anyway?";
++"lng_entiny_story_alert_open" = "Open";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/window/window_controller.cpp b/Telegram/SourceFiles/window/window_controller.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_controller.cpp
++++ b/Telegram/SourceFiles/window/window_controller.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_updates.h"
+ #include "core/application.h"
+ #include "core/click_handler_types.h"
++#include "entiny/ghost/entiny_story_alert.h"
+ #include "export/export_manager.h"
+ #include "ui/platform/ui_platform_window.h"
+ #include "platform/platform_window_title.h"
+@@ -645,6 +646,9 @@ Window::Columns &Controller::columns() const {
+ }
+ 
+ void Controller::openInMediaView(Media::View::OpenRequest &&request) {
++	if (::Entiny::Ghost::HoldsStory(request)) {
++		return;
++	}
+ 	_openInMediaViewRequests.fire(std::move(request));
+ }
+ 

@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:18 +0200
+Subject: add a toggle that hides the bot menu and commands button in the message field
+
+---
+ Telegram/Resources/langs/lang.strings                    | 1 +
+ Telegram/SourceFiles/history/history_widget.cpp          | 9 +++++++++
+ .../view/controls/history_view_compose_controls.cpp      | 9 +++++++++
+ 3 files changed, 19 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -519,6 +519,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_streamer_about" = "Hides main windows, the media viewer and in-app notifications from screen capture. Calls, picture-in-picture and system notifications are not covered.";
+ "lng_entiny_instant_notifications" = "Notify without delay";
+ "lng_entiny_no_cloud_drafts" = "Do not upload drafts";
++"lng_entiny_hide_bot_menu" = "Bot menu button";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -834,6 +834,14 @@ HistoryWidget::HistoryWidget(
+ 		}
+ 	}, lifetime());
+ 
++	::Entiny::Config::HideBotMenu.changes(
++	) | rpl::on_next([=] {
++		if (updateCmdStartShown()) {
++			updateControlsVisibility();
++			updateControlsGeometry();
++		}
++	}, lifetime());
++
+ 	using EntryUpdateFlag = Data::EntryUpdate::Flag;
+ 	session().changes().entryUpdates(
+ 		EntryUpdateFlag::HasPinnedMessages
+@@ -7162,6 +7170,7 @@ bool HistoryWidget::updateCmdStartShown() {
+ 	const auto commandsChanged = (_cmdStartShown != cmdStartShown);
+ 	auto buttonChanged = false;
+ 	if (!bot
++		|| ::Entiny::Config::HideBotMenu.current()
+ 		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
+ 			&& bot->botInfo->commands.empty())) {
+ 		buttonChanged = (_botMenu != nullptr);
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -1450,6 +1450,14 @@ ComposeControls::ComposeControls(
+ 			updateControlsGeometry(_wrap->size());
+ 		}
+ 	}, _sessionLifetime);
++
++	::Entiny::Config::HideBotMenu.changes(
++	) | rpl::on_next([=] {
++		if (refreshBotMenuButton()) {
++			updateControlsVisibility();
++			updateControlsGeometry(_wrap->size());
++		}
++	}, _wrap->lifetime());
+ }
+ 
+ rpl::producer<> ComposeControls::showScheduledRequests() const {
+@@ -5635,6 +5643,7 @@ bool ComposeControls::refreshBotMenuButton() {
+ 	}
+ 	auto buttonChanged = false;
+ 	if (!bot
++		|| ::Entiny::Config::HideBotMenu.current()
+ 		|| (_mode != Mode::Normal)
+ 		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
+ 			&& bot->botInfo->commands.empty())) {

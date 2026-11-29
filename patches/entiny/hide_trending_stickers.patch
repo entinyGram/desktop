@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:13 +0200
+Subject: add a toggle that hides trending sticker packs in the sticker panel and the stickers box
+
+---
+ Telegram/Resources/langs/lang.strings            |  1 +
+ Telegram/SourceFiles/boxes/stickers_box.cpp      | 16 +++++++++++++++-
+ .../chat_helpers/stickers_list_widget.cpp        | 10 +++++++++-
+ 3 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -514,6 +514,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_ai_button" = "AI button";
+ "lng_entiny_hide_paid_reaction" = "Empty paid reaction button";
+ "lng_entiny_hide_trending_emoji" = "Trending emoji packs";
++"lng_entiny_hide_trending_stickers" = "Trending sticker packs";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/stickers_box.cpp b/Telegram/SourceFiles/boxes/stickers_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/stickers_box.cpp
++++ b/Telegram/SourceFiles/boxes/stickers_box.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_file_origin.h"
+ #include "data/data_premium_limits.h"
+ #include "data/data_session.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_single_player.h"
+ #include "main/main_session.h"
+@@ -424,7 +425,10 @@ StickersBox::StickersBox(
+ , _unreadBadge(
+ 	this,
+ 	_session->data().stickers().featuredSetsUnreadCountValue())
+-, _section(section)
++, _section((section == Section::Featured
++	&& ::Entiny::Config::HideTrendingStickers.current())
++	? Section::Installed
++	: section)
+ , _isMasks(masks)
+ , _isEmoji(false)
+ , _installed(_isMasks ? Tab() : Tab(0, this, _show, Section::Installed))
+@@ -606,6 +610,10 @@ void StickersBox::prepare() {
+ 		}) | rpl::on_next([=] {
+ 			switchTab();
+ 		}, lifetime());
++		::Entiny::Config::HideTrendingStickers.changes(
++		) | rpl::on_next([=] {
++			refreshTabs();
++		}, lifetime());
+ 		refreshTabs();
+ 	}
+ 	if (_installed.widget() && _section != Section::Installed) {
+@@ -749,6 +757,7 @@ void StickersBox::refreshTabs() {
+ 		_tabIndices.push_back(Section::Masks);
+ 	}
+ 	const auto showFeatured = _featured.widget()
++		&& !::Entiny::Config::HideTrendingStickers.current()
+ 		&& (!stickers.featuredSetsOrder().isEmpty()
+ 			|| _section == Section::Featured);
+ 	if (showFeatured) {
+@@ -768,6 +777,11 @@ void StickersBox::refreshTabs() {
+ 			|| _section == Section::Featured
+ 			|| _section == Section::Masks);
+ 	if (hidden) {
++		if (_section == Section::Featured) {
++			_ignoreTabActivation = true;
++			_tabs->setActiveSectionFast(_tabIndices.indexOf(Section::Installed));
++			_ignoreTabActivation = false;
++		}
+ 		switchTab();
+ 	} else {
+ 		_ignoreTabActivation = true;
+diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
++++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+@@ -463,6 +463,13 @@ object_ptr<TabbedSelector::InnerFooter> StickersListWidget::createFooter() {
+ 			onlyFeatured ? false : _isMasks));
+ 	}, _footer->lifetime());
+ 
++	::Entiny::Config::HideTrendingStickers.changes(
++	) | rpl::on_next([=] {
++		if (_section == Section::Featured) {
++			showStickerSet(Data::Stickers::RecentSetId);
++		}
++	}, _footer->lifetime());
++
+ 	return result;
+ }
+ 
+@@ -4274,7 +4281,8 @@ void StickersListWidget::showStickerSet(uint64 setId) {
+ 		cancelSetsSearch();
+ 	}
+ 
+-	if (setId == Data::Stickers::FeaturedSetId) {
++	if (setId == Data::Stickers::FeaturedSetId
++		&& !::Entiny::Config::HideTrendingStickers.current()) {
+ 		if (_section != Section::Featured) {
+ 			setSection(Section::Featured);
+ 			refreshRecentStickers(true);

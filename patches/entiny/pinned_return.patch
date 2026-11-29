@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:42 +0200
+Subject: add a toggle that allows returning to the previous place after jumping to a pinned message
+
+---
+ Telegram/CMakeLists.txt                           |  2 ++
+ Telegram/Resources/langs/lang.strings             |  1 +
+ Telegram/SourceFiles/history/history_widget.cpp   | 15 ++++++++++++++-
+ .../history/view/history_view_chat_section.cpp    |  7 ++++++-
+ 4 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1036,6 +1036,8 @@ PRIVATE
+     entiny/chats/entiny_message_details.h
+     entiny/chats/entiny_mutual_contact.cpp
+     entiny/chats/entiny_mutual_contact.h
++    entiny/chats/entiny_pinned_return.cpp
++    entiny/chats/entiny_pinned_return.h
+     entiny/chats/entiny_silent_broadcast.cpp
+     entiny/chats/entiny_silent_broadcast.h
+     entiny/config/entiny_config.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -553,6 +553,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_create_supergroup" = "Create new groups as supergroups";
+ "lng_entiny_jump_to_beginning" = "Calendar button to jump to the start";
+ "lng_entiny_calendar_beginning" = "To the start";
++"lng_entiny_pinned_return" = "Return after jumping to a pinned message";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/random.h"
+ #include "boxes/compose_ai_box.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/chats/entiny_pinned_return.h"
+ #include "entiny/confirm/entiny_confirm.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "boxes/delete_messages_box.h"
+@@ -10023,9 +10024,21 @@ void HistoryWidget::checkPinnedBarState() {
+ 	) | rpl::on_next([=] {
+ 		const auto id = _pinnedTracker->currentMessageId();
+ 		if (const auto item = session().data().message(id.message)) {
++			auto params = Window::SectionShow(
++				Window::SectionShow::Way::Forward);
++			const auto origin = ::Entiny::Chats::PinnedReturnId(
++				(_historyInited
++					? _list->findViewForPinnedTracking(
++						_scroll->scrollTop() + _scroll->height()).first
++					: nullptr),
++				_scroll->scrollTop() >= _scroll->scrollTopMax(),
++				_cornerButtons.replyReturn() != nullptr);
++			if (origin) {
++				params.origin = Window::SectionShow::OriginMessage{ origin };
++			}
+ 			controller()->showPeerHistory(
+ 				item->history()->peer,
+-				Window::SectionShow::Way::Forward,
++				params,
+ 				item->id);
+ 			if (const auto group = session().data().groups().find(item)) {
+ 				// Hack for the case when a non-first item of an album
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_chat_section.h"
+ 
++#include "entiny/chats/entiny_pinned_return.h"
+ #include "entiny/confirm/entiny_confirm.h"
+ #include "history/admin_log/history_admin_log_section.h"
+ #include "history/view/controls/history_view_top_controls.h"
+@@ -570,7 +571,11 @@ ChatWidget::ChatWidget(
+ 				showAtStart();
+ 			},
+ 			.showAtPosition = [=](Data::MessagePosition position) {
+-				showAtPosition(position);
++				showAtPosition(position, ::Entiny::Chats::PinnedReturnId(
++					_inner->findViewForPinnedTracking(
++						_scroll->scrollTop() + _scroll->height()).first,
++					_scroll->scrollTop() >= _scroll->scrollTopMax(),
++					_cornerButtons.replyReturn() != nullptr));
+ 			},
+ 			.preparePinnedClickContext = [=](FullMsgId itemId) {
+ 				return _inner->prepareClickHandlerContext(itemId);

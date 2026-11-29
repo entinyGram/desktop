@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:07 +0200
+Subject: hide online dots in the chat list. off by default.
+
+---
+ Telegram/Resources/langs/lang.strings        | 1 +
+ Telegram/SourceFiles/dialogs/dialogs_row.cpp | 8 ++++++--
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -474,6 +474,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_stars_rating" = "Stars rating in profiles";
+ "lng_entiny_hide_profile_colors" = "Colorful and collectible profile backgrounds";
+ "lng_entiny_hide_profile_icons" = "Pattern icons on profile backgrounds";
++"lng_entiny_hide_online_dots" = "Online dots in the chat list";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_row.cpp b/Telegram/SourceFiles/dialogs/dialogs_row.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_row.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_row.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/dialogs_row.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "ui/chat/chat_theme.h" // CountAverageColor.
+ #include "ui/color_contrast.h"
+ #include "ui/effects/credits_graphics.h"
+@@ -472,7 +473,8 @@ void Row::updateCornerBadgeShown(
+ 		if (hasUnreadBadgesAbove) {
+ 			return kNoneLayer;
+ 		} else if (user
+-			&& (Data::IsUserOnline(user, now)
++			&& ((!::Entiny::Config::HideOnlineDots.current()
++					&& Data::IsUserOnline(user, now))
+ 				|| (!insideCommunity && user->linkedCommunityId()))) {
+ 			return kTopLayer;
+ 		} else if (channel
+@@ -810,7 +812,9 @@ void Row::paintUserpic(
+ 	const auto communityMember = peer
+ 		&& Data::PeerLinkedCommunityId(peer)
+ 		&& !(badgeChannel && Data::ChannelHasActiveCall(badgeChannel))
+-		&& !(badgeUser && Data::IsUserOnline(badgeUser))
++		&& !(badgeUser
++			&& Data::IsUserOnline(badgeUser)
++			&& !::Entiny::Config::HideOnlineDots.current())
+ 		&& !subscribed
+ 		&& !insideCommunity;
+ 	_cornerBadgeUserpic->communityMember = communityMember ? 1 : 0;

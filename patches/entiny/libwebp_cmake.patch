@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Thu, 26 Nov 2026 21:23:47 +0200
+Subject: build libwebp with cmake since nmake from msvc 14.52 cannot parse its Makefile.vc
+
+---
+ Telegram/build/prepare/prepare.py | 14 +++++++++-----
+ 1 file changed, 9 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/build/prepare/prepare.py b/Telegram/build/prepare/prepare.py
+index 0000000..0000000 100644
+--- a/Telegram/build/prepare/prepare.py
++++ b/Telegram/build/prepare/prepare.py
+@@ -997,11 +997,15 @@ stage('libwebp', """
+     git clone -b v1.6.0 https://github.com/webmproject/libwebp.git
+     cd libwebp
+ win:
+-    nmake /f Makefile.vc CFG=debug-static OBJDIR=out RTLIBCFG=static all
+-    nmake /f Makefile.vc CFG=release-static OBJDIR=out RTLIBCFG=static all
+-    copy out\\release-static\\$X8664\\lib\\libwebp.lib out\\release-static\\$X8664\\lib\\webp.lib
+-    copy out\\release-static\\$X8664\\lib\\libwebpdemux.lib out\\release-static\\$X8664\\lib\\webpdemux.lib
+-    copy out\\release-static\\$X8664\\lib\\libwebpmux.lib out\\release-static\\$X8664\\lib\\webpmux.lib
++    cmake -S . -B build64 -G Ninja -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=OFF -D WEBP_BUILD_ANIM_UTILS=OFF -D WEBP_BUILD_CWEBP=OFF -D WEBP_BUILD_DWEBP=OFF -D WEBP_BUILD_GIF2WEBP=OFF -D WEBP_BUILD_IMG2WEBP=OFF -D WEBP_BUILD_VWEBP=OFF -D WEBP_BUILD_WEBPMUX=OFF -D WEBP_BUILD_WEBPINFO=OFF -D WEBP_BUILD_EXTRAS=OFF
++    cmake --build build64 --config Release
++    mkdir out\\release-static\\$X8664\\lib
++    lib /nologo /OUT:out\\release-static\\$X8664\\lib\\webp.lib build64\\libwebp.lib build64\\libsharpyuv.lib
++    copy out\\release-static\\$X8664\\lib\\webp.lib out\\release-static\\$X8664\\lib\\libwebp.lib
++    copy build64\\libwebpdemux.lib out\\release-static\\$X8664\\lib\\webpdemux.lib
++    copy build64\\libwebpdemux.lib out\\release-static\\$X8664\\lib\\libwebpdemux.lib
++    copy build64\\libwebpmux.lib out\\release-static\\$X8664\\lib\\libwebpmux.lib
++    copy build64\\libwebpmux.lib out\\release-static\\$X8664\\lib\\webpmux.lib
+ mac:
+     buildOneArch() {
+         arch=$1

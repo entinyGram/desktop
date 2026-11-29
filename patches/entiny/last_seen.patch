@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:55 +0200
+Subject: add a toggle that remembers the last seen time of users who later hide it
+
+---
+ Telegram/CMakeLists.txt                        | 2 ++
+ Telegram/Resources/langs/lang.strings          | 1 +
+ Telegram/SourceFiles/data/data_peer_values.cpp | 9 +++++----
+ Telegram/SourceFiles/data/data_user.cpp        | 2 ++
+ 4 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1087,6 +1087,8 @@ PRIVATE
+     entiny/saving/entiny_saving.h
+     entiny/search/entiny_open_by_id.cpp
+     entiny/search/entiny_open_by_id.h
++    entiny/seen/entiny_last_seen.cpp
++    entiny/seen/entiny_last_seen.h
+     entiny/settings/entiny_chats_settings.cpp
+     entiny/settings/entiny_chats_settings.h
+     entiny/settings/entiny_ghost_mode.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -571,6 +571,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_crash_text" = "Sorry about that. You can send the crash log to the developer to help fix it.";
+ "lng_entiny_crash_show" = "Show files";
+ "lng_entiny_crash_copy" = "Copy log";
++"lng_entiny_remember_last_seen" = "Remember last seen time";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_peer_values.cpp b/Telegram/SourceFiles/data/data_peer_values.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_peer_values.cpp
++++ b/Telegram/SourceFiles/data/data_peer_values.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_peer_values.h"
+ 
++#include "entiny/seen/entiny_last_seen.h"
+ #include "lang/lang_keys.h"
+ #include "data/data_channel.h"
+ #include "data/data_chat.h"
+@@ -482,7 +483,7 @@ crl::time OnlineChangeTimeout(not_null<UserData*> user, TimeId now) {
+ 	if (user->isServiceUser() || user->isBot()) {
+ 		return kMaxOnlineChangeTimeout;
+ 	}
+-	return OnlineChangeTimeout(user->lastseen(), now);
++	return OnlineChangeTimeout(::Entiny::Seen::Shown(user), now);
+ }
+ 
+ QString OnlineText(Data::LastseenStatus status, TimeId now) {
+@@ -519,16 +520,16 @@ QString OnlineText(not_null<UserData*> user, TimeId now) {
+ 	if (const auto special = OnlineTextSpecial(user)) {
+ 		return *special;
+ 	}
+-	return OnlineText(user->lastseen(), now);
++	return OnlineText(::Entiny::Seen::Shown(user), now);
+ }
+ 
+ QString OnlineTextFull(not_null<UserData*> user, TimeId now) {
+ 	if (const auto special = OnlineTextSpecial(user)) {
+ 		return *special;
+-	} else if (const auto common = OnlineTextCommon(user->lastseen(), now)) {
++	} else if (const auto common = OnlineTextCommon(::Entiny::Seen::Shown(user), now)) {
+ 		return *common;
+ 	}
+-	const auto till = user->lastseen().onlineTill();
++	const auto till = ::Entiny::Seen::Shown(user).onlineTill();
+ 	const auto onlineFull = base::unixtime::parse(till);
+ 	const auto nowFull = base::unixtime::parse(now);
+ 	const auto locale = QLocale();
+diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_user.cpp
++++ b/Telegram/SourceFiles/data/data_user.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_text_entities.h"
+ #include "base/timer_rpl.h"
+ #include "core/application.h"
++#include "entiny/seen/entiny_last_seen.h"
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
+ #include "storage/storage_user_photos.h"
+@@ -192,6 +193,7 @@ bool UserData::updateLastseen(Data::LastseenStatus value) {
+ 		return false;
+ 	}
+ 	_lastseen = value;
++	::Entiny::Seen::Remember(this, value);
+ 	owner().maybeStopWatchForOffline(this);
+ 	return true;
+ }

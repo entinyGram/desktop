@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:48 +0200
+Subject: add a switch that makes avatar clicks open the chat, profile or photo instead of stories. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                |  1 +
+ Telegram/SourceFiles/boxes/peer_list_controllers.cpp |  4 ++++
+ Telegram/SourceFiles/dialogs/dialogs_widget.cpp      |  7 +++++--
+ .../info/profile/info_profile_top_bar.cpp            | 12 +++++++++---
+ 4 files changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -486,6 +486,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_show_mutual_contacts" = "Mark mutual contacts in profiles";
+ "lng_entiny_mutual_contact" = "mutual contact";
+ "lng_entiny_save_view_once" = "Keep and save view-once media";
++"lng_entiny_avatar_skips_stories" = "Avatar clicks skip stories";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/peer_list_controllers.cpp b/Telegram/SourceFiles/boxes/peer_list_controllers.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/peer_list_controllers.cpp
++++ b/Telegram/SourceFiles/boxes/peer_list_controllers.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_premium.h" // MessageMoneyRestriction.
+ #include "base/random.h"
+ #include "boxes/filters/edit_filter_chats_list.h"
++#include "entiny/config/entiny_config.h"
+ #include "settings/settings_common.h"
+ #include "settings/sections/settings_premium.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -561,6 +562,9 @@ void PeerListStories::process(not_null<PeerListRow*> row) {
+ }
+ 
+ bool PeerListStories::handleClick(not_null<PeerData*> peer) {
++	if (::Entiny::Config::AvatarSkipsStories.current()) {
++		return false;
++	}
+ 	const auto point = _delegate->peerListLastRowMousePosition();
+ 	const auto &st = _controller->computeListSt().item;
+ 	if (point && point->x() < st.photoPosition.x() + st.photoSize) {
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "dialogs/ui/chat_search_in.h"
+ #include "dialogs/ui/dialogs_bottom_button.h"
+ #include "dialogs/ui/dialogs_stories_content.h"
++#include "entiny/config/entiny_config.h"
+ #include "media/stories/media_stories_post.h"
+ #include "dialogs/ui/dialogs_stories_list.h"
+ #include "dialogs/ui/dialogs_suggestions.h"
+@@ -919,7 +920,8 @@ void Widget::chosenRow(const ChosenRow &row) {
+ 		&& row.userpicClick
+ 		&& (row.message.fullId.msg == ShowAtUnreadMsgId)
+ 		&& history->peer->hasActiveStories()
+-		&& !history->peer->isSelf()) {
++		&& !history->peer->isSelf()
++		&& !::Entiny::Config::AvatarSkipsStories.current()) {
+ 		controller()->openPeerStories(history->peer->id);
+ 		return;
+ 	} else if (userpicCommunity) {
+@@ -1007,7 +1009,8 @@ void Widget::chosenRow(const ChosenRow &row) {
+ 			hideChildList();
+ 		}
+ 	} else if (const auto folder = row.key.folder()) {
+-		if (row.userpicClick) {
++		if (row.userpicClick
++			&& !::Entiny::Config::AvatarSkipsStories.current()) {
+ 			const auto list = Data::StorySourcesList::Hidden;
+ 			const auto &sources = session().data().stories().sources(list);
+ 			if (!sources.empty()) {
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -1482,7 +1482,10 @@ Fn<void()> TopBar::setupUserpicButton(
+ 		not_null<Window::SessionController*> controller) {
+ 	_userpicButton = base::make_unique_q<Userpic>(
+ 		this,
+-		[=] { return _hasStories; });
++		[=] {
++			return _hasStories
++				&& !::Entiny::Config::AvatarSkipsStories.current();
++		});
+ 
+ 	if (_savedMessages) {
+ 		_userpicButton->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+@@ -1570,7 +1573,9 @@ Fn<void()> TopBar::setupUserpicButton(
+ 
+ 	const auto invalidate = [=] {
+ 		_userpicUniqueKey = InMemoryKey();
+-		const auto hasLeftButton = _peer->userpicPhotoId() || _hasStories;
++		const auto hasLeftButton = _peer->userpicPhotoId()
++			|| (_hasStories
++				&& !::Entiny::Config::AvatarSkipsStories.current());
+ 		_userpicButton->setAttribute(
+ 			Qt::WA_TransparentForMouseEvents,
+ 			!hasLeftButton && !hasMenu());
+@@ -1848,7 +1853,8 @@ Fn<void()> TopBar::setupUserpicButton(
+ 						});
+ 					}
+ 				}
+-			} else if (_hasStories) {
++			} else if (_hasStories
++				&& !::Entiny::Config::AvatarSkipsStories.current()) {
+ 				controller->openPeerStories(_peer->id);
+ 			} else {
+ 				openPhoto();

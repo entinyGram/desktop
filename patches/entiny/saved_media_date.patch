@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:44 +0200
+Subject: add a toggle that uses the media date in default names of saved files
+
+---
+ Telegram/CMakeLists.txt                           |  2 ++
+ Telegram/Resources/langs/lang.strings             |  1 +
+ Telegram/SourceFiles/data/data_document.cpp       |  2 ++
+ .../SourceFiles/history/history_inner_widget.cpp  |  8 +++++++-
+ .../history/view/history_view_context_menu.cpp    |  8 +++++++-
+ .../media/view/media_view_overlay_widget.cpp      | 15 +++++++++++++--
+ .../SourceFiles/menu/menu_item_download_files.cpp |  5 ++++-
+ 7 files changed, 36 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1079,6 +1079,8 @@ PRIVATE
+     entiny/restrictions/entiny_protected_quote.h
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
++    entiny/saving/entiny_saving.cpp
++    entiny/saving/entiny_saving.h
+     entiny/search/entiny_open_by_id.cpp
+     entiny/search/entiny_open_by_id.h
+     entiny/settings/entiny_chats_settings.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -554,6 +554,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_jump_to_beginning" = "Calendar button to jump to the start";
+ "lng_entiny_calendar_beginning" = "To the start";
+ "lng_entiny_pinned_return" = "Return after jumping to a pinned message";
++"lng_entiny_saved_media_date" = "Media date in saved file names";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_document.cpp
++++ b/Telegram/SourceFiles/data/data_document.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "data/data_document_resolver.h"
+ #include "data/data_session.h"
++#include "entiny/saving/entiny_saving.h"
+ #include "data/data_streaming.h"
+ #include "data/data_document_media.h"
+ #include "data/data_reply_preview.h"
+@@ -291,6 +292,7 @@ QString DocumentFileNameForSave(
+ 			: tr::lng_save_file(tr::now);
+ 		prefix = u"doc"_q;
+ 	}
++	name = ::Entiny::Saving::DefaultName(prefix, name, data->date);
+ 
+ 	return FileNameForSave(
+ 		&data->session(),
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/saving/entiny_saving.h"
+ #include "history/history_item_helpers.h"
+ #include "history/view/controls/history_view_forward_panel.h"
+ #include "history/view/controls/history_view_draft_options.h"
+@@ -4121,7 +4122,12 @@ void HistoryInner::savePhotoToFile(not_null<PhotoData*> photo) {
+ 		this,
+ 		tr::lng_save_photo(tr::now),
+ 		filter,
+-		filedialogDefaultName(u"photo"_q, u".jpg"_q),
++		filedialogDefaultName(
++			u"photo"_q,
++			u".jpg"_q,
++			QString(),
++			false,
++			::Entiny::Saving::NameTime(photo->date())),
+ 		crl::guard(this, [=](const QString &result) {
+ 			if (!result.isEmpty()) {
+ 				media->saveToFile(result);
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/saving/entiny_saving.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+ #include "history/view/history_view_cursor_state.h"
+@@ -341,7 +342,12 @@ void SavePhotoToFile(not_null<PhotoData*> photo) {
+ 		Core::App().getFileDialogParent(),
+ 		tr::lng_save_photo(tr::now),
+ 		u"JPEG Image (*.jpg);;"_q + FileDialog::AllFilesFilter(),
+-		filedialogDefaultName(u"photo"_q, u".jpg"_q),
++		filedialogDefaultName(
++			u"photo"_q,
++			u".jpg"_q,
++			QString(),
++			false,
++			::Entiny::Saving::NameTime(photo->date())),
+ 		crl::guard(&photo->session(), [=](const QString &result) {
+ 			if (!result.isEmpty()) {
+ 				media->saveToFile(result);
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/timer_rpl.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/saving/entiny_saving.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "menu/menu_sponsored.h"
+@@ -3694,7 +3695,12 @@ void OverlayWidget::downloadMedia() {
+ 			if (!QDir().exists(path)) {
+ 				QDir().mkpath(path);
+ 			}
+-			toName = filedialogDefaultName(u"photo"_q, u".mp4"_q, path);
++			toName = filedialogDefaultName(
++				u"photo"_q,
++				u".mp4"_q,
++				path,
++				false,
++				::Entiny::Saving::NameTime(_photo->date()));
+ 			if (!_photoMedia->saveToFile(toName)) {
+ 				toName = QString();
+ 			}
+@@ -3710,7 +3716,12 @@ void OverlayWidget::downloadMedia() {
+ 			if (!QDir().exists(path)) {
+ 				QDir().mkpath(path);
+ 			}
+-			toName = filedialogDefaultName(u"photo"_q, u".jpg"_q, path);
++			toName = filedialogDefaultName(
++				u"photo"_q,
++				u".jpg"_q,
++				path,
++				false,
++				::Entiny::Saving::NameTime(_photo->date()));
+ 			const auto saved = _photoMedia->saveToFile(toName);
+ 			if (!saved) {
+ 				toName = QString();
+diff --git a/Telegram/SourceFiles/menu/menu_item_download_files.cpp b/Telegram/SourceFiles/menu/menu_item_download_files.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_item_download_files.cpp
++++ b/Telegram/SourceFiles/menu/menu_item_download_files.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_photo.h"
+ #include "data/data_photo_media.h"
+ #include "data/data_session.h"
++#include "entiny/saving/entiny_saving.h"
+ #include "history/history_inner_widget.h"
+ #include "history/history_item.h"
+ #include "history/view/history_view_list_widget.h" // HistoryView::SelectedItem.
+@@ -146,7 +147,9 @@ void AddAction(
+ 				return filedialogDefaultName(
+ 					u"photo_"_q + QString::number(i),
+ 					u".jpg"_q,
+-					path);
++					path,
++					false,
++					::Entiny::Saving::NameTime(dates[i - 1]));
+ 			};
+ 			auto lastPath = QString();
+ 			for (auto i = 0; i < views.size(); i++) {

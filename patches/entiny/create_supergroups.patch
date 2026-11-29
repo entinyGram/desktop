@@ -1,0 +1,105 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:39 +0200
+Subject: add a toggle that creates new groups as supergroups
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../SourceFiles/boxes/add_contact_box.cpp     | 24 +++++++++++++++++++
+ Telegram/SourceFiles/boxes/add_contact_box.h  |  1 +
+ 4 files changed, 28 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1054,6 +1054,8 @@ PRIVATE
+     entiny/ghost/entiny_story_alert.h
+     entiny/gifts/entiny_gifts.cpp
+     entiny/gifts/entiny_gifts.h
++    entiny/groups/entiny_supergroup.cpp
++    entiny/groups/entiny_supergroup.h
+     entiny/hide/entiny_hide.cpp
+     entiny/hide/entiny_hide.h
+     entiny/lang/entiny_lang.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -550,6 +550,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_title_phone" = "Phone numbers in the chat header";
+ "lng_entiny_linked_channel" = "Linked channel in group profiles";
+ "lng_entiny_open_by_id" = "Find chats by numeric ID";
++"lng_entiny_create_supergroup" = "Create new groups as supergroups";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/add_contact_box.cpp b/Telegram/SourceFiles/boxes/add_contact_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/add_contact_box.cpp
++++ b/Telegram/SourceFiles/boxes/add_contact_box.cpp
+@@ -38,6 +38,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_changes.h"
+ #include "apiwrap.h"
++#include "entiny/config/entiny_config.h"
++#include "entiny/groups/entiny_supergroup.h"
+ #include "api/api_invite_links.h"
+ #include "api/api_peer_photo.h"
+ #include "api/api_self_destruct.h"
+@@ -729,6 +731,15 @@ void GroupInfoBox::createGroup(
+ 	if (_creationRequestId) {
+ 		return;
+ 	}
++	if (::Entiny::Config::CreateAsSupergroup.current()
++		&& !_done
++		&& !_creationConfirm
++		&& !_canAddBot) {
++		_entinyMembers = ::Entiny::Supergroup::Members(users);
++		_type = Type::Megagroup;
++		createChannel(title, QString());
++		return;
++	}
+ 	using TLUsers = MTPInputUser;
+ 	auto inputs = QVector<TLUsers>();
+ 	inputs.reserve(users.size());
+@@ -903,6 +914,16 @@ void GroupInfoBox::createChannel(
+ 				}
+ 				channel->session().api().requestFullPeer(channel);
+ 				_createdChannel = channel;
++				if (_entinyMembers) {
++					const auto navigation = _navigation;
++					const auto members = base::take(*_entinyMembers);
++					getDelegate()->hideLayer(); // entiny: this destroys the box.
++					::Entiny::Supergroup::OpenCreated(
++						navigation,
++						channel,
++						members);
++					return;
++				}
+ 				if (_done && !_mustBePublic) {
+ 					channelReady();
+ 				} else {
+@@ -917,6 +938,9 @@ void GroupInfoBox::createChannel(
+ 	}).fail([this](const MTP::Error &error) {
+ 		const auto &type = error.type();
+ 		_creationRequestId = 0;
++		if (base::take(_entinyMembers)) {
++			_type = Type::Group;
++		}
+ 		const auto show = uiShow();
+ 		if (type == u"NO_CHAT_TITLE"_q) {
+ 			_title->setFocus();
+diff --git a/Telegram/SourceFiles/boxes/add_contact_box.h b/Telegram/SourceFiles/boxes/add_contact_box.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/add_contact_box.h
++++ b/Telegram/SourceFiles/boxes/add_contact_box.h
+@@ -164,6 +164,7 @@ private:
+ 	ChannelData *_createdChannel = nullptr;
+ 	TimeId _ttlPeriod = 0;
+ 	bool _ttlPeriodOverridden = false;
++	std::optional<std::vector<not_null<UserData*>>> _entinyMembers;
+ 
+ };
+ 

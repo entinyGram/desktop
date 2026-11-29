@@ -1,0 +1,290 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 13:39:51 +0200
+Subject: add a hide clutter settings page with toggles for ads, similar channels, the gift button, stories, chat list suggestions and Premium badges, all off by default
+
+---
+ Telegram/CMakeLists.txt                            |  6 ++++++
+ Telegram/Resources/langs/lang.strings              | 14 ++++++++++++++
+ Telegram/SourceFiles/api/api_peer_search.cpp       |  4 +++-
+ .../data/components/sponsored_messages.cpp         |  8 ++++++--
+ .../dialogs/dialogs_top_bar_suggestion.cpp         |  7 +++++--
+ .../dialogs/ui/dialogs_stories_content.cpp         |  8 +++++++-
+ .../SourceFiles/history/history_item_helpers.cpp   |  6 +++++-
+ Telegram/SourceFiles/history/history_widget.cpp    |  2 ++
+ .../controls/history_view_compose_controls.cpp     |  2 ++
+ .../history/view/history_view_message.cpp          |  5 ++++-
+ Telegram/SourceFiles/main/main_session.cpp         |  4 ++++
+ 11 files changed, 58 insertions(+), 8 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1024,6 +1024,12 @@ PRIVATE
+     editor/video/video_timeline_seeker.h
+     editor/video_item_timeline.cpp
+     editor/video_item_timeline.h
++    entiny/config/entiny_config.cpp
++    entiny/config/entiny_config.h
++    entiny/hide/entiny_hide.cpp
++    entiny/hide/entiny_hide.h
++    entiny/settings/entiny_hide_clutter.cpp
++    entiny/settings/entiny_hide_clutter.h
+     entiny/settings/entiny_settings.cpp
+     entiny/settings/entiny_settings.h
+     export/export_manager.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -411,6 +411,20 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_updates_channel" = "Updates channel";
+ "lng_entiny_github" = "GitHub";
+ "lng_entiny_support" = "Support entinyGram";
++"lng_entiny_hide_clutter" = "Hide clutter";
++"lng_entiny_hide_chats" = "In chats";
++"lng_entiny_hide_chat_list" = "In the chat list";
++"lng_entiny_hide_premium" = "Telegram Premium";
++"lng_entiny_hide_ads" = "Sponsored messages (ads)";
++"lng_entiny_hide_similar" = "Similar channels card";
++"lng_entiny_hide_gift_button" = "Gift button in message field";
++"lng_entiny_hide_stories" = "Stories bar";
++"lng_entiny_hide_offers" = "Premium offers";
++"lng_entiny_hide_birthdays" = "Birthday suggestions";
++"lng_entiny_hide_auctions" = "Gift auctions";
++"lng_entiny_hide_server_promo" = "Custom server suggestions";
++"lng_entiny_hide_badge" = "Premium badge and emoji status";
++"lng_entiny_hide_about" = "Some changes apply after reopening a chat or restarting the app.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/api/api_peer_search.cpp b/Telegram/SourceFiles/api/api_peer_search.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_peer_search.cpp
++++ b/Telegram/SourceFiles/api/api_peer_search.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ #include "data/data_session.h"
+ #include "dialogs/ui/chat_search_in.h" // IsHashOrCashtagSearchQuery
++#include "entiny/config/entiny_config.h"
+ #include "main/main_session.h"
+ 
+ namespace Api {
+@@ -55,7 +56,8 @@ void PeerSearch::request(
+ 	cache.requested = true;
+ 	cache.result.query = _query;
+ 	if (_type != Type::WithSponsored
+-		|| _query.size() < kMinSponsoredQueryLength) {
++		|| _query.size() < kMinSponsoredQueryLength
++		|| Entiny::Config::HideAds.current()) {
+ 		cache.sponsoredReady = true;
+ 	} else {
+ 		requestSponsored();
+diff --git a/Telegram/SourceFiles/data/components/sponsored_messages.cpp b/Telegram/SourceFiles/data/components/sponsored_messages.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/components/sponsored_messages.cpp
++++ b/Telegram/SourceFiles/data/components/sponsored_messages.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_photo.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/view/history_view_element.h"
+ #include "lang/lang_keys.h"
+@@ -302,7 +303,9 @@ HistoryItem *SponsoredMessages::injectItem(
+ }
+ 
+ bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
+-	if (history->peer->isChannel()) {
++	if (Entiny::Config::HideAds.current()) {
++		return false;
++	} else if (history->peer->isChannel()) {
+ 		return true;
+ 	} else if (const auto user = history->peer->asUser()) {
+ 		return user->isBot();
+@@ -311,7 +314,8 @@ bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
+ }
+ 
+ bool SponsoredMessages::canHaveFor(not_null<HistoryItem*> item) const {
+-	return item->history()->peer->isBroadcast()
++	return !Entiny::Config::HideAds.current()
++		&& item->history()->peer->isBroadcast()
+ 		&& item->isRegular();
+ }
+ 
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_top_bar_suggestion.cpp b/Telegram/SourceFiles/dialogs/dialogs_top_bar_suggestion.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_top_bar_suggestion.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_top_bar_suggestion.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h" // Data::AmPremiumValue.
+ #include "dialogs/suggestions/suggestion.h"
+ #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
++#include "entiny/hide/entiny_hide.h"
+ #include "main/main_session.h"
+ #include "mainwindow.h"
+ #include "ui/ui_utility.h"
+@@ -134,7 +135,8 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
+ 			auto winner = (const TopBarSuggestions::Spec*)(nullptr);
+ 			for (auto i = 0; i < int(specs->size()); ++i) {
+ 				const auto &spec = (*specs)[i];
+-				if (spec.available(context)) {
++				if (!Entiny::HidesSuggestion(spec.priority)
++					&& spec.available(context)) {
+ 					winner = &spec;
+ 					break;
+ 				}
+@@ -250,7 +252,8 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
+ 			session->promoSuggestions().value(),
+ 			session->api().authorizations().unreviewedChanges(),
+ 			Data::AmPremiumValue(session) | rpl::skip(1) | rpl::to_empty,
+-			session->giftAuctions().hasActiveChanges() | rpl::to_empty
++			session->giftAuctions().hasActiveChanges() | rpl::to_empty,
++			Entiny::HiddenSuggestionsChanges()
+ 		) | rpl::on_next([=] {
+ 			processCurrentSuggestion(processCurrentSuggestion);
+ 		}, lifetime);
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_stories_content.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_stories_content.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_stories_content.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_stories_content.cpp
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_story_drafts.h"
+ #include "data/data_user.h"
+ #include "dialogs/ui/dialogs_stories_list.h"
++#include "entiny/config/entiny_config.h"
+ #include "info/stories/info_stories_widget.h"
+ #include "info/info_controller.h"
+ #include "info/info_memento.h"
+@@ -72,6 +73,10 @@ State::State(not_null<Data::Stories*> data, Data::StorySourcesList list)
+ }
+ 
+ Content State::next() {
++	if (Entiny::Config::HideStories.current()) {
++		_userpics.clear();
++		return {};
++	}
+ 	const auto &sources = _data->sources(_list);
+ 	auto result = Content{ .total = int(sources.size()) };
+ 	result.elements.reserve(sources.size());
+@@ -186,7 +191,8 @@ rpl::producer<Content> ContentForSession(
+ 			stories->sourcesChanged(list),
+ 			session->api().stories().uploadsChanges(),
+ 			session->appConfig().refreshed(),
+-			stories->viewedSelfTillChanged()
++			stories->viewedSelfTillChanged(),
++			Entiny::Config::HideStories.changes()
+ 		)) | rpl::on_next([=] {
+ 			consumer.put_next(state->next());
+ 		}, result);
+diff --git a/Telegram/SourceFiles/history/history_item_helpers.cpp b/Telegram/SourceFiles/history/history_item_helpers.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item_helpers.cpp
++++ b/Telegram/SourceFiles/history/history_item_helpers.cpp
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_stories.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -1226,7 +1227,10 @@ not_null<HistoryItem*> GenerateJoinedMessage(
+ 		bool viaRequest) {
+ 	return history->makeMessage({
+ 		.id = history->owner().nextLocalMessageId(),
+-		.flags = MessageFlag::Local | MessageFlag::ShowSimilarChannels,
++		.flags = MessageFlag::Local
++			| (Entiny::Config::HideSimilarChannels.current()
++				? MessageFlag()
++				: MessageFlag::ShowSimilarChannels),
+ 		.date = inviteDate,
+ 	}, GenerateJoinedText(history, inviter, viaRequest));
+ }
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_unread_things.h"
+ #include "base/random.h"
+ #include "boxes/compose_ai_box.h"
++#include "entiny/config/entiny_config.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/send_credits_box.h"
+@@ -4149,6 +4150,7 @@ void HistoryWidget::refreshSendGiftToggle() {
+ 		| Type::Limited
+ 		| Type::Unique;
+ 	const auto has = user
++		&& !Entiny::Config::HideGiftButton.current()
+ 		&& _canSendMessages
+ 		&& !user->isServiceUser()
+ 		&& !user->isSelf()
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/stickers/data_stickers.h"
+ #include "data/stickers/data_custom_emoji.h"
+ #include "data/data_web_page.h"
++#include "entiny/config/entiny_config.h"
+ #include "storage/storage_account.h"
+ #include "api/api_forward_reply.h"
+ #include "api/api_global_privacy.h"
+@@ -5706,6 +5707,7 @@ void ComposeControls::refreshSendGiftToggle() {
+ 		| Type::Unique;
+ 	const auto has = _regularWindow
+ 		&& user
++		&& !Entiny::Config::HideGiftButton.current()
+ 		&& !_writeRestriction.current()
+ 		&& !user->isServiceUser()
+ 		&& !user->isSelf()
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_channel.h"
+ #include "data/data_forum_topic.h"
+ #include "data/data_message_reactions.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "mainwidget.h"
+ #include "main/main_session.h"
+@@ -5559,7 +5560,9 @@ void Message::validateFromNameText(PeerData *from) const {
+ 			from->name(),
+ 			Ui::NameTextOptions());
+ 	}
+-	if (from->isPremium()
++	if (Entiny::Config::HidePremiumBadge.current()) {
++		clearStatus();
++	} else if (from->isPremium()
+ 		|| (from->isChannel()
+ 			&& from->emojiStatusId()
+ 			&& from != history()->peer)) {
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_peer_colors.h"
+ #include "api/api_updates.h"
+ #include "api/api_user_privacy.h"
++#include "entiny/config/entiny_config.h"
+ #include "main/main_account.h"
+ #include "main/main_domain.h"
+ #include "main/main_session_settings.h"
+@@ -380,6 +381,9 @@ bool Session::premiumPossible() const {
+ }
+ 
+ bool Session::premiumBadgesShown() const {
++	if (Entiny::Config::HidePremiumBadge.current()) {
++		return false;
++	}
+ 	return supportMode() || premiumPossible();
+ }
+ 

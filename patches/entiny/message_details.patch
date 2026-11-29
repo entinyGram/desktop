@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:27 +0200
+Subject: add a message details item to the message menu
+
+---
+ Telegram/CMakeLists.txt                          |  2 ++
+ Telegram/Resources/langs/lang.strings            | 16 ++++++++++++++++
+ .../SourceFiles/history/history_inner_widget.cpp |  5 +++++
+ .../history/view/history_view_context_menu.cpp   |  5 +++++
+ 4 files changed, 28 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1028,6 +1028,8 @@ PRIVATE
+     entiny/chats/entiny_chats.h
+     entiny/chats/entiny_local_hide.cpp
+     entiny/chats/entiny_local_hide.h
++    entiny/chats/entiny_message_details.cpp
++    entiny/chats/entiny_message_details.h
+     entiny/chats/entiny_mutual_contact.cpp
+     entiny/chats/entiny_mutual_contact.h
+     entiny/chats/entiny_silent_broadcast.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -526,6 +526,22 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_stories_tab" = "Stories tab in profiles";
+ "lng_entiny_free_translation" = "Translate whole chats without Premium";
+ "lng_entiny_show_sensitive" = "Show sensitive media";
++"lng_entiny_message_details_toggle" = "Message details in the message menu";
++"lng_entiny_message_details" = "Message details";
++"lng_entiny_details_message_id" = "Message ID";
++"lng_entiny_details_chat_id" = "Chat ID";
++"lng_entiny_details_sender" = "Sender";
++"lng_entiny_details_date" = "Sent";
++"lng_entiny_details_edited" = "Edited";
++"lng_entiny_details_forwarded_from" = "Forwarded from";
++"lng_entiny_details_forwarded_date" = "Original date";
++"lng_entiny_details_views" = "Views";
++"lng_entiny_details_album" = "Album ID";
++"lng_entiny_details_file_name" = "File name";
++"lng_entiny_details_file_type" = "File type";
++"lng_entiny_details_file_size" = "File size";
++"lng_entiny_details_resolution" = "Resolution";
++"lng_entiny_details_media_id" = "Media ID";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
+ #include "entiny/chats/entiny_local_hide.h"
++#include "entiny/chats/entiny_message_details.h"
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+@@ -3919,6 +3920,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 			_menu.get(),
+ 			_controller,
+ 			_dragStateItem);
++		::Entiny::MessageDetails::AddAction(
++			_menu.get(),
++			_controller,
++			_dragStateItem);
+ 	}
+ 
+ 	if (_dragStateItem) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/unixtime.h"
+ #include "entiny/chats/entiny_local_hide.h"
++#include "entiny/chats/entiny_message_details.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+@@ -1963,6 +1964,10 @@ void FillContextMenuItems(
+ 			result,
+ 			list->controller(),
+ 			request.item);
++		::Entiny::MessageDetails::AddAction(
++			result,
++			list->controller(),
++			request.item);
+ 	}
+ 
+ 	const auto wasAmount = result->actions().size();

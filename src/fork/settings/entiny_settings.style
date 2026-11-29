@@ -1,0 +1,50 @@
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+using "settings/settings.style";
+
+menuIconEntiny: icon {{ "entiny/antenna-24x24", menuIconColor }};
+entinyIconChats: icon {{ "entiny/icons/message_menu-24x24", menuIconColor }};
+entinyIconHome: icon {{ "entiny/icons/home-24x24", menuIconColor }};
+entinyIconDialogs: icon {{ "entiny/icons/chat_list-24x24", menuIconColor }};
+entinyIconSideMenu: icon {{ "entiny/icons/side_menu-24x24", menuIconColor }};
+entinyIconMutualContact: icon {{ "entiny/icons/mutual_contact-16x16", menuIconColor }};
+entinyIconProfile: icon {{ "entiny/icons/profile_accounts-24x24", menuIconColor }};
+entinyIconMedia: icon {{ "entiny/icons/phone-24x24", menuIconColor }};
+entinyIconPrivacy: icon {{ "entiny/icons/privacy-24x24", menuIconColor }};
+entinyIconNetwork: icon {{ "entiny/icons/network_notifications-24x24", menuIconColor }};
+entinyIconAppearance: icon {{ "entiny/icons/appearance-24x24", menuIconColor }};
+entinyIconSystem: icon {{ "entiny/icons/app_controls-24x24", menuIconColor }};
+entinyIconProxy: icon {{ "entiny/icons/proxy-24x24", menuIconColor }};
+entinyIconAiTranslator: icon {{ "entiny/icons/ai_translation-24x24", menuIconColor }};
+entinyIconTranslator: icon {{ "entiny/icons/translator-24x24", menuIconColor }};
+entinyIconWhatsNew: icon {{ "entiny/icons/sparkles-24x24", menuIconColor }};
+entinyIconAbout: icon {{ "entiny/icons/about-24x24", menuIconColor }};
+entinyIconAntiDeletion: icon {{ "entiny/icons/saved_messages-24x24", menuIconColor }};
+entinyIconRegexFilter: icon {{ "entiny/icons/regex_filter-24x24", menuIconColor }};
+entinyIconGhost: icon {{ "entiny/icons/ghost-24x24", menuIconColor }};
+entinyIconLock: icon {{ "entiny/icons/lock-24x24", menuIconColor }};
+entinyIconHideClutter: icon {{ "entiny/icons/hide_clutter-24x24", menuIconColor }};
+entinyIconChannel: icon {{ "entiny/icons/channel-24x24", menuIconColor }};
+entinyIconGithub: icon {{ "entiny/icons/github-24x24", menuIconColor }};
+entinyIconHeart: icon {{ "entiny/icons/heart-24x24", menuIconColor }};
+
+entinySettingsEntry: SettingsButton(settingsButton) {
+	padding: margins(74px, 11px, 22px, 29px);
+}
+entinySettingsEntryAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	maxHeight: 20px;
+}
+entinySettingsEntryAboutTop: 32px;
+entinySettingsEntryLogoSize: 40px;
+entinySettingsEntryLogoLeft: 18px;
+
+entinySettingsCardRadius: 14px;
+entinySettingsCardMargins: margins(12px, 0px, 12px, 12px);
+entinySettingsCardArrowRight: 14px;
+entinySettingsNotesMargins: margins(22px, 0px, 22px, 18px);
+
+entinySettingsLogoSize: 88px;
+entinySettingsLogoPadding: margins(0px, 20px, 0px, 12px);
+entinySettingsNamePadding: margins(22px, 0px, 22px, 2px);
+entinySettingsVersionPadding: margins(22px, 0px, 22px, 16px);

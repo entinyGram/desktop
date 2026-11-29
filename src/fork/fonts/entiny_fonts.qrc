@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="/entiny/fonts">
+    <file>OverusedGrotesk-Regular.ttf</file>
+    <file>OverusedGrotesk-Medium.ttf</file>
+    <file>OverusedGrotesk-SemiBold.ttf</file>
+    <file>OverusedGrotesk-Bold.ttf</file>
+    <file>OFL.txt</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,16 @@
+{
+	"private": true,
+	"scripts": {
+		"setup": "bun scripts/link.mjs",
+		"export": "bun scripts/export.mjs",
+		"brand": "bun src/res/brand/render.cjs",
+		"theme": "bun src/res/brand/theme.mjs",
+		"check-translations": "bun scripts/check-translations.mjs",
+		"icons": "bun scripts/icons.mjs"
+	},
+	"devDependencies": {
+		"@material/material-color-utilities": "^0.3.0",
+		"@resvg/resvg-js": "^2.6.2",
+		"entiny-icons": "github:lezneve/entiny-icons#v1.1.0"
+	}
+}

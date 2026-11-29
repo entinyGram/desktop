@@ -1,0 +1,2 @@
+dark.tdesktop-palette and day.tdesktop-palette are the colors of the Google Dark and Google Day themes from materialgram by kukuruzka165 (https://github.com/kukuruzka165/materialgram), GPL-3.0.
+src/res/brand/theme.mjs recolors them into the entinyGram themes.

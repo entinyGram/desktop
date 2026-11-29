@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:40 +0200
+Subject: add a setting that removes the silent broadcast bell from the message field of channels and moves it to the chat menu. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                                  | 2 ++
+ Telegram/Resources/langs/lang.strings                    | 3 +++
+ Telegram/SourceFiles/history/history_widget.cpp          | 9 +++++++--
+ .../view/controls/history_view_compose_controls.cpp      | 7 ++++++-
+ Telegram/SourceFiles/window/window_peer_menu.cpp         | 2 ++
+ 5 files changed, 20 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1026,6 +1026,8 @@ PRIVATE
+     editor/video_item_timeline.h
+     entiny/chats/entiny_chats.cpp
+     entiny/chats/entiny_chats.h
++    entiny/chats/entiny_silent_broadcast.cpp
++    entiny/chats/entiny_silent_broadcast.h
+     entiny/config/entiny_config.cpp
+     entiny/config/entiny_config.h
+     entiny/confirm/entiny_confirm.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -476,6 +476,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_profile_icons" = "Pattern icons on profile backgrounds";
+ "lng_entiny_hide_online_dots" = "Online dots in the chat list";
+ "lng_entiny_show_datacenter" = "Datacenter next to the profile ID";
++"lng_entiny_bell_in_chat_menu" = "Move the silent broadcast bell to the chat menu";
++"lng_entiny_post_silently" = "Post without notifications";
++"lng_entiny_post_notify" = "Notify subscribers about posts";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -4098,15 +4098,20 @@ void HistoryWidget::updateNotifyControls() {
+ 			refreshSilentToggle();
+ 			updateControlsVisibility();
+ 			updateControlsGeometry();
++			if (::Entiny::Config::BellInChatMenu.current()) {
++				updateFieldPlaceholder();
++			}
+ 		}
+ 	}
+ }
+ 
+ void HistoryWidget::refreshSilentToggle() {
+-	if (!_silent && hasSilentToggle()) {
++	const auto shown = hasSilentToggle()
++		&& !::Entiny::Config::BellInChatMenu.current();
++	if (!_silent && shown) {
+ 		_silent.create(this, _peer->asChannel());
+ 		orderWidgets();
+-	} else if (_silent && !hasSilentToggle()) {
++	} else if (_silent && !shown) {
+ 		_silent.destroy();
+ 	}
+ }
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -1554,7 +1554,8 @@ void ComposeControls::setHistory(SetHistoryArgs &&args) {
+ 		if (channel->mgInfo->botStatus == Data::BotStatus::Unknown) {
+ 			session().api().chatParticipants().requestBots(channel);
+ 		}
+-	} else if (hasSilentBroadcastToggle()) {
++	} else if (hasSilentBroadcastToggle()
++		&& !::Entiny::Config::BellInChatMenu.current()) {
+ 		_silent = std::make_unique<Ui::SilentToggle>(
+ 			_wrap.get(),
+ 			peer->asChannel());
+@@ -3489,6 +3490,10 @@ void ComposeControls::updateFieldPlaceholder() {
+ }
+ 
+ void ComposeControls::updateSilentBroadcast() {
++	if (::Entiny::Config::BellInChatMenu.current()
++		&& hasSilentBroadcastToggle()) {
++		updateFieldPlaceholder();
++	}
+ 	if (!_silent || !_history) {
+ 		return;
+ 	}
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu.h"
+ 
+ #include "base/call_delayed.h"
++#include "entiny/chats/entiny_silent_broadcast.h"
+ #include "entiny/config/entiny_config.h"
+ #include "menu/menu_check_item.h"
+ #include "menu/menu_mark_as_read.h"
+@@ -1969,6 +1970,7 @@ void Filler::fillContextMenuActions() {
+ 
+ void Filler::fillHistoryActions() {
+ 	addToggleMuteSubmenu(true);
++	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
+ 	addCreateTopic();
+ 	addInfo();
+ 	addViewAsTopics();

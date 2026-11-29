@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:21 +0200
+Subject: add a toggle that turns off hashtag suggestions
+
+---
+ Telegram/Resources/langs/lang.strings                    | 1 +
+ Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp | 4 +++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -522,6 +522,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_bot_menu" = "Bot menu button";
+ "lng_entiny_disable_chat_themes" = "Chat themes and wallpapers";
+ "lng_entiny_hide_folder_counters" = "Folder unread counters";
++"lng_entiny_hide_hashtags" = "Hashtag suggestions";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
++++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_single_player.h"
+ #include "main/main_session.h"
+@@ -658,7 +659,8 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
+ 				}
+ 			}
+ 		}
+-	} else if (_type == Type::Hashtags) {
++	} else if (_type == Type::Hashtags
++		&& !::Entiny::Config::HideHashtagSuggestions.current()) {
+ 		const auto listAllSuggestions = _filter.isEmpty();
+ 		const auto &recent = cRecentWriteHashtags();
+ 		hrows.reserve(recent.size());

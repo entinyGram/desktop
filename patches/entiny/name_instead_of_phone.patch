@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:35 +0200
+Subject: add a toggle that shows the name instead of the phone number in the chat title
+
+---
+ Telegram/Resources/langs/lang.strings                       | 1 +
+ Telegram/SourceFiles/data/data_peer.cpp                     | 3 ++-
+ .../history/view/history_view_top_bar_widget.cpp            | 6 ++++++
+ 3 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -547,6 +547,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_show_forward_time" = "Show original time in forwarded messages";
+ "lng_entiny_hide_rich_editor_button" = "Article editor button in message field";
+ "lng_entiny_mention_separator" = "Add a comma after mentions";
++"lng_entiny_hide_title_phone" = "Phone numbers in the chat header";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_peer.cpp
++++ b/Telegram/SourceFiles/data/data_peer.cpp
+@@ -1347,7 +1347,8 @@ const QString &PeerData::topBarNameText() const {
+ 	if (const auto to = migrateTo()) {
+ 		return to->topBarNameText();
+ 	} else if (const auto user = asUser()) {
+-		if (!user->nameOrPhone.isEmpty()) {
++		if (!user->nameOrPhone.isEmpty()
++			&& !::Entiny::Config::HideChatTitlePhone.current()) {
+ 			return user->nameOrPhone;
+ 		}
+ 	}
+diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+@@ -249,6 +249,12 @@ TopBarWidget::TopBarWidget(
+ 		}
+ 	}, lifetime());
+ 
++	::Entiny::Config::HideChatTitlePhone.changes(
++	) | rpl::on_next([=] {
++		_titleNameVersion = 0;
++		TopBarWidget::update();
++	}, lifetime());
++
+ 	rpl::combine(
+ 		_controller->columns().thirdSectionInfoEnabledValue(),
+ 		_controller->columns().tabbedReplacedWithInfoValue()

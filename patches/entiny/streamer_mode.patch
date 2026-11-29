@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:14 +0200
+Subject: add streamer mode that hides the window, notifications and the media viewer from screen capture
+
+---
+ Telegram/Resources/langs/lang.strings                 |  2 ++
+ .../media/view/media_view_overlay_widget.cpp          | 11 +++++++++--
+ .../window/notifications_manager_default.cpp          |  7 +++++++
+ .../SourceFiles/window/window_session_controller.cpp  |  5 +++++
+ 4 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -515,6 +515,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_paid_reaction" = "Empty paid reaction button";
+ "lng_entiny_hide_trending_emoji" = "Trending emoji packs";
+ "lng_entiny_hide_trending_stickers" = "Trending sticker packs";
++"lng_entiny_streamer_mode" = "Streamer mode";
++"lng_entiny_streamer_about" = "Hides main windows, the media viewer and in-app notifications from screen capture. Calls, picture-in-picture and system notifications are not covered.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/base_file_utilities.h"
+ #include "base/qt/qt_common_adapters.h"
+ #include "base/timer_rpl.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+@@ -952,7 +953,13 @@ OverlayWidget::OverlayWidget()
+ 	) | rpl::on_next([=](WId) {
+ 		Platform::SetWindowScreenshotProtection(
+ 			_window,
+-			_screenshotProtected);
++			_screenshotProtected
++				|| ::Entiny::Config::StreamerMode.current());
++	}, lifetime());
++
++	::Entiny::Config::StreamerMode.changes(
++	) | rpl::on_next([=] {
++		refreshScreenshotProtection();
+ 	}, lifetime());
+ 
+ 	_window->screenValue(
+@@ -6275,7 +6282,7 @@ void OverlayWidget::refreshScreenshotProtection() {
+ 	_screenshotProtected = contentNeedsScreenshotProtection();
+ 	Platform::SetWindowScreenshotProtection(
+ 		_window,
+-		_screenshotProtected);
++		_screenshotProtected || ::Entiny::Config::StreamerMode.current());
+ }
+ 
+ void OverlayWidget::refreshSystemMediaControls() {
+diff --git a/Telegram/SourceFiles/window/notifications_manager_default.cpp b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/notifications_manager_default.cpp
++++ b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+@@ -10,7 +10,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_notifications_manager.h"
+ #include "platform/platform_specific.h"
+ #include "core/application.h"
++#include "core/core_screenshot_protection.h"
+ #include "core/ui_integration.h"
++#include "entiny/config/entiny_config.h"
+ #include "chat_helpers/emoji_suggestions_widget.h"
+ #include "chat_helpers/message_field.h"
+ #include "lang/lang_keys.h"
+@@ -536,6 +538,11 @@ Widget::Widget(
+ 
+ 	Ui::Platform::InitOnTopPanel(this);
+ 
++	Core::App().screenshotProtection().addContentReason(
++		this,
++		::Entiny::Config::StreamerMode.value(),
++		lifetime());
++
+ 	_a_opacity.start([this] { opacityAnimationCallback(); }, 0., 1., st::notifyFastAnim);
+ }
+ 
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/add_contact_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/star_gift_auction_box.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "window/window_chat_preview.h"
+ #include "window/window_chat_switch_process.h"
+@@ -2118,6 +2119,10 @@ void SessionController::setupScreenshotProtection() {
+ 				| rpl::map(!rpl::mappers::_1))
+ 			: (rpl::single(false) | rpl::type_erased);
+ 	}) | rpl::flatten_latest(), lifetime());
++	Core::App().screenshotProtection().addContentReason(
++		widget(),
++		::Entiny::Config::StreamerMode.value(),
++		lifetime());
+ }
+ 
+ void SessionController::setupShortcuts() {

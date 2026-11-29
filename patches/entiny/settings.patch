@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 12:45:52 +0200
+Subject: add an entinyGram settings section under the profile with the updates channel, source code and support links
+
+---
+ Telegram/CMakeLists.txt                                  | 2 ++
+ Telegram/Resources/langs/lang.strings                    | 5 +++++
+ Telegram/SourceFiles/settings/sections/settings_main.cpp | 3 +++
+ Telegram/cmake/td_ui.cmake                               | 1 +
+ 4 files changed, 11 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1024,6 +1024,8 @@ PRIVATE
+     editor/video/video_timeline_seeker.h
+     editor/video_item_timeline.cpp
+     editor/video_item_timeline.h
++    entiny/settings/entiny_settings.cpp
++    entiny/settings/entiny_settings.h
+     export/export_manager.cpp
+     export/export_manager.h
+     export/view/export_view_content.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -406,6 +406,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ "lng_intro_about" = "Welcome to the official Telegram Desktop app.\nIt's fast and secure.";
+ "lng_entiny_intro_about" = "A Telegram client you make your own.\nUnofficial, built on Telegram Desktop.";
++"lng_entiny_settings" = "entinyGram Settings";
++"lng_entiny_settings_about" = "through the land and wind I follow you";
++"lng_entiny_updates_channel" = "Updates channel";
++"lng_entiny_github" = "GitHub";
++"lng_entiny_support" = "Support entinyGram";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_main.h"
+ 
+ #include "settings/settings_common_session.h"
++#include "entiny/settings/entiny_settings.h"
+ 
+ #include "api/api_cloud_password.h"
+ #include "api/api_credits.h"
+@@ -754,6 +755,7 @@ void Main::setupContent() {
+ 		});
+ 		builder.addDivider();
+ 		builder.addSkip();
++		BuildEntinyEntry(builder);
+ 		BuildValidationSuggestions(builder);
+ 		BuildSectionButtons(builder);
+ 		builder.addSkip();
+@@ -827,6 +829,7 @@ const auto kMeta = BuildHelper({
+ 		};
+ 	});
+ 
++	BuildEntinyEntry(builder);
+ 	BuildValidationSuggestions(builder);
+ 	BuildSectionButtons(builder);
+ 
+diff --git a/Telegram/cmake/td_ui.cmake b/Telegram/cmake/td_ui.cmake
+index 0000000..0000000 100644
+--- a/Telegram/cmake/td_ui.cmake
++++ b/Telegram/cmake/td_ui.cmake
+@@ -87,6 +87,7 @@ set(style_files
+     window/window_main_menu.style
+     editor/editor.style
+     statistics/statistics.style
++    entiny/settings/entiny_settings.style
+ )
+ 
+ set(dependent_style_files

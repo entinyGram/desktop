@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:05 +0200
+Subject: hide gift service messages in chats through the existing hidden element path. off by default and applied after a restart.
+
+---
+ Telegram/CMakeLists.txt                                     | 2 ++
+ Telegram/Resources/langs/lang.strings                       | 1 +
+ Telegram/SourceFiles/history/view/history_view_element.cpp  | 6 ++++++
+ .../history/view/history_view_service_message.cpp           | 4 +++-
+ 4 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1032,6 +1032,8 @@ PRIVATE
+     entiny/confirm/entiny_confirm.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
++    entiny/gifts/entiny_gifts.cpp
++    entiny/gifts/entiny_gifts.h
+     entiny/hide/entiny_hide.cpp
+     entiny/hide/entiny_hide.h
+     entiny/lang/entiny_lang.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -470,6 +470,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_gift_entries" = "Gift buttons in profiles and menus";
+ "lng_entiny_hide_avatar_gifts" = "Gifts around the avatar";
+ "lng_entiny_hide_gifts_tab" = "Gifts tab in profiles";
++"lng_entiny_hide_gift_messages" = "Gift messages (after restart)";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "apiwrap.h"
+ #include "api/api_transcribes.h"
++#include "entiny/gifts/entiny_gifts.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/history_view_service_message.h"
+ #include "history/view/history_view_message.h"
+@@ -2370,6 +2371,11 @@ void Element::validateInlineKeyboard(HistoryMessageReplyMarkup *markup) {
+ void Element::previousInBlocksChanged() {
+ 	recountThreadBarInBlocks();
+ 	recountDisplayDateInBlocks();
++	if (::Entiny::Gifts::HidesServiceMessage(data())) {
++		if (const auto next = nextDisplayedInBlocks()) {
++			next->recountDisplayDateInBlocks();
++		}
++	}
+ 	recountAttachToPreviousInBlocks();
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_service_message.h"
+ 
++#include "entiny/gifts/entiny_gifts.h"
+ #include "history/view/media/history_view_media.h"
+ #include "history/view/reactions/history_view_reactions.h"
+ #include "history/view/history_view_cursor_state.h"
+@@ -580,7 +581,8 @@ QSize Service::performCountOptimalSize() {
+ }
+ 
+ bool Service::isHidden() const {
+-	return Element::isHidden();
++	return Element::isHidden()
++		|| ::Entiny::Gifts::HidesServiceMessage(data());
+ }
+ 
+ int Service::marginTop() const {

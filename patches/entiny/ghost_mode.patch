@@ -1,0 +1,323 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 14:03:13 +0200
+Subject: add a ghost mode settings page with switches for read receipts, played voice messages, story and post views, typing and online status, all off by default
+
+---
+ Telegram/CMakeLists.txt                              |  6 ++++++
+ Telegram/Resources/langs/lang.strings                |  9 +++++++++
+ Telegram/SourceFiles/api/api_send_progress.cpp       |  8 +++++++-
+ Telegram/SourceFiles/api/api_updates.cpp             | 12 ++++++++++--
+ Telegram/SourceFiles/api/api_views.cpp               |  5 ++++-
+ Telegram/SourceFiles/apiwrap.cpp                     |  9 +++++++--
+ .../SourceFiles/chat_helpers/emoji_interactions.cpp  |  8 ++++++++
+ Telegram/SourceFiles/data/data_histories.cpp         |  9 +++++++++
+ Telegram/SourceFiles/data/data_replies_list.cpp      |  4 ++++
+ Telegram/SourceFiles/data/data_saved_sublist.cpp     |  4 ++++
+ Telegram/SourceFiles/data/data_stories.cpp           |  7 +++++++
+ 11 files changed, 75 insertions(+), 6 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1026,12 +1026,18 @@ PRIVATE
+     editor/video_item_timeline.h
+     entiny/config/entiny_config.cpp
+     entiny/config/entiny_config.h
++    entiny/ghost/entiny_ghost.cpp
++    entiny/ghost/entiny_ghost.h
+     entiny/hide/entiny_hide.cpp
+     entiny/hide/entiny_hide.h
++    entiny/settings/entiny_ghost_mode.cpp
++    entiny/settings/entiny_ghost_mode.h
+     entiny/settings/entiny_hide_clutter.cpp
+     entiny/settings/entiny_hide_clutter.h
+     entiny/settings/entiny_settings.cpp
+     entiny/settings/entiny_settings.h
++    entiny/settings/entiny_toggle_row.cpp
++    entiny/settings/entiny_toggle_row.h
+     export/export_manager.cpp
+     export/export_manager.h
+     export/view/export_view_content.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -425,6 +425,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_server_promo" = "Custom server suggestions";
+ "lng_entiny_hide_badge" = "Premium badge and emoji status";
+ "lng_entiny_hide_about" = "Some changes apply after reopening a chat or restarting the app.";
++"lng_entiny_ghost" = "Ghost mode";
++"lng_entiny_ghost_about" = "Hide read receipts, online status, typing and story views.";
++"lng_entiny_ghost_reads" = "Do not send read receipts";
++"lng_entiny_ghost_played" = "Do not mark voice and video messages as played";
++"lng_entiny_ghost_story_views" = "Do not send story views";
++"lng_entiny_ghost_post_views" = "Do not send post views";
++"lng_entiny_ghost_typing" = "Hide typing and upload progress";
++"lng_entiny_ghost_online" = "Appear offline";
++"lng_entiny_ghost_limits" = "Sending a message can still show you online for a while. Unread counters may come back after a restart.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/api/api_send_progress.cpp b/Telegram/SourceFiles/api/api_send_progress.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_send_progress.cpp
++++ b/Telegram/SourceFiles/api/api_send_progress.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_user.h"
+ #include "base/unixtime.h"
+ #include "data/data_peer_values.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "apiwrap.h"
+ 
+ namespace Api {
+@@ -153,7 +154,12 @@ void SendProgressManager::send(const Key &key, int progress) {
+ 
+ bool SendProgressManager::skipRequest(const Key &key) const {
+ 	const auto user = key.history->peer->asUser();
+-	if (!user) {
++	if (key.type != SendProgressType::Speaking
++		&& Entiny::Ghost::Hides(
++			Entiny::Ghost::Kind::Typing,
++			key.history->peer)) {
++		return true;
++	} else if (!user) {
+ 		return false;
+ 	} else if (user->isSelf()) {
+ 		return true;
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_send_action.h"
+ #include "data/data_stories.h"
+ #include "data/data_message_reactions.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "inline_bots/bot_attach_web_view.h"
+ #include "chat_helpers/emoji_interactions.h"
+ #include "lang/lang_cloud_manager.h"
+@@ -282,6 +283,11 @@ Updates::Updates(not_null<Main::Session*> session)
+ 		stateDone(result);
+ 	}).send();
+ 
++	Entiny::Ghost::OnlineChanges(
++	) | rpl::on_next([=] {
++		updateOnline(crl::time(), true);
++	}, _lifetime);
++
+ 	using namespace rpl::mappers;
+ 	session->changes().peerUpdates(
+ 		Data::PeerUpdate::Flag::FullInfo
+@@ -1108,13 +1114,15 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
+ 
+ 		_lastWasOnline = isOnline;
+ 		_lastSetOnline = ms;
++		const auto offline = !isOnline
++			|| Entiny::Ghost::Hides(Entiny::Ghost::Kind::Online);
+ 		if (!Core::Quitting()) {
+ 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
+-				MTP_bool(!isOnline)
++				MTP_bool(offline)
+ 			)).send();
+ 		} else {
+ 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
+-				MTP_bool(!isOnline)
++				MTP_bool(offline)
+ 			)).done([=] {
+ 				Core::App().quitPreventFinished();
+ 			}).fail([=] {
+diff --git a/Telegram/SourceFiles/api/api_views.cpp b/Telegram/SourceFiles/api/api_views.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_views.cpp
++++ b/Telegram/SourceFiles/api/api_views.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "data/data_peer_id.h"
+ #include "data/data_session.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "main/main_session.h"
+@@ -97,7 +98,9 @@ void ViewsManager::viewsIncrement() {
+ 		const auto requestId = _api.request(MTPmessages_GetMessagesViews(
+ 			i->first->input(),
+ 			MTP_vector<MTPint>(ids),
+-			MTP_bool(true)
++			MTP_bool(!Entiny::Ghost::Hides(
++				Entiny::Ghost::Kind::PostViews,
++				i->first))
+ 		)).done([=](
+ 				const MTPmessages_MessageViews &result,
+ 				mtpRequestId requestId) {
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_chat_filters.h"
+ #include "data/data_histories.h"
+ #include "data/data_history_messages.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "core/core_cloud_password.h"
+ #include "core/application.h"
+ #include "base/unixtime.h"
+@@ -1491,7 +1492,9 @@ void ApiWrap::markContentsRead(
+ 		QVector<MTPint>>();
+ 	markedIds.reserve(items.size());
+ 	for (const auto &item : items) {
+-		if (!item->markContentsRead(true) || !item->isRegular()) {
++		if (!item->markContentsRead(true)
++			|| !item->isRegular()
++			|| Entiny::Ghost::HidesContentsRead(item)) {
+ 			continue;
+ 		}
+ 		if (const auto channel = item->history()->peer->asChannel()) {
+@@ -1516,7 +1519,9 @@ void ApiWrap::markContentsRead(
+ }
+ 
+ void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
+-	if (!item->markContentsRead(true) || !item->isRegular()) {
++	if (!item->markContentsRead(true)
++		|| !item->isRegular()
++		|| Entiny::Ghost::HidesContentsRead(item)) {
+ 		return;
+ 	}
+ 	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));
+diff --git a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
++++ b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "data/data_document.h"
+ #include "data/data_document_media.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "ui/emoji_config.h"
+ #include "base/random.h"
+ #include "apiwrap.h"
+@@ -320,6 +321,10 @@ void EmojiInteractions::sendAccumulatedOutgoing(
+ 	}
+ 	const auto peer = item->history()->peer;
+ 	const auto emoji = from->emoji;
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::Typing, peer)) {
++		animations.erase(from, till);
++		return;
++	}
+ 	const auto requestId = _session->api().request(MTPmessages_SetTyping(
+ 		MTP_flags(0),
+ 		peer->input(),
+@@ -471,6 +476,9 @@ void EmojiInteractions::setWaitingForDownload(bool waiting) {
+ }
+ 
+ void EmojiInteractions::playStarted(not_null<PeerData*> peer, QString emoji) {
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::Typing, peer)) {
++		return;
++	}
+ 	auto &map = _playStarted[peer];
+ 	const auto i = map.find(emoji);
+ 	const auto now = crl::now();
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_saved_sublist.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "base/unixtime.h"
+ #include "base/random.h"
+ #include "main/main_session.h"
+@@ -321,6 +322,14 @@ void Histories::readInboxTill(
+ 		history->setInboxReadTill(tillId);
+ 		return;
+ 	}
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::Reads, history->peer)) {
++		history->setInboxReadTill(tillId);
++		if (stillUnread) {
++			history->setUnreadCount(*stillUnread);
++		}
++		history->updateChatListEntry();
++		return;
++	}
+ 	auto &state = maybeState ? *maybeState : _states[history];
+ 	state.willReadTill = tillId;
+ 	if (force || !stillUnread || !*stillUnread) {
+diff --git a/Telegram/SourceFiles/data/data_replies_list.cpp b/Telegram/SourceFiles/data/data_replies_list.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_replies_list.cpp
++++ b/Telegram/SourceFiles/data/data_replies_list.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_forum.h"
+ #include "data/data_forum_topic.h"
+ #include "data/data_unread_value.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "window/notifications_manager.h"
+ #include "core/application.h"
+ #include "lang/lang_keys.h"
+@@ -968,6 +969,9 @@ void RepliesList::sendReadTillRequest() {
+ 	if (_readRequestTimer.isActive()) {
+ 		_readRequestTimer.cancel();
+ 	}
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::Reads, _history->peer)) {
++		return;
++	}
+ 	const auto api = &_history->session().api();
+ 	api->request(base::take(_readRequestId)).cancel();
+ 
+diff --git a/Telegram/SourceFiles/data/data_saved_sublist.cpp b/Telegram/SourceFiles/data/data_saved_sublist.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_saved_sublist.cpp
++++ b/Telegram/SourceFiles/data/data_saved_sublist.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_unread_value.h"
+ #include "data/data_user.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "history/view/history_view_item_preview.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -653,6 +654,9 @@ void SavedSublist::sendReadTillRequest() {
+ 	if (_readRequestTimer.isActive()) {
+ 		_readRequestTimer.cancel();
+ 	}
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::Reads, parentChat)) {
++		return;
++	}
+ 	const auto api = &_parent->session().api();
+ 	api->request(base::take(_readRequestId)).cancel();
+ 
+diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_stories.cpp
++++ b/Telegram/SourceFiles/data/data_stories.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_photo.h"
+ #include "data/data_user.h"
+ #include "data/data_session.h"
++#include "entiny/ghost/entiny_ghost.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "lang/lang_keys.h"
+@@ -1440,6 +1441,9 @@ void Stories::toggleHidden(
+ void Stories::sendMarkAsReadRequest(
+ 		not_null<PeerData*> peer,
+ 		StoryId tillId) {
++	if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::StoryViews, peer)) {
++		return;
++	}
+ 	const auto peerId = peer->id;
+ 	_markReadRequests.emplace(peerId);
+ 	const auto finish = [=] {
+@@ -1486,6 +1490,9 @@ void Stories::sendMarkAsReadRequests() {
+ void Stories::sendIncrementViewsRequests() {
+ 	if (_incrementViewsPending.empty()) {
+ 		return;
++	} else if (Entiny::Ghost::Hides(Entiny::Ghost::Kind::StoryViews)) {
++		_incrementViewsPending.clear();
++		return;
+ 	}
+ 	struct Prepared {
+ 		PeerId peer = 0;

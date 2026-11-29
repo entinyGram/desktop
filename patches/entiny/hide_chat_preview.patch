@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:56 +0200
+Subject: add a setting to show the last message preview in the chat list under a spoiler, without media thumbnails. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../dialogs/ui/dialogs_message_view.cpp       | 19 ++++++++++++++++++-
+ .../dialogs/ui/dialogs_message_view.h         |  1 +
+ 4 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1035,6 +1035,8 @@ PRIVATE
+     entiny/lang/entiny_lang.cpp
+     entiny/lang/entiny_lang.h
+     entiny/lang/entiny_lang.qrc
++    entiny/previews/entiny_previews.cpp
++    entiny/previews/entiny_previews.h
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
+     entiny/settings/entiny_chats_settings.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -456,6 +456,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_reactions" = "Reactions on messages";
+ "lng_entiny_hide_reaction_badges" = "Reaction badges";
+ "lng_entiny_chats_show_spoilers" = "Show spoilers directly";
++"lng_entiny_chats_hide_preview" = "Hide last message preview";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/ui/dialogs_message_view.h"
+ 
++#include "entiny/previews/entiny_previews.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -145,6 +146,7 @@ bool MessageView::prepared(
+ 		Data::Forum *forum,
+ 		Data::SavedMessages *monoforum) const {
+ 	return (_textCachedFor == item.get())
++		&& (_previewHidden == ::Entiny::Previews::Hidden())
+ 		&& (_unreadMedia == item->isUnreadMedia())
+ 		&& ((!forum && !monoforum)
+ 			|| (_topics
+@@ -177,14 +179,19 @@ void MessageView::prepare(
+ 			_topics->prepare(item->sublistPeerId(), customEmojiRepaint);
+ 		}
+ 	}
+-	if (_textCachedFor == item.get()) {
++	if (_textCachedFor == item.get()
++		&& _previewHidden == ::Entiny::Previews::Hidden()) {
+ 		_unreadMedia = item->isUnreadMedia();
+ 		return;
+ 	}
++	_previewHidden = ::Entiny::Previews::Hidden();
+ 	options.existing = &_imagesCache;
+ 	options.ignoreTopic = true;
+ 	options.spoilerLoginCode = true;
+ 	auto preview = item->toPreview(options);
++	if (_previewHidden) {
++		preview.images.clear();
++	}
+ 	_leftIcon = (preview.icon == ItemPreview::Icon::ForwardedMessage)
+ 		? &st::dialogsMiniForward
+ 		: (preview.icon == ItemPreview::Icon::ReplyToStory)
+@@ -310,6 +317,16 @@ void MessageView::prepare(
+ 			}).append(Text::Mid(std::move(textToCache), minFrom));
+ 		}
+ 	}
++	if (_previewHidden) {
++		const auto senderSkip = ((hasImages || _leftIcon) && senderTill > 0)
++			? senderTill
++			: 0;
++		::Entiny::Previews::Spoil(
++			textToCache,
++			(options.searchLowerText.isEmpty()
++				? (preview.imagesInTextPosition - senderSkip)
++				: 0));
++	}
+ 	_hasPlainLinkAtBegin = !textToCache.entities.empty()
+ 		&& (textToCache.entities.front().type() == EntityType::Colorized);
+ 	_textCache.setMarkedText(
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.h b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.h
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.h
+@@ -107,6 +107,7 @@ private:
+ 	mutable QRect _lastPaintGeometry;
+ 	mutable bool _hasPlainLinkAtBegin = false;
+ 	mutable bool _unreadMedia = false;
++	mutable bool _previewHidden = false;
+ 
+ };
+ 

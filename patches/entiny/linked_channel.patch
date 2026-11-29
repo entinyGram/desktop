@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:37 +0200
+Subject: add a toggle that shows the linked channel in a discussion group profile
+
+---
+ Telegram/CMakeLists.txt                              |  2 ++
+ Telegram/Resources/langs/lang.strings                |  1 +
+ .../info/profile/info_profile_actions.cpp            | 12 ++++++++++++
+ 3 files changed, 15 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1065,6 +1065,8 @@ PRIVATE
+     entiny/previews/entiny_previews.h
+     entiny/privacy/entiny_sign_up.cpp
+     entiny/privacy/entiny_sign_up.h
++    entiny/profile/entiny_linked_channel.cpp
++    entiny/profile/entiny_linked_channel.h
+     entiny/registration/entiny_registration.cpp
+     entiny/registration/entiny_registration.h
+     entiny/restrictions/entiny_protected_quote.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -548,6 +548,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_rich_editor_button" = "Article editor button in message field";
+ "lng_entiny_mention_separator" = "Add a comma after mentions";
+ "lng_entiny_hide_title_phone" = "Phone numbers in the chat header";
++"lng_entiny_linked_channel" = "Linked channel in group profiles";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -54,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "dialogs/ui/dialogs_message_view.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/datacenter/entiny_datacenter.h"
++#include "entiny/profile/entiny_linked_channel.h"
+ #include "entiny/registration/entiny_registration.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -2834,6 +2835,17 @@ void DetailsFiller::buildBlocks() {
+ 		_blocks.add(makeCommunityLink(_peer));
+ 		addCommunityHiddenNote();
+ 	}
++	if (::Entiny::Config::LinkedChannelInProfile.current()
++		&& !_topic
++		&& !_sublist) {
++		if (const auto group = _peer->asMegagroup()) {
++			_blocks.add(::Entiny::Profile::MakeLinkedChannel(
++				_blocks.layout(),
++				_controller->parentController(),
++				group));
++			_blocks.addSeparator();
++		}
++	}
+ 	_blocks.add(makeInfo());
+ 	if (const auto user = _peer->asUser()) {
+ 		_blocks.add(makeAddAsContact(user));

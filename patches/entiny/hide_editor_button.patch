@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:32 +0200
+Subject: add a toggle that hides the rich editor button in the message field
+
+---
+ Telegram/Resources/langs/lang.strings                     | 1 +
+ Telegram/SourceFiles/history/history_widget.cpp           | 8 +++++++-
+ .../view/controls/history_view_compose_controls.cpp       | 8 +++++++-
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -545,6 +545,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_reaction_animation" = "Reaction animations";
+ "lng_entiny_show_edit_time" = "Show edit time instead of send time";
+ "lng_entiny_show_forward_time" = "Show original time in forwarded messages";
++"lng_entiny_hide_rich_editor_button" = "Article editor button in message field";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -1527,6 +1527,10 @@ void HistoryWidget::initExpandButton() {
+ 	_expand->setClickedCallback([=] {
+ 		showRichEditor();
+ 	});
++	::Entiny::Config::HideRichEditorButton.changes(
++	) | rpl::on_next([=] {
++		updateExpandButtonVisibility();
++	}, lifetime());
+ }
+ 
+ void HistoryWidget::offerRichPaste(not_null<const QMimeData*> data) {
+@@ -7623,7 +7627,9 @@ bool HistoryWidget::canShowRichEditor() const {
+ }
+ 
+ void HistoryWidget::updateExpandButtonVisibility() {
+-	const auto hidden = !canShowRichEditor() || !hasEnoughLinesForExpand();
++	const auto hidden = ::Entiny::Config::HideRichEditorButton.current()
++		|| !canShowRichEditor()
++		|| !hasEnoughLinesForExpand();
+ 	if (_expand->isHidden() != hidden) {
+ 		_expand->setVisible(!hidden);
+ 	}
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -4756,6 +4756,10 @@ void ComposeControls::initExpandButton() {
+ 	_expand->setClickedCallback([=] {
+ 		showRichEditor();
+ 	});
++	::Entiny::Config::HideRichEditorButton.changes(
++	) | rpl::on_next([=] {
++		updateExpandButtonVisibility();
++	}, _wrap->lifetime());
+ }
+ 
+ void ComposeControls::showRichEditor() {
+@@ -5405,7 +5409,9 @@ bool ComposeControls::canShowRichEditor() const {
+ }
+ 
+ void ComposeControls::updateExpandButtonVisibility() {
+-	const auto hidden = !canShowRichEditor() || !hasEnoughLinesForExpand();
++	const auto hidden = ::Entiny::Config::HideRichEditorButton.current()
++		|| !canShowRichEditor()
++		|| !hasEnoughLinesForExpand();
+ 	if (_expand->isHidden() != hidden) {
+ 		_expand->setVisible(!hidden);
+ 	}

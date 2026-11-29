@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:48 +0200
+Subject: add a toggle that offers deleting all unavailable proxies at once
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 ++
+ Telegram/SourceFiles/boxes/connection_box.cpp | 24 +++++++++++++++++++
+ Telegram/SourceFiles/boxes/connection_box.h   |  1 +
+ 3 files changed, 27 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -557,6 +557,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_saved_media_date" = "Media date in saved file names";
+ "lng_entiny_save_stickers" = "Save stickers from the sticker panel";
+ "lng_entiny_avatar_profile" = "Avatars in the chat list open profiles";
++"lng_entiny_proxy_cleanup" = "Menu item to delete unavailable proxies";
++"lng_entiny_proxy_delete_unavailable" = "Delete unavailable";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/connection_box.cpp b/Telegram/SourceFiles/boxes/connection_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.cpp
++++ b/Telegram/SourceFiles/boxes/connection_box.cpp
+@@ -55,6 +55,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/ui_utility.h"
+ #include "boxes/abstract_box.h" // Ui::show().
+ #include "window/window_session_controller.h"
++#include "entiny/config/entiny_config.h"
+ #include "styles/style_boxes.h"
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_connection_box.h"
+@@ -1317,6 +1318,17 @@ void ProxiesBox::setupTopButton() {
+ 			.handler = [=] { AddProxyFromClipboard(_controller, uiShow()); },
+ 			.icon = &st::menuIconImportTheme,
+ 		});
++		if (::Entiny::Config::ProxyCleanup.current()) {
++			const auto ids = _controller->entinyUnavailableIds();
++			if (!ids.empty()) {
++				addAction({
++					.text = tr::lng_entiny_proxy_delete_unavailable(tr::now),
++					.handler = [=] { _controller->deleteItems(ids); },
++					.icon = &st::menuIconDeleteAttention,
++					.isAttention = true,
++				});
++			}
++		}
+ 		if (!_rows.empty()) {
+ 			addAction({
+ 				.text = tr::lng_group_invite_context_delete_all(tr::now),
+@@ -2640,6 +2652,18 @@ void ProxiesBoxController::deleteItems(const base::flat_set<int> &ids) {
+ 	}
+ }
+ 
++base::flat_set<int> ProxiesBoxController::entinyUnavailableIds() const {
++	auto result = base::flat_set<int>();
++	for (const auto &item : _list) {
++		if (!item.deleted
++			&& item.state == ItemState::Unavailable
++			&& !(item.data == _settings.selected())) {
++			result.emplace(item.id);
++		}
++	}
++	return result;
++}
++
+ void ProxiesBoxController::restoreItem(int id) {
+ 	setDeleted(id, false);
+ }
+diff --git a/Telegram/SourceFiles/boxes/connection_box.h b/Telegram/SourceFiles/boxes/connection_box.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.h
++++ b/Telegram/SourceFiles/boxes/connection_box.h
+@@ -83,6 +83,7 @@ public:
+ 	void deleteItem(int id);
+ 	void deleteItems();
+ 	void deleteItems(const base::flat_set<int> &ids);
++	[[nodiscard]] base::flat_set<int> entinyUnavailableIds() const;
+ 	void restoreItem(int id);
+ 	void shareItem(int id, bool qr);
+ 	void shareItems();

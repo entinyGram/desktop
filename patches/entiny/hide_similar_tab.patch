@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:53 +0200
+Subject: adds a switch that hides the similar channels and similar bots tab in profiles and skips loading the list there.
+
+---
+ Telegram/Resources/langs/lang.strings                     | 1 +
+ Telegram/SourceFiles/info/profile/info_profile_values.cpp | 3 +++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -491,6 +491,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_registered" = "registered: {date}";
+ "lng_entiny_hide_story_entries" = "Post story buttons";
+ "lng_entiny_hide_live_buttons" = "Video chat and live stream buttons";
++"lng_entiny_hide_similar_tab" = "Similar channels and bots tab";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_values.cpp b/Telegram/SourceFiles/info/profile/info_profile_values.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_values.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_values.cpp
+@@ -650,6 +650,9 @@ rpl::producer<int> CommonGroupsCountValue(not_null<UserData*> user) {
+ 
+ rpl::producer<int> SimilarPeersCountValue(
+ 		not_null<PeerData*> peer) {
++	if (::Entiny::Config::HideSimilarTab.current()) {
++		return rpl::single(0);
++	}
+ 	const auto participants = &peer->session().api().chatParticipants();
+ 	participants->loadSimilarPeers(peer);
+ 	return rpl::single(peer) | rpl::then(

@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:33 +0200
+Subject: save any story from the media viewer, protected ones included and without premium, off by default.
+
+---
+ Telegram/Resources/langs/lang.strings    | 1 +
+ Telegram/SourceFiles/data/data_story.cpp | 6 +++++-
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -496,6 +496,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_premium_stickers" = "Locked Premium stickers";
+ "lng_entiny_hide_verification_badge" = "Organization verification badge";
+ "lng_entiny_peek_view_once" = "Do not mark view-once media as viewed";
++"lng_entiny_save_any_story" = "Save any story";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_story.cpp b/Telegram/SourceFiles/data/data_story.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_story.cpp
++++ b/Telegram/SourceFiles/data/data_story.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_stories.h"
+ #include "data/data_thread.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history_item.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+@@ -498,11 +499,14 @@ bool Story::out() const {
+ }
+ 
+ bool Story::canDownloadIfPremium() const {
+-	return !forbidsForward() || _peer->isSelf();
++	return !forbidsForward()
++		|| _peer->isSelf()
++		|| ::Entiny::Config::SaveAnyStory.current();
+ }
+ 
+ bool Story::canDownloadChecked() const {
+ 	return _peer->isSelf()
++		|| ::Entiny::Config::SaveAnyStory.current()
+ 		|| (canDownloadIfPremium() && _peer->session().premium());
+ }
+ 

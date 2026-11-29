@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:45 +0200
+Subject: add a setting that marks mutual contacts in the status line of their profile. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                                       | 2 ++
+ Telegram/Resources/langs/lang.strings                         | 2 ++
+ .../SourceFiles/info/profile/info_profile_status_label.cpp    | 4 +++-
+ 3 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1028,6 +1028,8 @@ PRIVATE
+     entiny/chats/entiny_chats.h
+     entiny/chats/entiny_local_hide.cpp
+     entiny/chats/entiny_local_hide.h
++    entiny/chats/entiny_mutual_contact.cpp
++    entiny/chats/entiny_mutual_contact.h
+     entiny/chats/entiny_silent_broadcast.cpp
+     entiny/chats/entiny_silent_broadcast.h
+     entiny/config/entiny_config.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -483,6 +483,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_instant_read_reactions" = "Instantly mark reactions as read";
+ "lng_entiny_local_hide_message" = "Hide messages until you leave the chat";
+ "lng_entiny_local_hide" = "Hide until you leave";
++"lng_entiny_show_mutual_contacts" = "Mark mutual contacts in profiles";
++"lng_entiny_mutual_contact" = "mutual contact";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/chats/entiny_mutual_contact.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "ui/widgets/labels.h"
+@@ -198,7 +199,8 @@ void StatusLabel::refresh() {
+ 		}
+ 		return tr::lng_chat_status_unaccessible(tr::now, WithEntities);
+ 	}();
+-	_label->setMarkedText(statusText);
++	_label->setMarkedText(
++		::Entiny::Chats::MarkMutualContact(_peer, std::move(statusText)));
+ 	if (hasMembersLink && _membersLinkCallback) {
+ 		_label->setLink(
+ 			1,

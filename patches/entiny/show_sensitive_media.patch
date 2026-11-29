@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:25 +0200
+Subject: add a toggle that shows media marked as sensitive
+
+---
+ Telegram/Resources/langs/lang.strings   | 1 +
+ Telegram/SourceFiles/data/data_peer.cpp | 3 ++-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -525,6 +525,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_hashtags" = "Hashtag suggestions";
+ "lng_entiny_hide_stories_tab" = "Stories tab in profiles";
+ "lng_entiny_free_translation" = "Translate whole chats without Premium";
++"lng_entiny_show_sensitive" = "Show sensitive media";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_peer.cpp
++++ b/Telegram/SourceFiles/data/data_peer.cpp
+@@ -130,7 +130,8 @@ QString UnavailableReason::Compute(
+ 
+ bool UnavailableReason::IgnoreSensitiveMark(
+ 		not_null<Main::Session*> session) {
+-	return ranges::contains(
++	return ::Entiny::Config::ShowSensitiveMedia.current()
++		|| ranges::contains(
+ 			IgnoredReasons(session),
+ 			UnavailableReason::Sensitive().reason);
+ }

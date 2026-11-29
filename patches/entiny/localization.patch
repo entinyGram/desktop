@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 14:41:42 +0200
+Subject: show entinyGram texts in Ukrainian and Russian when the app uses those languages
+
+---
+ Telegram/CMakeLists.txt                     |  3 +++
+ Telegram/SourceFiles/lang/lang_instance.cpp | 25 +++++++++++++++++++++
+ Telegram/SourceFiles/lang/lang_instance.h   |  1 +
+ 3 files changed, 29 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1030,6 +1030,9 @@ PRIVATE
+     entiny/ghost/entiny_ghost.h
+     entiny/hide/entiny_hide.cpp
+     entiny/hide/entiny_hide.h
++    entiny/lang/entiny_lang.cpp
++    entiny/lang/entiny_lang.h
++    entiny/lang/entiny_lang.qrc
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
+     entiny/settings/entiny_ghost_mode.cpp
+diff --git a/Telegram/SourceFiles/lang/lang_instance.cpp b/Telegram/SourceFiles/lang/lang_instance.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/lang_instance.cpp
++++ b/Telegram/SourceFiles/lang/lang_instance.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_instance.h"
+ 
+ #include "core/application.h"
++#include "entiny/lang/entiny_lang.h"
+ #include "storage/serialize_common.h"
+ #include "storage/localstorage.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -301,6 +302,7 @@ void Instance::reset(const Language &data) {
+ 		_values[i] = GetOriginalValue(ushort(i));
+ 	}
+ 	ranges::fill(_nonDefaultSet, 0);
++	applyEntinyStrings();
+ 	updateChoosingStickerReplacement();
+ 
+ 	_idChanges.fire_copy(_id);
+@@ -546,12 +548,35 @@ void Instance::fillFromSerialized(
+ 	for (auto i = 0, count = nonDefaultValuesCount * 2; i != count; i += 2) {
+ 		applyValue(nonDefaultStrings[i], nonDefaultStrings[i + 1]);
+ 	}
++	applyEntinyStrings();
+ 	updatePluralRules();
+ 	updateChoosingStickerReplacement();
+ 
+ 	_idChanges.fire_copy(_id);
+ }
+ 
++void Instance::applyEntinyStrings() {
++	if (_derived) {
++		return;
++	}
++	const auto content = ::Entiny::LangContent(
++		_id,
++		_base ? _base->_id : QString());
++	if (content.isEmpty()) {
++		return;
++	}
++	Lang::FileParser(content, [this](QLatin1String key, const QByteArray &value) {
++		ParseKeyValue(
++			QByteArray(key.data(), key.size()),
++			value,
++			[this](ushort index, QString &&parsed) {
++				if (!_nonDefaultSet[index]) {
++					_values[index] = std::move(parsed);
++				}
++			});
++	});
++}
++
+ void Instance::loadFromContent(const QByteArray &content) {
+ 	Lang::FileParser loader(content, [this](QLatin1String key, const QByteArray &value) {
+ 		applyValue(QByteArray(key.data(), key.size()), value);
+diff --git a/Telegram/SourceFiles/lang/lang_instance.h b/Telegram/SourceFiles/lang/lang_instance.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/lang_instance.h
++++ b/Telegram/SourceFiles/lang/lang_instance.h
+@@ -118,6 +118,7 @@ private:
+ 		const QByteArray &content);
+ 	bool loadFromCustomFile(const QString &filePath);
+ 	void loadFromContent(const QByteArray &content);
++	void applyEntinyStrings();
+ 	void loadFromCustomContent(
+ 		const QString &absolutePath,
+ 		const QString &relativePath,

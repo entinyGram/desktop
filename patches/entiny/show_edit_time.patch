@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:29 +0200
+Subject: add a toggle that shows the edit time on edited messages
+
+---
+ Telegram/Resources/langs/lang.strings                 |  1 +
+ Telegram/SourceFiles/data/data_session.cpp            | 11 +++++++++++
+ .../history/view/history_view_bottom_info.cpp         |  4 +++-
+ .../history/view/history_view_context_menu.cpp        |  3 ++-
+ 4 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -543,6 +543,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_details_resolution" = "Resolution";
+ "lng_entiny_details_media_id" = "Media ID";
+ "lng_entiny_hide_reaction_animation" = "Reaction animations";
++"lng_entiny_show_edit_time" = "Show edit time instead of send time";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -460,6 +460,17 @@ Session::Session(not_null<Main::Session*> session)
+ 		}
+ 	}, _lifetime);
+ 
++	::Entiny::Config::ShowEditTime.changes(
++	) | rpl::on_next([=] {
++		auto refresh = std::vector<not_null<const HistoryItem*>>();
++		for (const auto &entry : _views) {
++			refresh.push_back(entry.first);
++		}
++		for (const auto &item : refresh) {
++			requestItemViewRefresh(item);
++		}
++	}, _lifetime);
++
+ 	crl::on_main(_session, [=] {
+ 		AmPremiumValue(
+ 			_session
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_bottom_info.h"
+ 
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/deleted/entiny_deleted.h"
+ #include "ui/chat/message_bubble.h"
+ #include "ui/chat/chat_style.h"
+@@ -703,7 +704,8 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+ 	}
+ 	if (const auto editedDate = message->displayedEditDate()) {
+ 		result.flags |= Flag::Edited;
+-		if (item->history()->session().messagePrimaryEditedDate()) {
++		if (item->history()->session().messagePrimaryEditedDate()
++			|| ::Entiny::Config::ShowEditTime.current()) {
+ 			result.flags |= Flag::EditedPrimary;
+ 			result.editedDate = base::unixtime::parse(editedDate);
+ 		}
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -2525,7 +2525,8 @@ void AddWhenEditedForwardedAuthorActionHelper(
+ 			if (insertSeparator && !menu->empty()) {
+ 				menu->addSeparator(&st::expandedMenuSeparator);
+ 			}
+-			if (item->history()->session().messagePrimaryEditedDate()) {
++			if (item->history()->session().messagePrimaryEditedDate()
++				|| ::Entiny::Config::ShowEditTime.current()) {
+ 				const auto sent = base::unixtime::parse(item->date());
+ 				auto label = base::make_unique_q<Ui::Menu::MultilineAction>(
+ 					menu->menu(),

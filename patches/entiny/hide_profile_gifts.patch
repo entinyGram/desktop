@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:03 +0200
+Subject: hide gift buttons and menu entries, gifts around profile avatars and the profile gifts tab. all off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                      | 3 +++
+ Telegram/SourceFiles/boxes/star_gift_box.cpp               | 5 ++++-
+ Telegram/SourceFiles/history/history_widget.cpp            | 3 ++-
+ .../history/view/controls/history_view_bottom_controls.cpp | 4 +++-
+ .../SourceFiles/history/view/history_view_context_menu.cpp | 5 ++++-
+ Telegram/SourceFiles/info/profile/info_profile_actions.cpp | 4 +++-
+ Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp | 7 +++++++
+ Telegram/SourceFiles/info/profile/info_profile_values.cpp  | 5 ++++-
+ Telegram/SourceFiles/window/window_peer_menu.cpp           | 4 ++++
+ 9 files changed, 34 insertions(+), 6 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -467,6 +467,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
+ "lng_entiny_hide_business_bot" = "Business bot panel";
+ "lng_entiny_hide_call_rating" = "Call rating prompt";
++"lng_entiny_hide_gift_entries" = "Gift buttons in profiles and menus";
++"lng_entiny_hide_avatar_gifts" = "Gifts around the avatar";
++"lng_entiny_hide_gifts_tab" = "Gifts tab in profiles";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/star_gift_box.cpp b/Telegram/SourceFiles/boxes/star_gift_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/star_gift_box.cpp
++++ b/Telegram/SourceFiles/boxes/star_gift_box.cpp
+@@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_user.h"
+ #include "data/stickers/data_custom_emoji.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/admin_log/history_admin_log_item.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+ #include "history/view/media/history_view_media_generic.h"
+@@ -2515,7 +2516,9 @@ void ChooseStarGiftRecipient(
+ }
+ 
+ bool CanSendStarGiftTo(not_null<PeerData*> peer) {
+-	if (const auto user = peer->asUser()) {
++	if (::Entiny::Config::HideGiftEntries.current()) {
++		return false;
++	} else if (const auto user = peer->asUser()) {
+ 		return !user->isInaccessible()
+ 			&& !user->isSelf()
+ 			&& !user->isBot()
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -1304,7 +1304,8 @@ void HistoryWidget::refreshGiftToChannelShown() {
+ 	const auto channel = _peer->asChannel();
+ 	_giftToChannel->setVisible(channel
+ 		&& channel->isBroadcast()
+-		&& channel->stargiftsAvailable());
++		&& channel->stargiftsAvailable()
++		&& !::Entiny::Config::HideGiftEntries.current());
+ }
+ 
+ void HistoryWidget::refreshDirectMessageShown() {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_user.h"
+ #include "data/notify/data_notify_settings.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/history_item_helpers.h"
+ #include "history/view/controls/compose_controls_common.h"
+@@ -481,7 +482,8 @@ void BottomControls::refreshGiftToChannelShown() {
+ 	const auto channel = _peer->asChannel();
+ 	_giftToChannel->setVisible(channel
+ 		&& channel->isBroadcast()
+-		&& channel->stargiftsAvailable());
++		&& channel->stargiftsAvailable()
++		&& !::Entiny::Config::HideGiftEntries.current());
+ }
+ 
+ void BottomControls::refreshDirectMessageShown() {
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_toggling_media.h" // Api::ToggleFavedSticker
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/unixtime.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+@@ -2336,7 +2337,9 @@ void AddGiftMessageAction(
+ 		not_null<Window::SessionController*> controller) {
+ 	const auto media = item->media();
+ 	const auto gift = media ? media->gift() : nullptr;
+-	if (!gift || gift->type == Data::GiftType::BirthdaySuggest) {
++	if (!gift
++		|| gift->type == Data::GiftType::BirthdaySuggest
++		|| ::Entiny::Config::HideGiftEntries.current()) {
+ 		return;
+ 	}
+ 	const auto peer = item->history()->peer;
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/stickers/data_custom_emoji.h"
+ #include "dialogs/ui/dialogs_layout.h"
+ #include "dialogs/ui/dialogs_message_view.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -964,7 +965,8 @@ void DeleteContactNote(
+ 	}) | rpl::flatten_latest(
+ 	) | rpl::distinct_until_changed(
+ 	) | rpl::on_next([=](bool today) {
+-		const auto disable = !today && user->session().premiumCanBuy();
++		const auto disable = ::Entiny::Config::HideGiftEntries.current()
++			|| (!today && user->session().premiumCanBuy());
+ 		button->setDisabled(disable);
+ 		button->setAttribute(Qt::WA_TransparentForMouseEvents, disable);
+ 		button->clearState();
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "editor/photo_editor_common.h"
+ #include "editor/photo_editor_layer_widget.h"
+ #include "editor/video/video_editor_layer.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "info/channel_statistics/boosts/giveaway/boost_badge.h"
+ #include "info/channel_statistics/boosts/info_boosts_widget.h"
+@@ -3581,6 +3582,12 @@ void TopBar::paintAnimatedPattern(
+ 
+ void TopBar::setupPinnedToTopGifts(
+ 		not_null<Window::SessionController*> controller) {
++	if (::Entiny::Config::HideAvatarGifts.current()) {
++		_pinnedToTopGifts.clear();
++		_giftsLoadingLifetime.destroy();
++		updateCollectibleStatus();
++		return;
++	}
+ 	const auto requestDone = crl::guard(this, [=](
+ 			std::vector<Data::SavedStarGift> gifts) {
+ 		const auto shouldHideFirst = _pinnedToTopGiftsFirstTimeShowed
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_values.cpp b/Telegram/SourceFiles/info/profile/info_profile_values.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_values.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_values.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "api/api_chat_participants.h"
+ #include "apiwrap.h"
++#include "entiny/config/entiny_config.h"
+ #include "info/profile/info_profile_phone_menu.h"
+ #include "info/profile/info_profile_badge.h"
+ #include "core/application.h"
+@@ -677,7 +678,9 @@ rpl::producer<int> PeerGiftsCountValue(not_null<PeerData*> peer) {
+ 		peer,
+ 		UpdateFlag::PeerGifts
+ 	) | rpl::map([=] {
+-		return peer->peerGiftsCount();
++		return ::Entiny::Config::HideGiftsTab.current()
++			? 0
++			: peer->peerGiftsCount();
+ 	});
+ }
+ 
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu.h"
+ 
+ #include "base/call_delayed.h"
++#include "entiny/config/entiny_config.h"
+ #include "menu/menu_check_item.h"
+ #include "menu/menu_mark_as_read.h"
+ #include "boxes/about_box.h"
+@@ -1701,6 +1702,9 @@ void Filler::addTTLSubmenu(bool addSeparator) {
+ }
+ 
+ void Filler::addSendGift() {
++	if (::Entiny::Config::HideGiftEntries.current()) {
++		return;
++	}
+ 	const auto user = _peer->asUser();
+ 	const auto channel = _peer->asBroadcast();
+ 	if (!user && !channel) {

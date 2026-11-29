@@ -1,0 +1,217 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 14:41:43 +0200
+Subject: add a chats and messages settings page with seconds in message time, full counters, opening links without confirmation and hiding the greeting sticker, all off by default
+
+---
+ Telegram/CMakeLists.txt                              |  4 ++++
+ Telegram/Resources/langs/lang.strings                |  6 ++++++
+ Telegram/SourceFiles/core/click_handler_types.cpp    |  6 +++++-
+ Telegram/SourceFiles/history/history_item.cpp        |  3 ++-
+ .../history/view/history_view_about_view.cpp         | 12 ++++++++++--
+ .../history/view/history_view_bottom_info.cpp        |  9 +++++----
+ .../view/reactions/history_view_reactions.cpp        |  3 ++-
+ 7 files changed, 34 insertions(+), 9 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1024,6 +1024,8 @@ PRIVATE
+     editor/video/video_timeline_seeker.h
+     editor/video_item_timeline.cpp
+     editor/video_item_timeline.h
++    entiny/chats/entiny_chats.cpp
++    entiny/chats/entiny_chats.h
+     entiny/config/entiny_config.cpp
+     entiny/config/entiny_config.h
+     entiny/ghost/entiny_ghost.cpp
+@@ -1035,6 +1037,8 @@ PRIVATE
+     entiny/lang/entiny_lang.qrc
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
++    entiny/settings/entiny_chats_settings.cpp
++    entiny/settings/entiny_chats_settings.h
+     entiny/settings/entiny_ghost_mode.cpp
+     entiny/settings/entiny_ghost_mode.h
+     entiny/settings/entiny_hide_clutter.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -438,6 +438,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_protected_copy" = "Copy and save from protected chats";
+ "lng_entiny_protected_screenshots" = "Allow screenshots in the media viewer";
+ "lng_entiny_protected_about" = "Forwarding from protected chats stays disabled. One-time and paid media still cannot be saved or copied. Reopen the chat or the viewer to apply changes.";
++"lng_entiny_chats" = "Chats and messages";
++"lng_entiny_chats_seconds" = "Show seconds";
++"lng_entiny_chats_exact_counts" = "Disable number rounding";
++"lng_entiny_chats_skip_confirm" = "Open links without confirmation";
++"lng_entiny_chats_hide_greeting" = "Hide the greeting sticker";
++"lng_entiny_chats_about" = "Rounding affects views, replies and reactions. Links with suspicious characters still ask before opening. Reopen the chat or restart the app to apply changes.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/click_handler_types.cpp
++++ b/Telegram/SourceFiles/core/click_handler_types.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ 
+ #include "base/unixtime.h"
++#include "entiny/chats/entiny_chats.h"
+ #include "lang/lang_keys.h"
+ #include "chat_helpers/bot_command.h"
+ #include "core/application.h"
+@@ -543,7 +544,10 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
+ 		auto openContext = context;
+ 		const auto forceConfirmation = my.forceExternalUrlConfirmation
+ 			&& my.ignoreIv;
+-		const auto skipConfirmation = base::IsCtrlPressed();
++		const auto skipConfirmation = base::IsCtrlPressed()
++			|| (::Entiny::Chats::SkipsLinkConfirmation()
++				&& SuspiciousRanges(
++					DisplayUrlWithUnicodeHost(parsedUrl)).empty());
+ 		if (forceConfirmation) {
+ 			my.forceExternalUrlConfirmation = false;
+ 			openContext = QVariant::fromValue(my);
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_premium.h"
+ #include "api/api_sensitive_content.h"
+ #include "api/api_transcribes.h"
++#include "entiny/chats/entiny_chats.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+@@ -4416,7 +4417,7 @@ bool HistoryItem::updateRepliesText(not_null<HistoryMessageViews*> views) {
+ 	views->replies.textWidth = st::semiboldFont->width(
+ 		views->replies.text);
+ 	views->repliesSmall.text = (views->replies.count > 0)
+-		? Lang::FormatCountToShort(views->replies.count).string
++		? ::Entiny::Chats::FormatCount(views->replies.count)
+ 		: QString();
+ 	const auto hadText = (views->repliesSmall.textWidth > 0);
+ 	views->repliesSmall.textWidth = (views->replies.count > 0)
+diff --git a/Telegram/SourceFiles/history/view/history_view_about_view.cpp b/Telegram/SourceFiles/history/view/history_view_about_view.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_about_view.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_about_view.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ #include "base/random.h"
+ #include "base/unixtime.h"
++#include "entiny/chats/entiny_chats.h"
+ #include "ui/effects/premium_stars.h"
+ #include "boxes/premium_preview_box.h"
+ #include "chat_helpers/stickers_lottie.h"
+@@ -249,7 +250,8 @@ auto GenerateChatIntro(
+ 	Element *replacing,
+ 	const Data::ChatIntro &data,
+ 	Fn<void(not_null<DocumentData*>)> helloChosen,
+-	Fn<void(not_null<DocumentData*>)> sendIntroSticker)
++	Fn<void(not_null<DocumentData*>)> sendIntroSticker,
++	bool hideGreeting)
+ -> Fn<void(
+ 		not_null<MediaGeneric*>,
+ 		Fn<void(std::unique_ptr<MediaGenericPart>)>)> {
+@@ -274,11 +276,16 @@ auto GenerateChatIntro(
+ 			: tr::lng_chat_intro_default_title(tr::now);
+ 		const auto description = data.customPhrases()
+ 			? data.description
++			: hideGreeting
++			? QString()
+ 			: tr::lng_chat_intro_default_message(tr::now);
+ 		pushText(tr::bold(title), st::chatIntroTitleMargin);
+ 		pushText({ description }, title.isEmpty()
+ 			? st::chatIntroTitleMargin
+ 			: st::chatIntroMargin);
++		if (hideGreeting) {
++			return;
++		}
+ 		const auto sticker = [=] {
+ 			using Tag = ChatHelpers::StickerLottieSize;
+ 			auto sticker = data.sticker;
+@@ -880,7 +887,8 @@ void AboutView::make(Data::ChatIntro data, bool preview) {
+ 			_item.get(),
+ 			data,
+ 			helloChosen,
+-			sendIntroSticker),
++			sendIntroSticker,
++			!preview && ::Entiny::Chats::HidesGreetingSticker()),
+ 		HistoryView::MediaGenericDescriptor{
+ 			.maxWidth = st::chatIntroWidth,
+ 			.service = true,
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_bottom_info.h"
+ 
++#include "entiny/chats/entiny_chats.h"
+ #include "ui/chat/message_bubble.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/reaction_fly_animation.h"
+@@ -71,7 +72,7 @@ namespace {
+ 
+ [[nodiscard]] QString FormatEditedDate(QDateTime sent, QDateTime edited) {
+ 	const auto today = QDateTime::currentDateTime().date();
+-	const auto time = QLocale().toString(edited.time(), QLocale::ShortFormat);
++	const auto time = ::Entiny::Chats::FormatTime(edited.time());
+ 	if (sent.date() == today && edited.date() == today) {
+ 		return tr::lng_edited_at(tr::now, lt_time, time);
+ 	}
+@@ -510,7 +511,7 @@ void BottomInfo::layoutDateText() {
+ 		: edited + ((_data.flags
+ 			& (Data::Flag::ForwardedDate | Data::Flag::FullDate))
+ 		? Ui::FormatDateTimeSavedFrom(_data.date)
+-		: QLocale().toString(_data.date.time(), QLocale::ShortFormat));
++		: ::Entiny::Chats::FormatTime(_data.date.time()));
+ 	const auto afterAuthor = prefix + date;
+ 	const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor);
+ 	const auto authorWidth = st::msgDateFont->width(author);
+@@ -563,7 +564,7 @@ void BottomInfo::layoutViewsText() {
+ 	}
+ 	_views.setText(
+ 		st::msgDateTextStyle,
+-		Lang::FormatCountToShort(std::max(*_data.views, 1)).string,
++		::Entiny::Chats::FormatCount(std::max(*_data.views, 1)),
+ 		Ui::NameTextOptions());
+ }
+ 
+@@ -578,7 +579,7 @@ void BottomInfo::layoutRepliesText() {
+ 	}
+ 	_replies.setText(
+ 		st::msgDateTextStyle,
+-		Lang::FormatCountToShort(*_data.replies).string,
++		::Entiny::Chats::FormatCount(*_data.replies),
+ 		Ui::NameTextOptions());
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
++++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/reactions/history_view_reactions.h"
+ 
++#include "entiny/chats/entiny_chats.h"
+ #include "history/history_item.h"
+ #include "history/history.h"
+ #include "history/view/history_view_message.h"
+@@ -280,7 +281,7 @@ void InlineList::setButtonCount(Button &button, int count) {
+ 		button.text = QString();
+ 		button.textWidth = 0;
+ 	} else {
+-		button.text = Lang::FormatCountToShort(count).string;
++		button.text = ::Entiny::Chats::FormatCount(count);
+ 		button.textWidth = st::semiboldFont->width(button.text);
+ 	}
+ }

@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:49 +0200
+Subject: add a hide clutter switch for trending emoji packs in the emoji panel. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                 |  1 +
+ .../SourceFiles/chat_helpers/emoji_list_widget.cpp    | 11 +++++++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -512,6 +512,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_confirm_reaction_text" = "You have not joined this group. Send the reaction?";
+ "lng_entiny_hide_ai_button" = "AI button";
+ "lng_entiny_hide_paid_reaction" = "Empty paid reaction button";
++"lng_entiny_hide_trending_emoji" = "Trending emoji packs";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
++++ b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "chat_helpers/emoji_list_widget.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "window/window_media_preview.h"
+ #include "api/api_peer_photo.h"
+ #include "apiwrap.h"
+@@ -1719,6 +1720,13 @@ object_ptr<TabbedSelector::InnerFooter> EmojiListWidget::createFooter() {
+ 		showSet(setId);
+ 	}, _footer->lifetime());
+ 
++	::Entiny::Config::HideTrendingEmoji.changes(
++	) | rpl::on_next([=] {
++		clearSelection();
++		refreshCustom();
++		resizeToWidth(width());
++	}, _footer->lifetime());
++
+ 	return result;
+ }
+ 
+@@ -3679,6 +3687,9 @@ void EmojiListWidget::refreshCustom() {
+ 		push(setId, true);
+ 	}
+ 	for (const auto setId : owner->stickers().featuredEmojiSetsOrder()) {
++		if (::Entiny::Config::HideTrendingEmoji.current()) {
++			break;
++		}
+ 		push(setId, false);
+ 	}
+ 	refreshMegagroupStickers(push, GroupStickersPlace::Hidden);

@@ -1,0 +1,905 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Thu, 26 Nov 2026 20:35:16 +0200
+Subject: temporarily drop non-english locales and the macos build, to be restored later
+
+---
+ Telegram/CMakeLists.txt                       |   6 -
+ .../langs/de.lproj/Localizable.strings        |   7 -
+ .../langs/es.lproj/Localizable.strings        |   7 -
+ .../langs/it.lproj/Localizable.strings        |   7 -
+ .../langs/ko.lproj/Localizable.strings        |   7 -
+ .../langs/nl.lproj/Localizable.strings        |   7 -
+ .../langs/pt-BR.lproj/Localizable.strings     |   7 -
+ Telegram/Telegram.plist                       |  86 ------
+ Telegram/TelegramWidgetHelper.plist           |  25 --
+ Telegram/build/build_mac.py                   | 279 ------------------
+ Telegram/build/mac_store_upload.sh            |  73 -----
+ Telegram/build/prepare/mac.sh                 |   7 -
+ Telegram/build/prepare/prepare.py             |   1 -
+ Telegram/build/sign_mac.py                    | 179 -----------
+ docs/building-mac.md                          |  35 ---
+ docs/building-mas.md                          |  28 --
+ 16 files changed, 761 deletions(-)
+ delete mode 100644 Telegram/Resources/langs/de.lproj/Localizable.strings
+ delete mode 100644 Telegram/Resources/langs/es.lproj/Localizable.strings
+ delete mode 100644 Telegram/Resources/langs/it.lproj/Localizable.strings
+ delete mode 100644 Telegram/Resources/langs/ko.lproj/Localizable.strings
+ delete mode 100644 Telegram/Resources/langs/nl.lproj/Localizable.strings
+ delete mode 100644 Telegram/Resources/langs/pt-BR.lproj/Localizable.strings
+ delete mode 100644 Telegram/Telegram.plist
+ delete mode 100644 Telegram/TelegramWidgetHelper.plist
+ delete mode 100644 Telegram/build/build_mac.py
+ delete mode 100755 Telegram/build/mac_store_upload.sh
+ delete mode 100755 Telegram/build/prepare/mac.sh
+ delete mode 100644 Telegram/build/sign_mac.py
+ delete mode 100644 docs/building-mac.md
+ delete mode 100644 docs/building-mas.md
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2912,12 +2912,6 @@ elseif (APPLE)
+ 
+     set(lang_packs
+         en
+-        de
+-        es
+-        it
+-        nl
+-        ko
+-        pt-BR
+     )
+     foreach (lang ${lang_packs})
+         set(strings_path ${res_loc}/langs/${lang}.lproj/Localizable.strings)
+diff --git a/Telegram/Resources/langs/de.lproj/Localizable.strings b/Telegram/Resources/langs/de.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/de.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Resources/langs/es.lproj/Localizable.strings b/Telegram/Resources/langs/es.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/es.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Resources/langs/it.lproj/Localizable.strings b/Telegram/Resources/langs/it.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/it.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Resources/langs/ko.lproj/Localizable.strings b/Telegram/Resources/langs/ko.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/ko.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Resources/langs/nl.lproj/Localizable.strings b/Telegram/Resources/langs/nl.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/nl.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Resources/langs/pt-BR.lproj/Localizable.strings b/Telegram/Resources/langs/pt-BR.lproj/Localizable.strings
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Resources/langs/pt-BR.lproj/Localizable.strings
++++ /dev/null
+@@ -1,7 +0,0 @@
+-/*
+-This file is part of Telegram Desktop,
+-the official desktop application for the Telegram messaging service.
+-
+-For license and copyright information please follow this link:
+-https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-*/
+diff --git a/Telegram/Telegram.plist b/Telegram/Telegram.plist
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/Telegram.plist
++++ /dev/null
+@@ -1,86 +0,0 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+-<plist version="1.0">
+-<dict>
+-	<key>CFBundleExecutable</key>
+-	<string>@output_name@</string>
+-	<key>CFBundleGetInfoString</key>
+-	<string>Telegram Desktop messaging app</string>
+-	<key>CFBundleIconFile</key>
+-	<string>Icon.icns</string>
+-	<key>CFBundleIconName</key>
+-	<string>Icon.icns</string>
+-	<key>CFBundleIdentifier</key>
+-	<string>@bundle_identifier_plist@</string>
+-	<key>CFBundleInfoDictionaryVersion</key>
+-	<string>6.0</string>
+-	<key>CFBundleName</key>
+-	<string>@output_name@</string>
+-	<key>CFBundlePackageType</key>
+-	<string>APPL</string>
+-	<key>CFBundleShortVersionString</key>
+-	<string>@desktop_app_version_string@</string>
+-	<key>CFBundleSignature</key>
+-	<string>????</string>
+-	<key>CFBundleSupportedPlatforms</key>
+-	<array>
+-		<string>MacOSX</string>
+-	</array>
+-	<key>CFBundleURLTypes</key>
+-	<array>
+-		<dict>
+-			<key>CFBundleTypeRole</key>
+-			<string>Viewer</string>
+-			<key>CFBundleURLIconFile</key>
+-			<string>Icon.icns</string>
+-			<key>CFBundleURLName</key>
+-			<string>@bundle_identifier_plist@</string>
+-			<key>CFBundleURLSchemes</key>
+-			<array>
+-				<string>tg</string>
+-				<string>tonsite</string>
+-				<string>ton</string>
+-			</array>
+-		</dict>
+-	</array>
+-	<key>CFBundleDocumentTypes</key>
+-	<array>
+-		<dict>
+-			<key>CFBundleTypeName</key>
+-			<string>Any File</string>
+-			<key>CFBundleTypeRole</key>
+-			<string>Viewer</string>
+-			<key>LSHandlerRank</key>
+-			<string>Alternate</string>
+-			<key>LSItemContentTypes</key>
+-			<array>
+-				<string>public.data</string>
+-			</array>
+-		</dict>
+-	</array>
+-	<key>CFBundleVersion</key>
+-	<string>@desktop_app_version_string@</string>
+-	<key>ITSAppUsesNonExemptEncryption</key>
+-	<false/>
+-	<key>LSApplicationCategoryType</key>
+-	<string>public.app-category.social-networking</string>
+-	<key>LSFileQuarantineEnabled</key>
+-	<true/>
+-	<key>LSMinimumSystemVersion</key>
+-	<string>@CMAKE_OSX_DEPLOYMENT_TARGET@</string>
+-	<key>NOTE</key>
+-	<string></string>
+-	<key>NSMicrophoneUsageDescription</key>
+-	<string>We need access to your microphone so that you can record voice messages and make calls.</string>
+-	<key>NSCameraUsageDescription</key>
+-	<string>We need access to your camera so that you can record video messages and make video calls.</string>
+-	<key>NSLocationUsageDescription</key>
+-	<string>We need access to your location so that you can send your current locations.</string>
+-	<key>NSBluetoothAlwaysUsageDescription</key>
+-	<string>We need access to Bluetooth so that you can sign in with a passkey from your phone over a QR code.</string>
+-	<key>NSPrincipalClass</key>
+-	<string>NSApplication</string>
+-	<key>NSSupportsAutomaticGraphicsSwitching</key>
+-	<true/>
+-</dict>
+-</plist>
+diff --git a/Telegram/TelegramWidgetHelper.plist b/Telegram/TelegramWidgetHelper.plist
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/TelegramWidgetHelper.plist
++++ /dev/null
+@@ -1,25 +0,0 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+-<plist version="1.0">
+-<dict>
+-	<key>CFBundleExecutable</key>
+-	<string>TelegramWidgetHelper</string>
+-	<key>CFBundleIdentifier</key>
+-	<string>@widget_helper_identifier@</string>
+-	<key>CFBundleInfoDictionaryVersion</key>
+-	<string>6.0</string>
+-	<key>CFBundleName</key>
+-	<string>TelegramWidgetHelper</string>
+-	<key>CFBundlePackageType</key>
+-	<string>XPC!</string>
+-	<key>CFBundleShortVersionString</key>
+-	<string>@desktop_app_version_string@</string>
+-	<key>CFBundleVersion</key>
+-	<string>@desktop_app_version_string@</string>
+-	<key>XPCService</key>
+-	<dict>
+-		<key>ServiceType</key>
+-		<string>Application</string>
+-	</dict>
+-</dict>
+-</plist>
+diff --git a/Telegram/build/build_mac.py b/Telegram/build/build_mac.py
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/build/build_mac.py
++++ /dev/null
+@@ -1,279 +0,0 @@
+-import argparse
+-import os
+-import pathlib
+-import plistlib
+-import re
+-import shutil
+-import subprocess
+-import sys
+-import tempfile
+-
+-import sign_mac
+-
+-
+-def run(command, **kwargs):
+-    subprocess.run([str(part) for part in command], check=True, **kwargs)
+-
+-
+-def output(command):
+-    return subprocess.check_output([str(part) for part in command], text=True).strip()
+-
+-
+-def toolchain_environment(toolchain):
+-    if not toolchain.is_dir():
+-        raise RuntimeError('Preserved Command Line Tools 26.6 not found: ' + str(toolchain))
+-    receipt_path = toolchain / 'installation-receipt.plist'
+-    if not receipt_path.is_file():
+-        raise RuntimeError('Command Line Tools 26.6 installation receipt not found: ' + str(receipt_path))
+-    receipt = plistlib.loads(receipt_path.read_bytes())
+-    if not receipt.get('pkg-version', '').startswith('26.6.'):
+-        raise RuntimeError('The release toolchain must be Command Line Tools 26.6.')
+-    sdk = toolchain / 'SDKs/MacOSX26.5.sdk'
+-    settings_path = sdk / 'SDKSettings.plist'
+-    if not settings_path.is_file():
+-        raise RuntimeError('Preserved macOS SDK 26.5 not found: ' + str(sdk))
+-    settings = plistlib.loads(settings_path.read_bytes())
+-    if settings.get('Version') != '26.5':
+-        raise RuntimeError('The release SDK must be macOS SDK 26.5: ' + str(sdk))
+-    if settings['SupportedTargets']['macosx']['MinimumDeploymentTarget'] != '10.13':
+-        raise RuntimeError('The release SDK must support deployment target 10.13.')
+-    for name in ('clang', 'clang++', 'swiftc', 'ar', 'ranlib', 'ld', 'otool', 'lipo', 'dsymutil', 'swift-stdlib-tool'):
+-        program = toolchain / 'usr/bin' / name
+-        if not program.is_file() or not os.access(program, os.X_OK):
+-            raise RuntimeError('Required Command Line Tools 26.6 executable not found: ' + str(program))
+-    compiler = output([toolchain / 'usr/bin/clang', '--version']).splitlines()[0]
+-    if 'clang-2100.1.1.101' not in compiler:
+-        raise RuntimeError('The preserved 26.6 compiler does not match its receipt.')
+-    output(['xcrun', '--find', 'actool'])
+-    environment = os.environ.copy()
+-    environment.pop('TOOLCHAINS', None)
+-    environment['PATH'] = str(toolchain / 'usr/bin') + os.pathsep + environment['PATH']
+-    environment['SDKROOT'] = str(sdk)
+-    environment['MACOSX_DEPLOYMENT_TARGET'] = '10.13'
+-    print('Using Command Line Tools 26.6, SDK 26.5, deployment target 10.13.', flush=True)
+-    return environment, sdk
+-
+-
+-def verify_dependencies(folder, libraries, toolchain, arch, target):
+-    pattern = re.escape(str(libraries)) + r'/[^\s|]+\.a(?=[\s|]|$)'
+-    archives = sorted(set(re.findall(pattern, (folder / 'build.ninja').read_text())))
+-    if not archives:
+-        raise RuntimeError('No prepared dependency archives found in the build plan.')
+-    if target == 'macstore':
+-        framework = libraries / 'breakpad/src/client/mac/build/Release/Breakpad.framework/Versions/A'
+-        archives.extend(str(framework / name) for name in (
+-            'Breakpad', 'Resources/breakpadUtilities.dylib'))
+-    maximum = (10, 13, 0) if arch == 'x86_64' else (11, 0, 0)
+-    versions = 0
+-    for archive in archives:
+-        process = subprocess.Popen([str(toolchain / 'usr/bin/otool'), '-l', '-arch', arch, archive],
+-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+-        minimum_field = None
+-        failures = []
+-        for line in process.stdout:
+-            parts = line.split()
+-            if parts[:2] == ['cmd', 'LC_BUILD_VERSION']:
+-                minimum_field = 'minos'
+-            elif parts[:2] == ['cmd', 'LC_VERSION_MIN_MACOSX']:
+-                minimum_field = 'version'
+-            elif parts[:1] == ['Load']:
+-                minimum_field = None
+-            elif minimum_field and len(parts) == 2 and parts[0] in (minimum_field, 'sdk'):
+-                if parts[0] == 'sdk' and parts[1] == 'n/a':
+-                    continue
+-                value = tuple((list(map(int, parts[1].split('.'))) + [0, 0])[:3])
+-                if parts[0] == 'sdk':
+-                    if value > (26, 5, 0):
+-                        failures.append('SDK ' + parts[1])
+-                else:
+-                    versions += 1
+-                    if value > maximum:
+-                        failures.append('deployment target ' + parts[1])
+-        errors = process.stderr.read()
+-        if process.wait():
+-            raise RuntimeError('Could not inspect ' + archive + ': ' + errors)
+-        if failures:
+-            raise RuntimeError(archive + ' contains incompatible ' + ', '.join(sorted(set(failures))))
+-    if not versions:
+-        raise RuntimeError('Dependency archives contain no deployment-version metadata.')
+-    print('Verified ' + str(len(archives)) + ' dependency binaries for ' + arch
+-        + ' (' + str(versions) + ' deployment-version records).', flush=True)
+-
+-
+-def merge_binary(lipo, inputs, destination, temporary):
+-    slices = []
+-    for arch, path in inputs.items():
+-        architectures = output([lipo, '-archs', path]).split()
+-        if arch not in architectures:
+-            raise RuntimeError(str(path) + ' is missing ' + arch + '.')
+-        if len(architectures) == 1:
+-            slices.append(path)
+-        else:
+-            thin = temporary / (destination.name + '.' + arch)
+-            run([lipo, path, '-thin', arch, '-output', thin])
+-            slices.append(thin)
+-    run([lipo, '-create', *slices, '-output', destination])
+-    if set(output([lipo, '-archs', destination]).split()) != {'arm64', 'x86_64'}:
+-        raise RuntimeError('Universal binary verification failed: ' + str(destination))
+-
+-
+-def resource_content(path):
+-    data = bytearray(path.read_bytes())
+-    if path.suffix == '.rcc' and data[:4] == b'qres':
+-        version = int.from_bytes(data[4:8], 'big')
+-        if version in (2, 3):
+-            tree = int.from_bytes(data[8:12], 'big')
+-            if tree < 20 or tree > len(data) or (len(data) - tree) % 22:
+-                raise RuntimeError('Invalid Qt resource tree: ' + str(path))
+-            # Generated-file timestamps differ between architecture builds.
+-            for offset in range(tree, len(data), 22):
+-                data[offset + 14:offset + 22] = b'\0' * 8
+-    return data
+-
+-
+-def assemble(builds, destination, toolchain, target, configuration):
+-    binary_name = 'Telegram Lite' if target == 'macstore' else 'Telegram'
+-    app_name = binary_name + '.app'
+-    apps = {arch: folder / app_name for arch, folder in builds.items()}
+-    swift_runtime = pathlib.Path('Contents/Frameworks')
+-    file_sets = {
+-        arch: {p.relative_to(app) for p in app.rglob('*')
+-            if (p.is_symlink() or not p.is_dir())
+-            and not (p.relative_to(app).parent == swift_runtime
+-                and p.name.startswith('libswift') and p.suffix == '.dylib')}
+-        for arch, app in apps.items()
+-    }
+-    if file_sets['arm64'] != file_sets['x86_64']:
+-        raise RuntimeError('Architecture builds contain different bundle resources.')
+-    destination.mkdir(parents=True, exist_ok=True)
+-    lipo = toolchain / 'usr/bin/lipo'
+-    with tempfile.TemporaryDirectory(prefix='mac-universal-', dir=destination) as name:
+-        temporary = pathlib.Path(name)
+-        bundle = temporary / app_name
+-        shutil.copytree(apps['arm64'], bundle, symlinks=True)
+-        for runtime in (bundle / swift_runtime).glob('libswift*.dylib'):
+-            runtime.unlink()
+-        for relative in sorted(file_sets['arm64']):
+-            files = {arch: app / relative for arch, app in apps.items()}
+-            if sign_mac.macho(files['arm64']):
+-                if not sign_mac.macho(files['x86_64']):
+-                    raise RuntimeError('Mismatched bundle file: ' + str(relative))
+-                merge_binary(lipo, files, bundle / relative, temporary)
+-            elif files['arm64'].is_symlink():
+-                if os.readlink(files['arm64']) != os.readlink(files['x86_64']):
+-                    raise RuntimeError('Mismatched bundle symlink: ' + str(relative))
+-            elif resource_content(files['arm64']) != resource_content(files['x86_64']):
+-                raise RuntimeError('Mismatched bundle resource: ' + str(relative))
+-        run([toolchain / 'usr/bin/swift-stdlib-tool', '--copy', '--platform', 'macosx',
+-            '--scan-executable', bundle / 'Contents/MacOS' / binary_name,
+-            '--destination', bundle / swift_runtime])
+-        icon_info = temporary / 'assetcatalog.plist'
+-        root = pathlib.Path(__file__).resolve().parents[2]
+-        run(['xcrun', 'actool', root / 'Telegram/Telegram/Images.xcassets',
+-            '--compile', bundle / 'Contents/Resources',
+-            '--output-format', 'human-readable-text', '--notices', '--warnings',
+-            '--output-partial-info-plist', icon_info, '--app-icon', 'Icon',
+-            '--enable-on-demand-resources', 'NO', '--development-region', 'en',
+-            '--target-device', 'mac', '--minimum-deployment-target', '10.13',
+-            '--platform', 'macosx'])
+-        info_path = bundle / 'Contents/Info.plist'
+-        info = plistlib.loads(info_path.read_bytes())
+-        info.update(plistlib.loads(icon_info.read_bytes()))
+-        info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
+-        (bundle / 'Contents/PkgInfo').write_bytes(
+-            (info['CFBundlePackageType'] + info['CFBundleSignature']).encode('ascii'))
+-        # Match Xcode's localization layout used by the release disk image template.
+-        for strings in (bundle / 'Contents/Resources').glob('*.lproj/Localizable.strings'):
+-            nested = strings.parent / strings.parent.name
+-            nested.mkdir(exist_ok=True)
+-            shutil.move(strings, nested / strings.name)
+-        if info['LSMinimumSystemVersion'] != '10.13':
+-            raise RuntimeError('The universal app lost its 10.13 deployment target.')
+-        identifier = 'org.telegram.desktop' if target == 'macstore' else 'com.tdesktop.Telegram'
+-        if info['CFBundleIdentifier'] != identifier or info['CFBundleExecutable'] != binary_name:
+-            raise RuntimeError('The app bundle does not match the selected distribution target.')
+-        resources = ['Contents/MacOS/' + binary_name,
+-            'Contents/Resources/Icon.icns', 'Contents/Resources/Assets.car',
+-            'Contents/Resources/Telegram.rcc',
+-            'Contents/Resources/lib_ui.rcc', 'Contents/Resources/lib_spellcheck.rcc',
+-            'Contents/Resources/external_microtex_bundled.rcc']
+-        if target == 'macstore':
+-            resources.extend(('Contents/Frameworks/Breakpad.framework/Versions/A/Breakpad',
+-                'Contents/Frameworks/Breakpad.framework/Versions/A/Resources/breakpadUtilities.dylib',
+-                'Contents/XPCServices/TelegramWidgetHelper.xpc/Contents/MacOS/TelegramWidgetHelper',
+-                'Contents/XPCServices/TelegramWidgetHelper.xpc/Contents/Info.plist'))
+-        else:
+-            resources.extend(('Contents/Frameworks/Updater', 'Contents/Helpers/crashpad_handler',
+-                'Contents/Helpers/TelegramWidgetHelper'))
+-        for relative in resources:
+-            if not (bundle / relative).is_file():
+-                raise RuntimeError('Missing release resource: ' + relative)
+-        if target == 'mac':
+-            merge_binary(lipo, {arch: folder / 'Packer' for arch, folder in builds.items()},
+-                temporary / 'Packer', temporary)
+-        if configuration == 'Debug':
+-            if target == 'macstore':
+-                run(['codesign', '--force', '--sign', '-', bundle
+-                    / 'Contents/Frameworks/Breakpad.framework/Versions/A/Resources/breakpadUtilities.dylib'])
+-            sign_mac.sign(bundle, '-')
+-        result = destination / app_name
+-        if result.exists():
+-            shutil.rmtree(result)
+-        shutil.move(bundle, result)
+-        if target == 'mac':
+-            shutil.copy2(temporary / 'Packer', destination / 'Packer')
+-            shutil.copy2(result / 'Contents/Frameworks/Updater', destination / 'Updater')
+-    print('Universal app ready: ' + str(destination / app_name), flush=True)
+-
+-
+-def main():
+-    root = pathlib.Path(__file__).resolve().parents[2]
+-    parser = argparse.ArgumentParser(description='Build the universal macOS app with the preserved 26.6 toolchain.')
+-    parser.add_argument('--configuration', choices=['Debug', 'Release'], default='Release')
+-    parser.add_argument('--toolchain', type=pathlib.Path,
+-        default=root.parent / 'Toolchains/CommandLineTools-26.6')
+-    parser.add_argument('--output', type=pathlib.Path)
+-    parser.add_argument('--jobs', type=int, default=min(os.cpu_count() or 1, 12))
+-    parser.add_argument('--configure-only', action='store_true')
+-    parser.add_argument('--check', action='store_true')
+-    args = parser.parse_args()
+-    target = (root / 'Telegram/build/target').read_text().strip()
+-    if target not in ('mac', 'macstore'):
+-        raise RuntimeError('Telegram/build/target must contain mac or macstore.')
+-    toolchain = args.toolchain.resolve()
+-    environment, sdk = toolchain_environment(toolchain)
+-    if args.check:
+-        return
+-    base = root / 'out' / (target + '-26.6') / args.configuration
+-    destination = args.output or (root / 'out/Release' if args.configuration == 'Release' else base / 'universal')
+-    builds = {arch: base / arch for arch in ('arm64', 'x86_64')}
+-    for arch, folder in builds.items():
+-        command = [sys.executable, root / 'Telegram/configure.py', '-GNinja', '-B', folder,
+-            '-DCMAKE_BUILD_TYPE=' + args.configuration,
+-            '-DCMAKE_OSX_DEPLOYMENT_TARGET=10.13',
+-            '-DCMAKE_OSX_SYSROOT=' + str(sdk),
+-            '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64',
+-            '-DDESKTOP_APP_MAC_ARCH=' + arch,
+-            '-DDESKTOP_APP_ENABLE_LTO=ON',
+-            '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON']
+-        for language, compiler in (('C', 'clang'), ('CXX', 'clang++'),
+-                ('OBJC', 'clang'), ('OBJCXX', 'clang++'), ('Swift', 'swiftc')):
+-            command.append('-DCMAKE_' + language + '_COMPILER=' + str(toolchain / 'usr/bin' / compiler))
+-        for variable, program in (('AR', 'ar'), ('RANLIB', 'ranlib'), ('LINKER', 'ld')):
+-            command.append('-DCMAKE_' + variable + '=' + str(toolchain / 'usr/bin' / program))
+-        print('Configuring ' + arch + ' ' + args.configuration + '.', flush=True)
+-        run(command, cwd=root, env=environment)
+-        verify_dependencies(folder, root.parent / 'Libraries', toolchain, arch, target)
+-        if not args.configure_only:
+-            run(['cmake', '--build', folder, '--target', 'Telegram', '--parallel', args.jobs],
+-                cwd=root, env=environment)
+-    if not args.configure_only:
+-        assemble(builds, destination.resolve(), toolchain, target, args.configuration)
+-
+-
+-if __name__ == '__main__':
+-    try:
+-        main()
+-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+-        print('macOS build failed: ' + str(error), file=sys.stderr)
+-        sys.exit(1)
+diff --git a/Telegram/build/mac_store_upload.sh b/Telegram/build/mac_store_upload.sh
+deleted file mode 100755
+index 0000000..0000000
+--- a/Telegram/build/mac_store_upload.sh
++++ /dev/null
+@@ -1,73 +0,0 @@
+-set -e
+-FullExecPath=$PWD
+-pushd `dirname $0` > /dev/null
+-FullScriptPath=`pwd`
+-popd > /dev/null
+-
+-if [ ! -d "$FullScriptPath/../../../DesktopPrivate" ]; then
+-  echo ""
+-  echo "This script is for building the production version of Telegram Desktop."
+-  echo ""
+-  echo "For building custom versions please visit the build instructions page at:"
+-  echo "https://github.com/telegramdesktop/tdesktop/#build-instructions"
+-  exit
+-fi
+-
+-Error () {
+-  cd $FullExecPath
+-  echo "$1"
+-  exit 1
+-}
+-
+-if [ ! -f "$FullScriptPath/target" ]; then
+-  Error "Build target not found!"
+-fi
+-
+-while IFS='' read -r line || [[ -n "$line" ]]; do
+-  BuildTarget="$line"
+-done < "$FullScriptPath/target"
+-
+-while IFS='' read -r line || [[ -n "$line" ]]; do
+-  set $line
+-  eval $1="$2"
+-done < "$FullScriptPath/version"
+-
+-VersionForPacker="$AppVersion"
+-if [ "$AlphaVersion" != "0" ]; then
+-  AppVersion="$AlphaVersion"
+-  AppVersionStrFull="${AppVersionStr}_${AlphaVersion}"
+-  AlphaBetaParam="-alpha $AlphaVersion"
+-  AlphaKeyFile="talpha_${AppVersion}_key"
+-elif [ "$BetaChannel" == "0" ]; then
+-  AppVersionStrFull="$AppVersionStr"
+-  AlphaBetaParam=''
+-else
+-  AppVersionStrFull="$AppVersionStr.beta"
+-  AlphaBetaParam='-beta'
+-fi
+-
+-echo ""
+-HomePath="$FullScriptPath/.."
+-if [ "$BuildTarget" != "macstore" ]; then
+-  Error "Invalid target!"
+-fi
+-if [ "$AlphaVersion" != "0" ]; then
+-  Error "Can't upload macstore alpha version!"
+-fi
+-
+-echo "Uploading version $AppVersionStrFull to Mac App Store.."
+-ProjectPath="$HomePath/../out"
+-ReleasePath="$ProjectPath/Release"
+-BinaryName="Telegram Lite"
+-DeployPath="$ReleasePath/deploy/$AppVersionStrMajor/$AppVersionStrFull"
+-PackageFile="$DeployPath/$BinaryName.pkg"
+-
+-set +e
+-xcrun altool --upload-app --username "$AC_USERNAME" --password "@keychain:AC_PASSWORD" -t macOS -f "$PackageFile"
+-set -e
+-
+-echo -en "\007";
+-sleep 1;
+-echo -en "\007";
+-sleep 1;
+-echo -en "\007";
+diff --git a/Telegram/build/prepare/mac.sh b/Telegram/build/prepare/mac.sh
+deleted file mode 100755
+index 0000000..0000000
+--- a/Telegram/build/prepare/mac.sh
++++ /dev/null
+@@ -1,7 +0,0 @@
+-set -e
+-FullExecPath=$PWD
+-pushd `dirname $0` > /dev/null
+-FullScriptPath=`pwd`
+-popd > /dev/null
+-
+-python3 $FullScriptPath/prepare.py "$@"
+diff --git a/Telegram/build/prepare/prepare.py b/Telegram/build/prepare/prepare.py
+index 0000000..0000000 100644
+--- a/Telegram/build/prepare/prepare.py
++++ b/Telegram/build/prepare/prepare.py
+@@ -5,7 +5,6 @@ sys.dont_write_bytecode = True
+ scriptPath = os.path.dirname(os.path.realpath(__file__))
+ sys.path.append(scriptPath + '/..')
+ import qt_version
+-import build_mac
+ import msvc
+ 
+ def finish(code):
+diff --git a/Telegram/build/sign_mac.py b/Telegram/build/sign_mac.py
+deleted file mode 100644
+index 0000000..0000000
+--- a/Telegram/build/sign_mac.py
++++ /dev/null
+@@ -1,179 +0,0 @@
+-# This file is part of Telegram Desktop,
+-# the official desktop application for the Telegram messaging service.
+-#
+-# For license and copyright information please follow this link:
+-# https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+-
+-import argparse
+-import os
+-import pathlib
+-import plistlib
+-import stat
+-import subprocess
+-import sys
+-
+-PROJECT = pathlib.Path(__file__).resolve().parents[1]
+-sys.path.append(str(PROJECT / 'cmake'))
+-import widget_helper_identity
+-
+-HELPER = pathlib.Path('Contents/Helpers/TelegramWidgetHelper')
+-SERVICE = pathlib.Path('Contents/XPCServices/TelegramWidgetHelper.xpc')
+-HELPER_ENTITLEMENTS = {
+-    HELPER: PROJECT / 'Telegram/TelegramWidgetHelperDirect.entitlements',
+-    SERVICE: PROJECT / 'Telegram/TelegramWidgetHelper.entitlements',
+-}
+-
+-
+-def macho(path):
+-    if path.is_symlink() or not path.is_file():
+-        return False
+-    with path.open('rb') as file:
+-        return file.read(4) in (
+-            b'\xfe\xed\xfa\xce', b'\xce\xfa\xed\xfe',
+-            b'\xfe\xed\xfa\xcf', b'\xcf\xfa\xed\xfe',
+-            b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca',
+-            b'\xca\xfe\xba\xbf', b'\xbf\xba\xfe\xca',
+-        )
+-
+-
+-def skipped(relative, excluded):
+-    return relative in excluded or SERVICE in relative.parents or 'Resources' in relative.parts
+-
+-
+-def nested_code(bundle):
+-    info = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
+-    excluded = {pathlib.Path('Contents/MacOS') / info['CFBundleExecutable'], HELPER}
+-    paths = [path for path in bundle.rglob('*')
+-        if not skipped(path.relative_to(bundle), excluded) and macho(path)]
+-    return sorted(paths, key=lambda path: (-len(path.parts), path))
+-
+-
+-def codesign(identity, path, entitlements=None, timestamp=None, runtime=False, keychain=None, extra=()):
+-    command = ['codesign', '--force', '--sign', identity]
+-    if timestamp is not None:
+-        command.append('--timestamp' if timestamp else '--timestamp=none')
+-    if runtime:
+-        command.extend(['--options', 'runtime'])
+-    if keychain:
+-        command.extend(['--keychain', keychain])
+-    command.extend(extra)
+-    if entitlements:
+-        command.extend(['--entitlements', entitlements])
+-    command.append(path)
+-    subprocess.run([str(part) for part in command], check=True)
+-
+-
+-def sign(bundle, identity, entitlements=None, timestamp=None, runtime=False, keychain=None, nested_only=False):
+-    present = widget_helpers(bundle)
+-    for helper in present:
+-        check_layout(bundle, helper)
+-    certified = present if identity != '-' else []
+-    for helper in certified:
+-        check_helper(bundle, helper, widget_helper_identity.check_staged)
+-    for path in nested_code(bundle):
+-        codesign(identity, path, entitlements, timestamp, runtime, keychain)
+-    for helper in certified:
+-        codesign(identity, bundle / helper, HELPER_ENTITLEMENTS[helper], timestamp, True, keychain,
+-            extra=['--preserve-metadata=identifier'])
+-    check_helpers(bundle)
+-    if nested_only:
+-        return
+-    codesign(identity, bundle, entitlements, timestamp, runtime, keychain)
+-    subprocess.run(['codesign', '--verify', '--deep', '--strict', str(bundle)], check=True)
+-
+-
+-def widget_helpers(bundle):
+-    present = [helper for helper in HELPER_ENTITLEMENTS if (bundle / helper).exists()]
+-    if not present:
+-        raise RuntimeError(str(bundle) + ' has no widget helper')
+-    return present
+-
+-
+-def check_entry(path, directory):
+-    mode = path.lstat().st_mode
+-    if stat.S_ISLNK(mode):
+-        raise RuntimeError(str(path) + ' is a link')
+-    if not (stat.S_ISDIR(mode) if directory else stat.S_ISREG(mode)):
+-        raise RuntimeError(str(path) + ' is not a ' + ('directory' if directory else 'regular file'))
+-
+-
+-def check_layout(bundle, helper):
+-    for parent in reversed(helper.parents):
+-        if parent.parts:
+-            check_entry(bundle / parent, True)
+-    if helper == HELPER:
+-        check_entry(bundle / helper, False)
+-        return
+-    contents = bundle / helper / 'Contents'
+-    info = contents / 'Info.plist'
+-    for path, directory in ((bundle / helper, True), (contents, True), (info, False)):
+-        check_entry(path, directory)
+-    executable = plistlib.loads(info.read_bytes()).get('CFBundleExecutable')
+-    if not isinstance(executable, str) or executable in ('', '.', '..') or '/' in executable:
+-        raise RuntimeError(str(info) + ' has no valid CFBundleExecutable')
+-    for path, directory in (
+-            (contents / 'MacOS', True),
+-            (contents / 'MacOS' / executable, False),
+-            (contents / '_CodeSignature', True),
+-            (contents / '_CodeSignature/CodeResources', False)):
+-        check_entry(path, directory)
+-
+-
+-def check_helper(bundle, helper, check):
+-    check_layout(bundle, helper)
+-    path = bundle / helper
+-    root = bundle.resolve()
+-    for item in [path, *path.rglob('*')]:
+-        if root not in item.resolve().parents:
+-            raise RuntimeError(str(item) + ' resolves outside ' + str(bundle))
+-    try:
+-        return check(path, HELPER_ENTITLEMENTS[helper])
+-    except RuntimeError as error:
+-        raise RuntimeError(str(path) + ': ' + str(error)) from None
+-
+-
+-def check_helpers(bundle):
+-    for helper in widget_helpers(bundle):
+-        found = check_helper(bundle, helper, widget_helper_identity.check)
+-        print('Widget helper checked: ' + str(helper) + ' (' + ', '.join(found) + ')', flush=True)
+-
+-
+-def main():
+-    parser = argparse.ArgumentParser(description='Sign a macOS app bundle and the code nested in it.')
+-    parser.add_argument('bundle', type=pathlib.Path)
+-    source = parser.add_mutually_exclusive_group(required=True)
+-    source.add_argument('--identity')
+-    source.add_argument('--xcode', action='store_true')
+-    source.add_argument('--check', action='store_true')
+-    source.add_argument('--check-layout', action='store_true')
+-    parser.add_argument('--entitlements', type=pathlib.Path)
+-    parser.add_argument('--timestamp', action='store_true')
+-    parser.add_argument('--runtime', action='store_true')
+-    parser.add_argument('--keychain', type=pathlib.Path)
+-    args = parser.parse_args()
+-    if args.check_layout:
+-        for helper in widget_helpers(args.bundle):
+-            check_layout(args.bundle, helper)
+-        return
+-    if args.check:
+-        check_helpers(args.bundle)
+-        return
+-    if not args.xcode:
+-        sign(args.bundle, args.identity, args.entitlements, True if args.timestamp else None,
+-            args.runtime, args.keychain)
+-        return
+-    if os.environ.get('CODE_SIGNING_ALLOWED') != 'YES':
+-        print('Code signing is not allowed, nested code is left as built.', flush=True)
+-        return
+-    identity = os.environ.get('EXPANDED_CODE_SIGN_IDENTITY')
+-    if not identity:
+-        raise RuntimeError('Xcode allows code signing but provides no EXPANDED_CODE_SIGN_IDENTITY.')
+-    sign(args.bundle, identity, args.entitlements, False, args.runtime, args.keychain, nested_only=True)
+-
+-
+-if __name__ == '__main__':
+-    try:
+-        main()
+-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+-        print('macOS signing failed: ' + str(error), file=sys.stderr)
+-        sys.exit(1)
+diff --git a/docs/building-mac.md b/docs/building-mac.md
+deleted file mode 100644
+index 0000000..0000000
+--- a/docs/building-mac.md
++++ /dev/null
+@@ -1,35 +0,0 @@
+-## Build instructions for macOS
+-
+-### Prepare folder
+-
+-Choose a folder for the future build, for example **/Users/user/TBuild**. It will be named ***BuildPath*** in the rest of this document. All commands will be launched from Terminal.
+-
+-**Note about disk space:** The full build process will require approximately **55 GB** of free space. This includes:
+-- **~35 GB** for libraries (when building for both x64 and arm64 architectures)
+-- **~20 GB** for the compiled Telegram app (in the `out` folder)
+-
+-### Obtain your API credentials
+-
+-You will require **api_id** and **api_hash** to access the Telegram API servers. To learn how to obtain them [click here][api_credentials].
+-
+-### Clone source code and prepare libraries
+-
+-Go to ***BuildPath*** and run
+-
+-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+-    brew install git automake libtool cmake wget pkg-config gnu-tar ninja nasm meson
+-
+-    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+-
+-    git clone --recursive https://github.com/telegramdesktop/tdesktop.git
+-    ./tdesktop/Telegram/build/prepare/mac.sh
+-
+-### Building the project
+-
+-Go to ***BuildPath*/tdesktop/Telegram** and run (using [your **api_id** and **api_hash**](#obtain-your-api-credentials))
+-
+-    ./configure.sh -D TDESKTOP_API_ID=YOUR_API_ID -D TDESKTOP_API_HASH=YOUR_API_HASH
+-
+-Then launch Xcode, open ***BuildPath*/tdesktop/out/Telegram.xcodeproj** and build for Debug / Release.
+-
+-[api_credentials]: api_credentials.md
+diff --git a/docs/building-mas.md b/docs/building-mas.md
+deleted file mode 100644
+index 0000000..0000000
+--- a/docs/building-mas.md
++++ /dev/null
+@@ -1,28 +0,0 @@
+-## Build instructions for Mac App Store
+-
+-**NB** These are used for Mac App Store build, after the [Build for macOS][mac] instructions.
+-
+-### Prepare breakpad
+-
+-Go to ***BuildPath*** and run
+-
+-    MACOSX_DEPLOYMENT_TARGET=10.12
+-
+-    cd Libraries
+-
+-    git clone https://chromium.googlesource.com/breakpad/breakpad
+-    cd breakpad
+-    git checkout bc8fb886
+-    git clone https://chromium.googlesource.com/linux-syscall-support src/third_party/lss
+-    cd src/third_party/lss
+-    git checkout a91633d1
+-    cd ../../..
+-    git apply ../patches/breakpad.diff
+-    cd src/client/mac
+-    xcodebuild -project Breakpad.xcodeproj -target Breakpad -configuration Debug build
+-    xcodebuild -project Breakpad.xcodeproj -target Breakpad -configuration Release build
+-    cd ../../tools/mac/dump_syms
+-    xcodebuild -project dump_syms.xcodeproj -target dump_syms -configuration Release build
+-    cd ../../../../..
+-
+-[xcode]: building-xcode.md

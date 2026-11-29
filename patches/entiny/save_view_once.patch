@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:46 +0200
+Subject: add a protected content switch that keeps incoming view-once and self-destructing media after viewing and allows saving it. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                     | 3 ++-
+ Telegram/SourceFiles/data/data_file_click_handler.cpp     | 5 ++++-
+ Telegram/SourceFiles/history/history_inner_widget.cpp     | 3 ++-
+ Telegram/SourceFiles/history/history_item.cpp             | 8 ++++++--
+ .../history/view/media/history_view_document.cpp          | 5 ++++-
+ .../view/media/history_view_save_document_action.cpp      | 6 +++++-
+ .../SourceFiles/media/view/media_view_overlay_widget.cpp  | 3 ++-
+ Telegram/SourceFiles/window/window_session_controller.cpp | 1 +
+ 8 files changed, 26 insertions(+), 8 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -438,7 +438,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_protected" = "Protected content";
+ "lng_entiny_protected_copy" = "Copy and save from protected chats";
+ "lng_entiny_protected_screenshots" = "Allow screenshots in the media viewer";
+-"lng_entiny_protected_about" = "Forwarding from protected chats stays disabled. One-time and paid media still cannot be saved or copied. Reopen the chat or the viewer to apply changes.";
++"lng_entiny_protected_about" = "Forwarding from protected chats stays disabled. Paid media still cannot be saved or copied. One-time media can be saved only with its own switch. Reopen the chat or the viewer to apply changes.";
+ "lng_entiny_theme_amoled" = "AMOLED";
+ "lng_entiny_chats" = "Chats and messages";
+ "lng_entiny_chats_seconds" = "Show seconds";
+@@ -485,6 +485,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_local_hide" = "Hide until you leave";
+ "lng_entiny_show_mutual_contacts" = "Mark mutual contacts in profiles";
+ "lng_entiny_mutual_contact" = "mutual contact";
++"lng_entiny_save_view_once" = "Keep and save view-once media";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_file_click_handler.cpp b/Telegram/SourceFiles/data/data_file_click_handler.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_file_click_handler.cpp
++++ b/Telegram/SourceFiles/data/data_file_click_handler.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_download_manager.h"
+ #include "data/data_photo.h"
++#include "entiny/config/entiny_config.h"
+ #include "main/main_session.h"
+ 
+ FileClickHandler::FileClickHandler(FullMsgId context)
+@@ -81,7 +82,9 @@ void DocumentSaveClickHandler::Save(
+ 		return;
+ 	}
+ 
+-	if (data->forbidsFileSave()) {
++	if (data->forbidsFileSave()
++		&& (mode == Mode::ToCacheOrFile
++			|| !::Entiny::Config::SaveViewOnce.current())) {
+ 		return;
+ 	}
+ 	auto savename = QString();
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -3190,7 +3190,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 		}
+ 		if (item
+ 			&& !hasCopyMediaRestriction(item)
+-			&& !HistoryView::ItemHasTtl(item)) {
++			&& (!HistoryView::ItemHasTtl(item)
++				|| Entiny::Restrictions::KeepsViewOnce(item))) {
+ 			HistoryView::AddSaveSoundForNotifications(
+ 				_menu,
+ 				item,
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -3117,7 +3117,9 @@ void HistoryItem::contributeToSlowmode(TimeId realDate) {
+ 
+ void HistoryItem::clearMediaAsExpired() {
+ 	const auto media = this->media();
+-	if (!media || !media->ttlSeconds()) {
++	if (!media
++		|| !media->ttlSeconds()
++		|| Entiny::Restrictions::KeepsViewOnce(this)) {
+ 		return;
+ 	}
+ 	unarmMediaDestroy();
+@@ -3524,7 +3526,9 @@ bool HistoryItem::forbidsForward() const {
+ bool HistoryItem::forbidsSaving() const {
+ 	if (Entiny::Restrictions::ForbidsCopy(this)) {
+ 		return true;
+-	} else if (_media && _media->ttlSeconds()) {
++	} else if (_media
++		&& _media->ttlSeconds()
++		&& !Entiny::Restrictions::KeepsViewOnce(this)) {
+ 		return true;
+ 	} else if (const auto invoice = _media ? _media->invoice() : nullptr) {
+ 		return HasExtendedMedia(*invoice);
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/media/history_view_document.h"
+ 
+ #include "base/random.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+@@ -399,7 +400,9 @@ Document::Document(
+ 		} else if (!_parent->data()->out()) {
+ 			const auto &data = &_parent->data()->history()->owner();
+ 			setDocumentLinks(_data, realParent, [=] {
+-				_openl = nullptr;
++				if (!::Entiny::Restrictions::KeepsViewOnce(realParent)) {
++					_openl = nullptr;
++				}
+ 
+ 				auto lifetime = std::make_shared<rpl::lifetime>();
+ 				TTLVoiceStops(fullId) | rpl::on_next([=]() mutable {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_save_document_action.cpp b/Telegram/SourceFiles/history/view/media/history_view_save_document_action.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_save_document_action.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_save_document_action.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "data/data_saved_music.h"
+ #include "data/data_session.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_context_menu.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/history.h"
+@@ -119,7 +120,10 @@ void AddSaveDocumentAction(
+ 		HistoryItem *item,
+ 		not_null<DocumentData*> document,
+ 		not_null<ListWidget*> list) {
+-	if (!item || list->hasCopyMediaRestriction(item) || ItemHasTtl(item)) {
++	if (!item
++		|| list->hasCopyMediaRestriction(item)
++		|| (ItemHasTtl(item)
++			&& !::Entiny::Restrictions::KeepsViewOnce(item))) {
+ 		return;
+ 	}
+ 	AddSaveDocumentAction(
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -1634,7 +1634,8 @@ void OverlayWidget::documentUpdated(not_null<DocumentData*> document) {
+ 		return;
+ 	} else if (documentBubbleShown()) {
+ 		if (_message
+-			&& _message->forbidsSaving()
++			&& (_message->forbidsSaving()
++				|| Entiny::Restrictions::KeepsViewOnce(_message))
+ 			&& _documentMedia->loaded(true)) {
+ 			redisplayContent();
+ 		} else if ((_document->loading() && _docCancel->isHidden())
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -151,6 +151,7 @@ base::options::toggle OptionExternalMediaViewer({
+ [[nodiscard]] bool HasSavingRestriction(HistoryItem *item) {
+ 	return item
+ 		&& (item->forbidsSaving()
++			|| Entiny::Restrictions::KeepsViewOnce(item)
+ 			|| !Entiny::Restrictions::AllowsCopy(item->history()->peer));
+ }
+ 

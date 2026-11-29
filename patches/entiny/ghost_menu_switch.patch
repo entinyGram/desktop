@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:51 +0200
+Subject: add a toggle that puts a ghost mode switch into the main menu
+
+---
+ Telegram/Resources/langs/lang.strings            |  1 +
+ Telegram/SourceFiles/window/window_main_menu.cpp | 11 +++++++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -559,6 +559,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_avatar_profile" = "Avatars in the chat list open profiles";
+ "lng_entiny_proxy_cleanup" = "Menu item to delete unavailable proxies";
+ "lng_entiny_proxy_delete_unavailable" = "Delete unavailable";
++"lng_entiny_ghost_menu" = "Ghost mode switch in the main menu";
+ "lng_entiny_order_section" = "Order and visibility";
+ "lng_entiny_order_main_menu" = "Main menu";
+ "lng_entiny_order_settings_rows" = "Settings screen";
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_folder.h"
+ #include "data/data_group_call.h"
+ #include "data/data_session.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/menu/entiny_menu_order.h"
+ #include "data/data_stories.h"
+ #include "data/data_user.h"
+@@ -792,6 +793,16 @@ void MainMenu::setupMenu() {
+ 		controller->showSettings();
+ 	});
+ 
++	if (::Entiny::Config::GhostMenuSwitch.current()) {
++		MenuOrder::Mark(addAction(
++			tr::lng_entiny_ghost(),
++			{ &st::menuIconStealth }
++		), u"ghost"_q)->toggleOn(::Entiny::Config::GhostMode.value())->toggledChanges(
++		) | rpl::on_next([](bool ghost) {
++			::Entiny::Config::GhostMode.set(ghost);
++		}, _menu->lifetime());
++	}
++
+ 	_nightThemeToggle = MenuOrder::Mark(addAction(
+ 		tr::lng_menu_night_mode(),
+ 		{ &st::menuIconNightMode },

@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:01 +0200
+Subject: add hide clutter switches for the sponsor chat pinned by MTProto proxies and for the business bot panel above chats. both are off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                  |  2 ++
+ .../SourceFiles/data/components/promo_suggestions.cpp  | 10 +++++++++-
+ .../history/view/history_view_contact_status.cpp       |  5 ++++-
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -464,6 +464,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_confirm_gif_text" = "Send this GIF?";
+ "lng_entiny_ghost_silent" = "Send messages without sound";
+ "lng_entiny_silent_signup" = "Don't notify contacts on sign up";
++"lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
++"lng_entiny_hide_business_bot" = "Business bot panel";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/components/promo_suggestions.cpp b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/components/promo_suggestions.cpp
++++ b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_histories.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+@@ -53,6 +54,11 @@ PromoSuggestions::PromoSuggestions(
+ 	) | rpl::on_next([=] {
+ 		refreshTopPromotion();
+ 	}, _lifetime);
++
++	::Entiny::Config::HideProxySponsor.changes(
++	) | rpl::on_next([=] {
++		invalidate();
++	}, _lifetime);
+ }
+ 
+ PromoSuggestions::~PromoSuggestions() = default;
+@@ -136,7 +142,9 @@ void PromoSuggestions::refreshTopPromotion() {
+ 					|= _dismissedSuggestions.emplace(qs(suggestion)).second;
+ 			}
+ 
+-			if (const auto peer = data.vpeer()) {
++			if (const auto peer = data.vpeer(); peer
++				&& !(data.is_proxy()
++					&& ::Entiny::Config::HideProxySponsor.current())) {
+ 				const auto peerId = peerFromMTP(*peer);
+ 				const auto history = _session->data().history(peerId);
+ 				setTopPromoted(
+diff --git a/Telegram/SourceFiles/history/view/history_view_contact_status.cpp b/Telegram/SourceFiles/history/view/history_view_contact_status.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_contact_status.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_contact_status.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_contact_status.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "ui/controls/userpic_button.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+@@ -1355,7 +1356,9 @@ auto BusinessBotStatus::PeerState(not_null<PeerData*> peer)
+ 	) | rpl::map([=](SettingsChange settings) -> State {
+ 		using Flag = PeerBarSetting;
+ 		return {
+-			.bot = peer->businessBot(),
++			.bot = (::Entiny::Config::HideBusinessBotBanner.current()
++				? nullptr
++				: peer->businessBot()),
+ 			.manageUrl = peer->businessBotManageUrl(),
+ 			.canReply = ((settings.value & Flag::BusinessBotCanReply) != 0),
+ 			.paused = ((settings.value & Flag::BusinessBotPaused) != 0),

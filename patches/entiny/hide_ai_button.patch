@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:46 +0200
+Subject: show the stock option that hides the AI button of message fields in the hide clutter settings. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -510,6 +510,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_strip_tracking" = "Remove link tracking parameters";
+ "lng_entiny_confirm_reaction" = "Confirm reactions in groups you are not in";
+ "lng_entiny_confirm_reaction_text" = "You have not joined this group. Send the reaction?";
++"lng_entiny_hide_ai_button" = "AI button";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";

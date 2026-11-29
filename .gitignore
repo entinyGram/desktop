@@ -1,0 +1,12 @@
+worktree/
+worktree-pluginless/
+out/
+node_modules/
+desktop.ini
+ThirdParty/
+Libraries/
+*.log
+.claude/skills
+.claude/settings.local.json
+PORTING.md
+/STG-LOCK

@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:02 +0200
+Subject: add a hide clutter switch that skips the rating prompt shown after a call. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings     | 1 +
+ Telegram/SourceFiles/calls/calls_call.cpp | 6 +++++-
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -466,6 +466,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_silent_signup" = "Don't notify contacts on sign up";
+ "lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
+ "lng_entiny_hide_business_bot" = "Business bot panel";
++"lng_entiny_hide_call_rating" = "Call rating prompt";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/calls/calls_call.cpp b/Telegram/SourceFiles/calls/calls_call.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/calls/calls_call.cpp
++++ b/Telegram/SourceFiles/calls/calls_call.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_group_call.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+@@ -895,7 +896,10 @@ bool Call::handleUpdate(const MTPPhoneCall &call) {
+ 				)).send();
+ 			}
+ 		}
+-		if (data.is_need_rating() && _id && _accessHash) {
++		if (data.is_need_rating()
++			&& _id
++			&& _accessHash
++			&& !::Entiny::Config::HideCallRating.current()) {
+ 			_ratingRequested = true;
+ 		}
+ 		if (const auto duration = data.vduration()) {

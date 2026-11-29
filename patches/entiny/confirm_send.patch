@@ -1,0 +1,276 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:57 +0200
+Subject: ask before sending stickers and GIFs, and open recorded voice and video messages in the preview instead of sending them right away. all three switches are off by default.
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/lang.strings         |  5 ++
+ .../SourceFiles/history/history_widget.cpp    | 47 +++++++++++++++++--
+ .../history_view_compose_controls.cpp         | 45 ++++++++++++++++--
+ .../history_view_voice_record_bar.cpp         |  8 +++-
+ .../view/history_view_chat_section.cpp        | 17 +++++--
+ 6 files changed, 111 insertions(+), 13 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1028,6 +1028,8 @@ PRIVATE
+     entiny/chats/entiny_chats.h
+     entiny/config/entiny_config.cpp
+     entiny/config/entiny_config.h
++    entiny/confirm/entiny_confirm.cpp
++    entiny/confirm/entiny_confirm.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
+     entiny/hide/entiny_hide.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -457,6 +457,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_reaction_badges" = "Reaction badges";
+ "lng_entiny_chats_show_spoilers" = "Show spoilers directly";
+ "lng_entiny_chats_hide_preview" = "Hide last message preview";
++"lng_entiny_confirm_stickers" = "Confirm before sending stickers";
++"lng_entiny_confirm_gifs" = "Confirm before sending GIFs";
++"lng_entiny_confirm_voice" = "Preview voice and video messages before sending";
++"lng_entiny_confirm_sticker_text" = "Send this sticker?";
++"lng_entiny_confirm_gif_text" = "Send this GIF?";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/random.h"
+ #include "boxes/compose_ai_box.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/confirm/entiny_confirm.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/send_credits_box.h"
+@@ -1742,6 +1743,17 @@ void HistoryWidget::initTabbedSelector() {
+ 		}
+ 		return (data.recipientOverride == _peer);
+ 	}) | rpl::on_next([=](ChatHelpers::InlineChosen data) {
++		if (::Entiny::Confirm::HoldsResult(
++				controller()->uiShow(),
++				data,
++				crl::guard(this, [=, was = _history](
++						const InlineBots::ResultSelected &confirmed) {
++					if (_history == was) {
++						sendInlineResult(confirmed);
++					}
++				}))) {
++			return;
++		}
+ 		sendInlineResult(data);
+ 	}, lifetime());
+ 
+@@ -2200,7 +2212,15 @@ void HistoryWidget::applyInlineBotQuery(UserData *bot, const QString &query) {
+ 							false,
+ 							{ .showDrawButton = showDrawButton });
+ 					}
+-				} else {
++				} else if (!::Entiny::Confirm::HoldsResult(
++						controller()->uiShow(),
++						result,
++						crl::guard(this, [=, was = _history](
++								const InlineBots::ResultSelected &confirmed) {
++							if (_history == was) {
++								sendInlineResult(confirmed);
++							}
++						}))) {
+ 					sendInlineResult(result);
+ 				}
+ 			});
+@@ -2555,6 +2575,17 @@ void HistoryWidget::migrateFieldToRichEditor() {
+ }
+ 
+ void HistoryWidget::fileChosen(ChatHelpers::FileChosen &&data) {
++	if (_history && ::Entiny::Confirm::HoldsFile(
++			controller()->uiShow(),
++			data,
++			crl::guard(this, [=, was = _history](
++					ChatHelpers::FileChosen &&confirmed) {
++				if (_history == was) {
++					fileChosen(std::move(confirmed));
++				}
++			}))) {
++		return;
++	}
+ 	controller()->hideLayer(anim::type::normal);
+ 	if (const auto info = data.document->sticker()
+ 		; info && info->setType == Data::StickersType::Emoji) {
+@@ -3588,9 +3619,17 @@ void HistoryWidget::showHistory(
+ 		_pullToNext->reset(anim::type::instant);
+ 		_list->sendIntroSticker(
+ 		) | rpl::on_next([=](not_null<DocumentData*> sticker) {
+-			sendExistingDocument(
+-				sticker,
+-				Api::MessageToSend(prepareSendAction({})));
++			const auto send = crl::guard(_list, [=] {
++				sendExistingDocument(
++					sticker,
++					Api::MessageToSend(prepareSendAction({})));
++			});
++			if (!::Entiny::Confirm::HoldsDocument(
++					controller()->uiShow(),
++					sticker,
++					send)) {
++				send();
++			}
+ 		}, _list->lifetime());
+ 
+ 		if (const auto channel = _peer->asChannel()) {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/controls/history_view_compose_controls.h"
+ 
++#include "entiny/confirm/entiny_confirm.h"
+ #include "history/view/controls/history_view_bot_menu_button.h"
+ 
+ #include "base/call_delayed.h"
+@@ -3361,7 +3362,17 @@ void ComposeControls::initFieldAutocomplete() {
+ 			});
+ 		},
+ 		.stickerChosen = [=](ChatHelpers::FileChosen &&data) {
+-			_fileChosen.fire(std::move(data));
++			if (!::Entiny::Confirm::HoldsFile(
++					_show,
++					data,
++					crl::guard(_wrap.get(), [=, was = _history](
++							ChatHelpers::FileChosen &&confirmed) {
++						if (_history == was) {
++							_fileChosen.fire(std::move(confirmed));
++						}
++					}))) {
++				_fileChosen.fire(std::move(data));
++			}
+ 		},
+ 		.setText = [=](TextWithTags text) { setText(text); },
+ 		.sendBotCommand = [=](QString command) {
+@@ -4097,7 +4108,15 @@ void ComposeControls::initTabbedSelector() {
+ 						.caption = std::move(caption),
+ 					});
+ 				}));
+-		} else {
++		} else if (!::Entiny::Confirm::HoldsFile(
++				_show,
++				data,
++				crl::guard(_wrap.get(), [=, was = _history](
++						ChatHelpers::FileChosen &&confirmed) {
++					if (_history == was) {
++						_fileChosen.fire(std::move(confirmed));
++					}
++				}))) {
+ 			_fileChosen.fire(std::move(data));
+ 		}
+ 	}, wrap->lifetime());
+@@ -4106,7 +4125,17 @@ void ComposeControls::initTabbedSelector() {
+ 	) | rpl::start_to_stream(_photoChosen, wrap->lifetime());
+ 
+ 	_selector->inlineResultChosen(
+-	) | rpl::start_to_stream(_inlineResultChosen, wrap->lifetime());
++	) | rpl::filter([=](const ChatHelpers::InlineChosen &data) {
++		return !::Entiny::Confirm::HoldsResult(
++			_show,
++			data,
++			crl::guard(_wrap.get(), [=, was = _history](
++					const InlineBots::ResultSelected &confirmed) {
++				if (_history == was) {
++					_inlineResultChosen.fire_copy(confirmed);
++				}
++			}));
++	}) | rpl::start_to_stream(_inlineResultChosen, wrap->lifetime());
+ 
+ 	_selector->contextMenuRequested(
+ 	) | rpl::on_next([=] {
+@@ -6583,7 +6612,15 @@ void ComposeControls::applyInlineBotQuery(
+ 					} else if (const auto document = request.document()) {
+ 						_regularWindow->openDocument(document, false, {});
+ 					}
+-				} else {
++				} else if (!::Entiny::Confirm::HoldsResult(
++						_show,
++						result,
++						crl::guard(_wrap.get(), [=, was = _history](
++								const InlineBots::ResultSelected &confirmed) {
++							if (_history == was) {
++								_inlineResultChosen.fire_copy(confirmed);
++							}
++						}))) {
+ 					_inlineResultChosen.fire_copy(result);
+ 				}
+ 			});
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/random.h"
+ #include "base/timer.h"
+ #include "base/unixtime.h"
++#include "entiny/config/entiny_config.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "calls/calls_instance.h"
+ #include "chat_helpers/compose/compose_show.h"
+@@ -3091,9 +3092,14 @@ void VoiceRecordBar::recordUpdated(quint16 level, int samples) {
+ }
+ 
+ void VoiceRecordBar::stop(bool send) {
++	const auto confirm = send
++		&& ::Entiny::Config::ConfirmSendVoice.current();
++	if (confirm && _recordingSamples < ::Media::Player::kDefaultFrequency) {
++		send = false;
++	}
+ 	if (isHidden() && !send) {
+ 		return;
+-	} else if (send && _pauseInsteadSend) {
++	} else if (send && (_pauseInsteadSend || confirm)) {
+ 		_fullRecord = true;
+ 		stopRecording(StopType::Listen);
+ 		_lockShowing = false;
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_chat_section.h"
+ 
++#include "entiny/confirm/entiny_confirm.h"
+ #include "history/admin_log/history_admin_log_section.h"
+ #include "history/view/controls/history_view_top_controls.h"
+ #include "history/view/controls/history_view_bottom_controls.h"
+@@ -6173,10 +6174,18 @@ void ChatWidget::refreshAboutView(bool force) {
+ 			}, _aboutView->lifetime());
+ 			_aboutView->sendIntroSticker() | rpl::on_next([=](
+ 					not_null<DocumentData*> sticker) {
+-				sendExistingDocument(
+-					sticker,
+-					Api::MessageToSend(prepareSendAction({})),
+-					std::nullopt);
++				const auto send = crl::guard(this, [=] {
++					sendExistingDocument(
++						sticker,
++						Api::MessageToSend(prepareSendAction({})),
++						std::nullopt);
++				});
++				if (!::Entiny::Confirm::HoldsDocument(
++						controller()->uiShow(),
++						sticker,
++						send)) {
++					send();
++				}
+ 			}, _aboutView->lifetime());
+ 			_inner->setAboutView(_aboutView.get());
+ 		}

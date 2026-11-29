@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:11 +0200
+Subject: add a toggle that hides the call button in the chat top bar
+
+---
+ Telegram/Resources/langs/lang.strings                       | 1 +
+ .../history/view/history_view_top_bar_widget.cpp            | 6 ++++++
+ 2 files changed, 7 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -467,6 +467,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
+ "lng_entiny_hide_business_bot" = "Business bot panel";
+ "lng_entiny_hide_call_rating" = "Call rating prompt";
++"lng_entiny_hide_call_action" = "Call button in the chat header";
+ "lng_entiny_hide_gift_entries" = "Gift buttons in profiles and menus";
+ "lng_entiny_hide_avatar_gifts" = "Gifts around the avatar";
+ "lng_entiny_hide_gifts_tab" = "Gifts tab in profiles";
+diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+@@ -261,6 +261,11 @@ TopBarWidget::TopBarWidget(
+ 		updateConnectingState();
+ 	}, lifetime());
+ 
++	::Entiny::Config::HideCallAction.changes(
++	) | rpl::on_next([=] {
++		updateControlsVisibility();
++	}, lifetime());
++
+ 	setCursor(style::cur_pointer);
+ 	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
+ 	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
+@@ -1439,6 +1444,7 @@ void TopBarWidget::updateControlsVisibility() {
+ 	}();
+ 	_call->setVisible(historyMode
+ 		&& callsEnabled
++		&& !::Entiny::Config::HideCallAction.current()
+ 		&& !_chooseForReportReason);
+ 	const auto groupCallsEnabled = [&] {
+ 		if (const auto peer = _activeChat.key.peer()) {

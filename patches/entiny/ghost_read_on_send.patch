@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:42 +0200
+Subject: add a ghost mode switch that sends the read receipt for a chat when you send a message there. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings        |  1 +
+ Telegram/SourceFiles/apiwrap.cpp             |  1 +
+ Telegram/SourceFiles/data/data_histories.cpp | 23 ++++++++++++++++++++
+ Telegram/SourceFiles/data/data_histories.h   |  1 +
+ 4 files changed, 26 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -506,6 +506,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_story_alert" = "Ask before opening unread stories";
+ "lng_entiny_story_alert_text" = "Ghost mode is not hiding this view. Open the story anyway?";
+ "lng_entiny_story_alert_open" = "Open";
++"lng_entiny_ghost_read_on_send" = "Mark as read when sending a message";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -3930,6 +3930,7 @@ void ApiWrap::sendAction(const SendAction &action) {
+ 			sublist->readTillEnd();
+ 		} else {
+ 			_session->data().histories().readInbox(action.history);
++			_session->data().histories().entinyReadOnSend(action.history);
+ 		}
+ 		action.history->getReadyFor(ShowAtTheEndMsgId);
+ 	}
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_saved_sublist.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/ghost/entiny_ghost.h"
+ #include "base/unixtime.h"
+ #include "base/random.h"
+@@ -728,6 +729,28 @@ void Histories::reportPendingDeliveries() {
+ 	}
+ }
+ 
++void Histories::entinyReadOnSend(not_null<History*> history) {
++	if (!::Entiny::Config::GhostReadOnSend.current()
++		|| !Entiny::Ghost::Hides(Entiny::Ghost::Kind::Reads, history->peer)
++		|| history->peer->isForum()
++		|| !history->trackUnreadMessages()
++		|| !history->lastServerMessageKnown()) {
++		return;
++	}
++	const auto last = history->lastServerMessage();
++	if (!last || !last->isRegular()) {
++		return;
++	}
++	const auto tillId = last->id;
++	auto &state = _states[history];
++	if (state.sentReadTill >= tillId) {
++		return;
++	}
++	state.willReadTill = std::max(state.willReadTill, tillId);
++	state.willReadWhen = 0;
++	sendReadRequests();
++}
++
+ void Histories::sendReadRequests() {
+ 	DEBUG_LOG(("Reading: send requests with count %1.").arg(_states.size()));
+ 	if (_states.empty()) {
+diff --git a/Telegram/SourceFiles/data/data_histories.h b/Telegram/SourceFiles/data/data_histories.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.h
++++ b/Telegram/SourceFiles/data/data_histories.h
+@@ -64,6 +64,7 @@ public:
+ 	void readInboxOnNewMessage(not_null<HistoryItem*> item);
+ 	void readClientSideMessage(not_null<HistoryItem*> item);
+ 	void sendPendingReadInbox(not_null<History*> history);
++	void entinyReadOnSend(not_null<History*> history);
+ 	void reportDelivery(not_null<HistoryItem*> item);
+ 
+ 	struct ShownRead {

@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:52 +0200
+Subject: add settings to hide reactions under messages and the reaction badge in the chat list. both are off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                |  2 ++
+ Telegram/SourceFiles/data/data_session.cpp           | 12 ++++++++++++
+ Telegram/SourceFiles/dialogs/dialogs_entry.cpp       |  4 +++-
+ Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp   |  4 ++++
+ .../view/reactions/history_view_reactions.cpp        |  5 +++++
+ 5 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -453,6 +453,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_chats_stop_autoplay" = "Don't play the next track or voice message";
+ "lng_entiny_chats_unread_top" = "Keep unmuted unread chats on top";
+ "lng_entiny_chats_peer_id" = "Show IDs in profiles";
++"lng_entiny_hide_reactions" = "Reactions on messages";
++"lng_entiny_hide_reaction_badges" = "Reaction badges";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_session.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+ #include "main/main_app_config.h"
+@@ -436,6 +437,17 @@ Session::Session(not_null<Main::Session*> session)
+ 
+ 	subscribeForTopicRepliesLists();
+ 
++	::Entiny::Config::HideReactions.changes(
++	) | rpl::on_next([=] {
++		auto refresh = std::vector<not_null<const HistoryItem*>>();
++		for (const auto &entry : _views) {
++			refresh.push_back(entry.first);
++		}
++		for (const auto &item : refresh) {
++			requestItemViewRefresh(item);
++		}
++	}, _lifetime);
++
+ 	crl::on_main(_session, [=] {
+ 		AmPremiumValue(
+ 			_session
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_entry.cpp b/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_saved_sublist.h"
+ #include "core/application.h"
+ #include "core/core_settings.h"
++#include "entiny/config/entiny_config.h"
+ #include "mainwidget.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+@@ -254,7 +255,8 @@ bool Entry::hasUnreadUnmutedForSort() const {
+ 	const auto state = chatListUnreadState();
+ 	return (state.messages > state.messagesMuted)
+ 		|| (state.marks > state.marksMuted)
+-		|| (state.reactions > state.reactionsMuted)
++		|| ((state.reactions > state.reactionsMuted)
++			&& !::Entiny::Config::HideReactionBadges.current())
+ 		|| (state.mentions > 0);
+ }
+ 
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "dialogs/dialogs_three_state_icon.h"
+ #include "dialogs/dialogs_quick_action.h"
+ #include "dialogs/ui/dialogs_video_userpic.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -166,6 +167,9 @@ int PaintBadges(
+ 		bool displayPinnedIcon,
+ 		int pinnedIconTop,
+ 		bool narrow) {
++	if (::Entiny::Config::HideReactionBadges.current()) {
++		badgesState.reaction = false;
++	}
+ 	const auto paintIconBadge = [&](
+ 			const style::ThreeStateIcon &icons,
+ 			bool muted,
+diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
++++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/reactions/history_view_reactions.h"
+ 
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history_item.h"
+ #include "history/history.h"
+ #include "history/view/history_view_message.h"
+@@ -907,6 +908,10 @@ InlineListData InlineListDataFromMessage(not_null<Element*> view) {
+ 	using Flag = InlineListData::Flag;
+ 	const auto item = view->data();
+ 	auto result = InlineListData();
++	if (::Entiny::Config::HideReactions.current()
++		&& !item->reactionsAreTags()) {
++		return result;
++	}
+ 	result.reactions = item->reactionsWithLocal();
+ 
+ 	const auto shouldAddEmptyPaidButton = [&] {

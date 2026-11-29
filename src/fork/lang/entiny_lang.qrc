@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/entiny/lang">
+    <file>uk.strings</file>
+    <file>ru.strings</file>
+  </qresource>
+</RCC>

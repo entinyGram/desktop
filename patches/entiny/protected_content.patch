@@ -1,0 +1,324 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 14:03:21 +0200
+Subject: add a protected content settings page that allows copying and saving from protected chats and screenshots in the media viewer, both off by default
+
+---
+ Telegram/CMakeLists.txt                            |  4 ++++
+ Telegram/Resources/langs/lang.strings              |  4 ++++
+ .../SourceFiles/history/history_inner_widget.cpp   |  8 +++++---
+ Telegram/SourceFiles/history/history_item.cpp      |  5 +++--
+ .../history/view/history_view_context_menu.cpp     |  6 ++++--
+ .../history/view/history_view_list_widget.cpp      |  9 ++++++---
+ .../info/media/info_media_list_widget.cpp          |  6 ++++--
+ .../SourceFiles/info/media/info_media_provider.cpp |  3 ++-
+ .../SourceFiles/iv/iv_rich_message_html_export.cpp |  3 ++-
+ .../media/view/media_view_overlay_widget.cpp       | 14 +++++++++++---
+ .../window/window_session_controller.cpp           |  3 ++-
+ 11 files changed, 47 insertions(+), 18 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1030,10 +1030,14 @@ PRIVATE
+     entiny/ghost/entiny_ghost.h
+     entiny/hide/entiny_hide.cpp
+     entiny/hide/entiny_hide.h
++    entiny/restrictions/entiny_restrictions.cpp
++    entiny/restrictions/entiny_restrictions.h
+     entiny/settings/entiny_ghost_mode.cpp
+     entiny/settings/entiny_ghost_mode.h
+     entiny/settings/entiny_hide_clutter.cpp
+     entiny/settings/entiny_hide_clutter.h
++    entiny/settings/entiny_protected_content.cpp
++    entiny/settings/entiny_protected_content.h
+     entiny/settings/entiny_settings.cpp
+     entiny/settings/entiny_settings.h
+     entiny/settings/entiny_toggle_row.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -434,6 +434,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_ghost_typing" = "Hide typing and upload progress";
+ "lng_entiny_ghost_online" = "Appear offline";
+ "lng_entiny_ghost_limits" = "Sending a message can still show you online for a while. Unread counters may come back after a restart.";
++"lng_entiny_protected" = "Protected content";
++"lng_entiny_protected_copy" = "Copy and save from protected chats";
++"lng_entiny_protected_screenshots" = "Allow screenshots in the media viewer";
++"lng_entiny_protected_about" = "Forwarding from protected chats stays disabled. One-time and paid media still cannot be saved or copied. Reopen the chat or the viewer to apply changes.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/history_item_helpers.h"
+ #include "history/view/controls/history_view_forward_panel.h"
+ #include "history/view/controls/history_view_draft_options.h"
+@@ -3991,7 +3992,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ }
+ 
+ bool HistoryInner::hasCopyRestriction(HistoryItem *item) const {
+-	return !_peer->allowsForwarding() || (item && item->forbidsForward());
++	return !Entiny::Restrictions::AllowsCopy(_peer)
++		|| (item && Entiny::Restrictions::ForbidsCopy(item));
+ }
+ 
+ bool HistoryInner::hasCopyMediaRestriction(
+@@ -4028,14 +4030,14 @@ bool HistoryInner::hasCopyRestrictionForSelected() const {
+ 		return true;
+ 	}
+ 	for (const auto &item : _selected) {
+-		if (item && item->forbidsForward()) {
++		if (item && Entiny::Restrictions::ForbidsCopy(item)) {
+ 			return true;
+ 		}
+ 	}
+ 	const auto textItem = hasSelectedText()
+ 		? _selectedTextItem
+ 		: _widgetSelection->item();
+-	return textItem && textItem->forbidsForward();
++	return textItem && Entiny::Restrictions::ForbidsCopy(textItem);
+ }
+ 
+ bool HistoryInner::showCopyRestrictionForSelected() {
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_premium.h"
+ #include "api/api_sensitive_content.h"
+ #include "api/api_transcribes.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+ #include "history/view/history_view_item_preview.h"
+@@ -3519,7 +3520,7 @@ bool HistoryItem::forbidsForward() const {
+ }
+ 
+ bool HistoryItem::forbidsSaving() const {
+-	if (forbidsForward()) {
++	if (Entiny::Restrictions::ForbidsCopy(this)) {
+ 		return true;
+ 	} else if (_media && _media->ttlSeconds()) {
+ 		return true;
+@@ -3531,7 +3532,7 @@ bool HistoryItem::forbidsSaving() const {
+ 
+ bool HistoryItem::allowsMediaDownloadControls() const {
+ 	return !forbidsSaving()
+-		&& _history->peer->allowsForwarding()
++		&& Entiny::Restrictions::AllowsCopy(_history->peer)
+ 		&& (!_media || _media->allowsForward());
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_toggling_media.h" // Api::ToggleFavedSticker
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/unixtime.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+ #include "history/view/history_view_cursor_state.h"
+@@ -2390,7 +2391,7 @@ void AddPollActions(
+ 						item->history()->peer,
+ 						MsgId(),
+ 						std::move(text),
+-						item->forbidsForward()));
++						Entiny::Restrictions::ForbidsCopy(item)));
+ 				}
+ 			}, &st::menuIconTranslate);
+ 		}
+@@ -2977,7 +2978,8 @@ void AddSelectRestrictionAction(
+ 		not_null<HistoryItem*> item,
+ 		bool addIcon) {
+ 	const auto peer = item->history()->peer;
+-	if ((peer->allowsForwarding() && !item->forbidsForward())
++	if ((Entiny::Restrictions::AllowsCopy(peer)
++			&& !Entiny::Restrictions::ForbidsCopy(item))
+ 		|| item->isSponsored()) {
+ 		return;
+ 	}
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_list_widget.h"
+ 
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_about_view.h"
+ #include "base/unixtime.h"
+ #include "base/qt/qt_key_modifiers.h"
+@@ -2411,14 +2412,15 @@ bool ListWidget::hasCopyRestrictionForSelected() const {
+ 		return true;
+ 	}
+ 	if (_selected.empty()) {
+-		if ((_selectedTextItem && _selectedTextItem->forbidsForward())
++		if ((_selectedTextItem
++				&& Entiny::Restrictions::ForbidsCopy(_selectedTextItem))
+ 			|| _widgetSelection->copyRestricted()) {
+ 			return true;
+ 		}
+ 	}
+ 	for (const auto &[itemId, selection] : _selected) {
+ 		if (const auto item = session().data().message(itemId)) {
+-			if (item->forbidsForward()) {
++			if (Entiny::Restrictions::ForbidsCopy(item)) {
+ 				return true;
+ 			}
+ 		}
+@@ -7316,7 +7318,8 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget) {
+ CopyRestrictionType CopyRestrictionTypeFor(
+ 		not_null<PeerData*> peer,
+ 		HistoryItem *item) {
+-	return (peer->allowsForwarding() && (!item || !item->forbidsForward()))
++	return (Entiny::Restrictions::AllowsCopy(peer)
++			&& (!item || !Entiny::Restrictions::ForbidsCopy(item)))
+ 		? CopyRestrictionType::None
+ 		: peer->isUser()
+ 		? CopyRestrictionType::User
+diff --git a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/media/info_media_list_widget.h"
+ 
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "info/global_media/info_global_media_provider.h"
+ #include "info/media/info_media_common.h"
+ #include "info/media/info_media_provider.h"
+@@ -2557,8 +2558,9 @@ void ListWidget::performDrag() {
+ 		const auto peer = (_controller->isDownloads() && _pressState.item)
+ 			? _pressState.item->history()->peer.get()
+ 			: _controller->key().peer();
+-		if ((peer && !peer->allowsForwarding())
+-			|| (_pressState.item && _pressState.item->forbidsForward())) {
++		if ((peer && !Entiny::Restrictions::AllowsCopy(peer))
++			|| (_pressState.item
++				&& Entiny::Restrictions::ForbidsCopy(_pressState.item))) {
+ 			return;
+ 		}
+ 		const auto filepath = document->filepath(true);
+diff --git a/Telegram/SourceFiles/info/media/info_media_provider.cpp b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_provider.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/media/info_media_provider.h"
+ 
+ #include "apiwrap.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "info/media/info_media_widget.h"
+ #include "info/media/info_media_list_section.h"
+ #include "info/info_controller.h"
+@@ -81,7 +82,7 @@ Type Provider::type() {
+ bool Provider::hasSelectRestriction() {
+ 	if (_peer->session().frozen()) {
+ 		return true;
+-	} else if (_peer->allowsForwarding()) {
++	} else if (Entiny::Restrictions::AllowsCopy(_peer)) {
+ 		return false;
+ 	} else if (const auto chat = _peer->asChat()) {
+ 		return !chat->canDeleteMessages();
+diff --git a/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp b/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
++++ b/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_photo_media.h"
+ #include "data/stickers/data_custom_emoji.h"
+ #include "data/data_session.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/history.h"
+ #include "history/history_inner_widget.h"
+@@ -2135,7 +2136,7 @@ void AddSaveRichMessageHtmlActionForItem(
+ 		not_null<Window::SessionController*> controller,
+ 		not_null<HistoryItem*> item,
+ 		Fn<void()> done) {
+-	if (!item->richPage() || item->forbidsForward()) {
++	if (!item->richPage() || Entiny::Restrictions::ForbidsCopy(item)) {
+ 		return;
+ 	}
+ 	const auto itemId = item->fullId();
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/base_file_utilities.h"
+ #include "base/qt/qt_common_adapters.h"
+ #include "base/timer_rpl.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "menu/menu_sponsored.h"
+ #include "boxes/premium_preview_box.h"
+@@ -1489,9 +1490,12 @@ bool OverlayWidget::hasCopyMediaRestriction(bool skipPremiumCheck) const {
+ 			? !story->canDownloadIfPremium()
+ 			: !story->canDownloadChecked();
+ 	}
+-	return (_history && !_history->peer->allowsForwarding())
++	return (_history && !Entiny::Restrictions::AllowsCopy(_history->peer))
+ 		|| (_message && _message->forbidsSaving())
+-		|| (_history && _screenshotProtected);
++		|| (_history
++			&& _screenshotProtected
++			&& !(Entiny::Restrictions::CopyBypassed()
++				&& (_message || !_history->peer->allowsForwarding())));
+ }
+ 
+ bool OverlayWidget::showCopyMediaRestriction(bool skipPRemiumCheck) {
+@@ -6251,11 +6255,15 @@ void OverlayWidget::setSystemMediaControls(
+ }
+ 
+ bool OverlayWidget::contentNeedsScreenshotProtection() const {
++	if (Entiny::Restrictions::ScreenshotsAllowed()) {
++		return false;
++	}
+ 	if (const auto story = _stories ? _stories->story() : nullptr) {
+ 		return story->forbidsForward();
+ 	}
+ 	return (_history && !_history->peer->allowsForwarding())
+-		|| (_message && _message->forbidsSaving());
++		|| (_message
++			&& (_message->forbidsForward() || _message->forbidsSaving()));
+ }
+ 
+ void OverlayWidget::refreshScreenshotProtection() {
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/add_contact_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/star_gift_auction_box.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "window/window_chat_preview.h"
+ #include "window/window_chat_switch_process.h"
+ #include "window/window_columns.h"
+@@ -150,7 +151,7 @@ base::options::toggle OptionExternalMediaViewer({
+ [[nodiscard]] bool HasSavingRestriction(HistoryItem *item) {
+ 	return item
+ 		&& (item->forbidsSaving()
+-			|| !item->history()->peer->allowsForwarding());
++			|| !Entiny::Restrictions::AllowsCopy(item->history()->peer));
+ }
+ 
+ class MainWindowShow final : public ChatHelpers::Show {

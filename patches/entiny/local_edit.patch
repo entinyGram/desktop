@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:56 +0200
+Subject: add a toggle for editing message text locally, visible only to you
+
+---
+ Telegram/CMakeLists.txt                                   | 2 ++
+ Telegram/Resources/langs/lang.strings                     | 5 +++++
+ Telegram/SourceFiles/api/api_editing.cpp                  | 3 ++-
+ Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp  | 6 ++++--
+ Telegram/SourceFiles/chat_helpers/message_field.cpp       | 6 ++++--
+ Telegram/SourceFiles/history/history_inner_widget.cpp     | 5 +++++
+ Telegram/SourceFiles/history/history_item.cpp             | 8 ++++++--
+ .../history/view/history_view_context_menu.cpp            | 5 +++++
+ 8 files changed, 33 insertions(+), 7 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1054,6 +1054,8 @@ PRIVATE
+     entiny/deleted/entiny_deleted.h
+     entiny/edits/entiny_edits.cpp
+     entiny/edits/entiny_edits.h
++    entiny/edits/entiny_local_edit.cpp
++    entiny/edits/entiny_local_edit.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
+     entiny/ghost/entiny_story_alert.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -572,6 +572,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_crash_show" = "Show files";
+ "lng_entiny_crash_copy" = "Copy log";
+ "lng_entiny_remember_last_seen" = "Remember last seen time";
++"lng_entiny_local_edit_toggle" = "Edit messages locally";
++"lng_entiny_local_edit" = "Edit locally";
++"lng_entiny_local_edit_reset" = "Reset local edit";
++"lng_entiny_local_edit_title" = "Local edit";
++"lng_entiny_local_edit_about" = "Only you will see this change";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/api/api_editing.cpp b/Telegram/SourceFiles/api/api_editing.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_editing.cpp
++++ b/Telegram/SourceFiles/api/api_editing.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "data/data_todo_list.h"
+ #include "data/data_web_page.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "history/view/controls/history_view_compose_media_edit_manager.h"
+ #include "history/history.h"
+ #include "history/history_item_components.h"
+@@ -389,7 +390,7 @@ mtpRequestId EditMessage(
+ 		DoneCallback &&done,
+ 		FailCallback &&fail,
+ 		std::optional<MTPInputMedia> inputMedia = std::nullopt) {
+-	const auto &text = item->originalText();
++	const auto text = ::Entiny::LocalEdit::ServerText(item);
+ 	const auto webpage = (!item->media() || !item->media()->webpage())
+ 		? Data::WebPageDraft{ .removed = true }
+ 		: Data::WebPageDraft::FromItem(item);
+diff --git a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
+@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/stickers/data_stickers.h"
+ #include "editor/video/video_editor_common.h"
+ #include "editor/video/video_editor_layer.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/view/controls/history_view_characters_limit.h"
+@@ -775,12 +776,13 @@ void EditCaptionBox(
+ 	};
+ 
+ 	const auto item = view->data();
++	const auto text = ::Entiny::LocalEdit::ServerText(item);
+ 	CaptionBox(
+ 		box,
+ 		tr::lng_settings_save(),
+ 		TextWithTags{
+-			.text = item->originalText().text,
+-			.tags = ConvertEntitiesToTextTags(item->originalText().entities),
++			.text = text.text,
++			.tags = ConvertEntitiesToTextTags(text.entities),
+ 		},
+ 		item->history()->peer,
+ 		{},
+diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
++++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_user.h"
+ #include "data/data_document.h"
+ #include "data/stickers/data_custom_emoji.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "chat_helpers/emoji_suggestions_widget.h"
+ #include "history/view/controls/compose_controls_common.h"
+ #include "window/window_session_controller.h"
+@@ -389,9 +390,10 @@ QString PrepareMentionTag(not_null<UserData*> user) {
+ }
+ 
+ TextWithTags PrepareEditText(not_null<HistoryItem*> item) {
++	const auto text = ::Entiny::LocalEdit::ServerText(item);
+ 	auto original = item->history()->session().supportMode()
+-		? StripSupportHashtag(item->originalText())
+-		: item->originalText();
++		? StripSupportHashtag(text)
++		: text;
+ 	original = DropDisallowedCustomEmoji(
+ 		item->history()->peer,
+ 		std::move(original));
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/chats/entiny_message_details.h"
+ #include "entiny/edits/entiny_edits.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/saving/entiny_saving.h"
+@@ -3921,6 +3922,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 			_menu.get(),
+ 			_controller,
+ 			_dragStateItem);
++		::Entiny::LocalEdit::AddAction(
++			_menu.get(),
++			_controller,
++			_dragStateItem);
+ 		::Entiny::MessageDetails::AddAction(
+ 			_menu.get(),
+ 			_controller,
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/confirm/entiny_confirm_reaction.h"
+ #include "entiny/edits/entiny_edits.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+@@ -2102,7 +2103,7 @@ void HistoryItem::returnSavedMedia() {
+ void HistoryItem::savePreviousMedia() {
+ 	AddComponents(HistoryMessageSavedMediaData::Bit());
+ 	const auto data = Get<HistoryMessageSavedMediaData>();
+-	data->text = originalText();
++	data->text = ::Entiny::LocalEdit::ServerText(this);
+ 	data->media = _media ? _media->clone(this) : nullptr;
+ }
+ 
+@@ -2115,7 +2116,7 @@ HistoryMessageContent HistoryItem::backupContent() {
+ 		}
+ 	}
+ 	return {
+-		.text = originalText(),
++		.text = ::Entiny::LocalEdit::ServerText(this),
+ 		.media = (_media ? _media->clone(this) : nullptr),
+ 		.markup = std::move(markup),
+ 		.richPage = richPage(),
+@@ -4808,6 +4809,9 @@ void HistoryItem::detectTextLinks(
+ }
+ 
+ void HistoryItem::setText(TextWithEntities textWithEntities) {
++	textWithEntities = ::Entiny::LocalEdit::Apply(
++		this,
++		std::move(textWithEntities));
+ 	detectTextLinks(textWithEntities);
+ 	setTextValue((_media && _media->consumeMessageText(textWithEntities))
+ 		? TextWithEntities()
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_message_details.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/edits/entiny_edits.h"
++#include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/saving/entiny_saving.h"
+@@ -1970,6 +1971,10 @@ void FillContextMenuItems(
+ 			result,
+ 			list->controller(),
+ 			request.item);
++		::Entiny::LocalEdit::AddAction(
++			result,
++			list->controller(),
++			request.item);
+ 		::Entiny::MessageDetails::AddAction(
+ 			result,
+ 			list->controller(),

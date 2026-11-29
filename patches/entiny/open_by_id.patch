@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:38 +0200
+Subject: add a toggle that finds loaded chats by their numeric id in search
+
+---
+ Telegram/CMakeLists.txt                               | 2 ++
+ Telegram/Resources/langs/lang.strings                 | 1 +
+ Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp | 8 ++++++++
+ 3 files changed, 11 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1073,6 +1073,8 @@ PRIVATE
+     entiny/restrictions/entiny_protected_quote.h
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
++    entiny/search/entiny_open_by_id.cpp
++    entiny/search/entiny_open_by_id.h
+     entiny/settings/entiny_chats_settings.cpp
+     entiny/settings/entiny_chats_settings.h
+     entiny/settings/entiny_ghost_mode.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -549,6 +549,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_mention_separator" = "Add a comma after mentions";
+ "lng_entiny_hide_title_phone" = "Phone numbers in the chat header";
+ "lng_entiny_linked_channel" = "Linked channel in group profiles";
++"lng_entiny_open_by_id" = "Find chats by numeric ID";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/stickers/data_custom_emoji.h"
+ #include "data/stickers/data_stickers.h"
+ #include "data/data_send_action.h"
++#include "entiny/search/entiny_open_by_id.h"
+ #include "base/call_delayed.h"
+ #include "base/platform/base_platform_info.h"
+ #include "base/unixtime.h"
+@@ -4630,6 +4631,13 @@ void InnerWidget::refreshFilterResults() {
+ 			_filterResults.back().row->recountHeight(_narrowRatio, _filterId);
+ 		}
+ 	}
++	if (_searchState.filterChatsList() && !_savedSublists && !_openedForum) {
++		for (const auto &peer : ::Entiny::OpenById::Find(
++				&session(),
++				_searchState.query)) {
++			appendToFiltered(peer->owner().history(peer));
++		}
++	}
+ }
+ 
+ void InnerWidget::appendToFiltered(Key key) {

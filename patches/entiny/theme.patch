@@ -1,0 +1,362 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 11:41:35 +0200
+Subject: add red Material 3 dark and light themes based on MaterialGram, use them as the built-in night and day themes and colour the QR code centres to match
+
+---
+ Telegram/Resources/entiny-dark.tdesktop-theme | Bin 0 -> 17312 bytes
+ .../Resources/entiny-light.tdesktop-theme     | Bin 0 -> 17848 bytes
+ Telegram/Resources/qrc/telegram/telegram.qrc  |   2 +
+ Telegram/SourceFiles/boxes/connection_box.cpp |   2 +-
+ Telegram/SourceFiles/intro/intro_qr.cpp       |   2 +-
+ .../window/themes/window_theme.cpp            |   2 +-
+ .../window/themes/window_themes_embedded.cpp  |  49 +++++++-----------
+ 7 files changed, 25 insertions(+), 32 deletions(-)
+ create mode 100644 Telegram/Resources/entiny-dark.tdesktop-theme
+ create mode 100644 Telegram/Resources/entiny-light.tdesktop-theme
+
+diff --git a/Telegram/Resources/entiny-dark.tdesktop-theme b/Telegram/Resources/entiny-dark.tdesktop-theme
+new file mode 100644
+index 0000000000000000000000000000000000000000..a31697913fc08ca4dd7f636f3bc232e34c35b35c
+GIT binary patch
+literal 17312
+zcmbtcy>BGRb?53NL!fX53`mJ12^UM?d~!yF0C9%LyV3355=-tG&fL>oGi>in_o%05
+z_ozgIGU;y+lsK{i!>IuW3j7Bcj_ky#VZcso1Ilc_&+1pzJ+lJD#V(ic_rB^?)vH$@
+z!@JKu`06*$`0G1okAHIe(Fe1$GyMB4Ag1M}toGllGq-<Jm%H!Qk8bPU<waJ$o2|e9
+z?T>n^Uea4$oiphcNp6{~Twh7E^~<-e0&+j;_xr<!{3_q=HV%Nnu)i8yC~&L%p_=={
+z^1*#slYy+44$`p-ctq@k=&amiU0xAcBtlEG^>te3Z_%?={{k$jp<4s2@Jj*a_wKD$
+z%U<f+fB%?3tjL86`cf$cZj;SsnWS&Po(6N@$dIAcMRs+*-{hIQO)~fLP*dnx9r|Y>
+zRSW9WUcOD%&WK!{3+16oiv2FBTv20d>Feq|q2|vHbzK%DrC|sG3EpbezZ^klgrM)-
+z)LmTk!Fvl+FuJVyzV8C>U0N1dQav3NHyqwM)TGv*=Y>OI9lqDp&=CE&s!ANK&W$fe
+z5ZX<?eymL_w2J~dTT`|8QzRILqc;g~X%LSZqgcZckigx#h7QZ2bEu0*THS475{M(X
+zPR`KvNXcyN-DfrE{?-+TAOSF;D-w*T4mHI;v!Vs`EHxt=@XSULCW`+SfC-QIHS`qE
+zD+}JPZ}NSz+_(%nQ8Np&-#ZxSNnKWCNR!b%t;)@2mQ>W1Niyk81~8u*YGhv!OmjTD
+zE+BC!QFslog}FW7lzZ1|;XZ;yR#Q=xWO=edS2<pqd#=tIF|&CLlW(_4Quhcs&2jTI
+zA_1L;J9w^WUhE*1l$A;ivcbgwn!n07wW}8IM;C=mYmA46G<|gGn`QZB(4mx}Ajm2K
+z{65&2*8uYFQMz$g=XF_b>U>8{W#tZ<Dpb<0X+k-hrWpRb-Z)N*L8sM7N8LIgK{b=q
+zkr?m^u@eZI%bG+$x>hrX!E}QA9x+%GkR#^Q%~QgsOtZXj=#VfD(6}|h*Z5GY2t3wg
+zkyO>w!9{=6B`plT7b*OW`X&N?Y{l;Bv@nA@W>GEg^(Kf%;1jiT(z~2qLZL(Yja|=K
+zB~SD6P{7Qgpk>-@OMh{wv91`cMnhaP>jn$Qb3>o4UnJ?GfF;E)(Scx_;i3oYOY$V1
+za6Y<(WiU;O)NNY1$dWZol89j*Q)_ha!p~ag@UXmHU!8m6CuNCgceGqiFQL-&^mtK4
+z06Uu+ttk(P_b#c@$Cg24z0R^6*E~*&e$1<;_IQkts9jsPUAk(2y(|y)^L(32VJWSK
+z<)}{5dLMYw5LuT_OZ*8!D<YpK+pt**+}BBc*auT4h9VzZaIt{`2I8v)=I*hq%XwAq
+zuqs4frO#nKP~@)63vL^aQyvAIO|y7vXQi-I5%opB-#e+9v(d!}7C6vRm1scQETpCr
+zHGdH2je`|2-(hzJ?In=L0(ZQWSVW$e5XOg+v%QYC2AP#mjc$YfXh0m$9ND284u>$Y
+z8tiV96b|a#)YtP47tDxZQ53XC(Sjj@q2eZZ*y~UGurft3xQ)Gnn*{)I;V#$v7run~
+z{<oWQrUT|)Z&-LdiIy<vLTrsOq0b+a+D~qsR)XCmHIGZ}DWU6Z_A@G=-@EE<&Y_b{
+zjjF4X6^|>eECu+&RrxA+8Tvup6@|s(Gzv6-iu}DRvb<RPW<>4++%!?=fr!2?Dwkw7
+zVw}=_%#{JNFy$#p!-0I4Q{82<h;eUlFUtJzn@exH=^AGAn`BYK-6L4kX6~X>m~@k{
+zL}9t%u3}KlG0nSYdqo=yX@+-pB4c^9aOs4+)}Su~`vGG4rE|MmqWvdmG{P07-W3*I
+zXvI%viJVuWcS9=%nA1ApMV`BwM-`xv15F<v<KSNQXlFm4My01cQ+Ho`_~hjDTqmb!
+z!$mXIM=9t+&lEMOnXaBA@>qM#<55r*r(X3;NBY&{QBvW(rp*kx`;?AV2Cra{40^Z~
+z68yHT-X#^~7NO`MiCHjxbc`0*BvNhTGTm$HcFE8w^=Jg)uuWNYIdt3dFY~*E@@lgZ
+zD|HSTeqC0%+r!XQ?FxPhnK9ZMh7jdyHMFnu^o^^))Q#J?+MXSyc-$1h=r{YLb#cQ}
+zxwpCFqe8AjmrzeU=6l$PKVf29P>G<@E$ANXr<|>!Pp7LS;DB{m({(3wTpEso-mqz3
+zO^H*A1hRZIV>lYi-OzFA+kE3NkFfP9625hoE6^3hK)J*lql_pmZA3k;4q(6T>NFLd
+z9txy`wzDX2RcLwDkt`}CVR%h2O1n80h4<nZ!&}%6ag7no8L>3iQdW9cOWZElwC5Nb
+z7sR4VGit1>VKN$zF;hQ4`;S>9+~|q;Bqz$Dl}>f>r~&CT1gtdYQ87zb@FdmEA4@p4
+zqO1@Z2pGDizF4_)uIl+xb=99NCvYg<22DG=m|pK)waZiTB#I|m=z9y3UOJt^IfJnv
+zps~=!WGzIIMhgRPVU=a$F)Rwkf`G<C7n8NHO4I28HpfQE&|8=!%i#)6SKFYm(8Xje
+zjK|Y#1$!K$WaKTRqe-%wc7eu17n8M+tVZeTGEg%17FMgtGKGT@V_raGp^M2{Sgpo`
+zWf+J{Z{c#1O&zR5#)5#xLKl;@Fm!2#=ZQwi#9LUUNp{&RR5%O-G#0v;tc6uFy}%8j
+zu^_N6TFX__iu>lw8Ro1Wj*6@SrLv7PBTK_V+@9_ttoLe7I@s>vJeDSw?t6t|8aWyc
+z(;+kh5XefzJnj#&AxtzS8ScqoG#$e%2Z*WYEu2b#TWn$oS3wAJ1#tvj6jJ6&oOqc5
+zF#{N*x>T`0M?}GSk95m|a=La4LdZsmZlr<`qUKIP4;+(R6s=u3*<-4a($3}<b_s#4
+zQ&PU^&^V(^$ng;HWaB~~dL3_X$-!4{w|Ro<bdHz9p~^*}AP9Hh;HWa3M!Urq+w}?Y
+zMe(96%3xLFkadxj*)-CG2K;29ZWx0NzUV}T+LS^gWC|!3(^JT`;DZNb`ZAb6Icq^<
+zix=G`<WXS2I`84}uw80#3P*j-y(AvNb}<=kW{L#5pq23)YvafDNcPZEH*o@~(##IT
+zXp2yAh61OXJ5fhu(bokTg%R9ib;%^jxEHW(K)gvRylo$~0JYKrtc?)tvyEOd7{h`n
+zE(1|*v;eiy0<4V?9FUEyH(HLM`VbpH6dP?oY_tJmBLatPV=$c#n=uDOwb269Mhmbu
+z1e8?_!*7cFXhUaFqob4SmA@XvR||IU$66F`^mMqOpkJX;7Dk)jeRQbyunNOC>Sj|H
+z-pg=W6HWV59vOz;LsR3G35Zb<#DeH5aa{QqaDQ9AaQi*HGP$eDbp`*$ta8i(4B$UY
+z-nvy;Z5M?<anVDl4%C{KL-v5nTq>KC(%4Yk=;`2tu07?9hmDpFpK*Z5tvIF_Ibk;L
+z8U~}uFv3;GXG@%2aKx0sF}0rbAc<x_G3by0&3<ujP(9CTr1ijS>)>>X_p%_W6$nTw
+zy>ZImN)$e519mVl!2h`Ju!wSp97?@9e<~04Vd>y%<_ViYna54wz^#`;$seI;NRNlO
+zf3D8o;)n~xxgx{ctpJn7jWa}DCVO6CcyZ;|1VHODQMp}N)%Uw3ymV^FR>;qqhw`R;
+z7namA3lx#GIqVIV_;M>kxtCzzXh9y})Ecc(B82tEw@3j~RHY7^{ms1G?qIin4fiM1
+z8F~&V;s!<+RH>Za`9=h6GAN-bk;B5}$FIL8i}f(a$#&t9k}A?^qGLq7Y*<*+5w^P=
+zZUE_g*FVA&1zc`6%{Hx^LE&Y&-s1{sn$s0LhSA=-hkBHUJ+^#E@x0<m^Egd>>Gm+<
+z4x@2OuZ~HLoMw^|e8IEbIllLyVZ)OU$5nvQu+?Mz2x&4dtfE*%D}IMJ*qkz6f}wa1
+zxvR<*tk!y|jx1)V3HpWHMS2gl2|7l)_{dvw2D}l5>uj4BV5<tN<)W<Nt}{*WqI*9p
+zzl04#E)UGu5?1Ch6YR#F;}oHre9Lm5Y~fXGcuv6k-!@nK(L<Z3b-&wY@uwcs;dDHO
+z44ghD1uW%{W#R7gZ3-73w^g|{@oh6almPqXFv$zN{>DL}A&2!rsC3gGq?rK0_-pjE
+zpFG2+Jn+i|zoAj3h>%itVu0rixTN7K!S7&<Ck?<B8k^0vj*->{orZ>Xn!)wOA>o?2
+z3CH<?RV8_*=coaq!Ph2>+bVdU|HM35^-rB6u2(LbmlZr=AP@AEG_dpMZnG)h87_FY
+z?PxoJ!BBIb;Mg=wdK?<4nr#lw@aS=4!1J*@)z+27gE}t!30H*3Om4-B<un(4q|b^2
+z>82Z-dnnJqBW~D(KbZ~=Y&KP|2+Esi6WTev>4E2=B+0qW4=a=u_@vc&LeF5>I6ale
+z`!Da5z^J03u~pjDYv153#=SrFuOIu0-a|G0V!uWsQsWpC0-_{=fnJ;)`1ahVVO^}f
+zH_D-N0H%3sgewngksgE;O8c^-nuO0+;@TS3c4xK{xW|I86t~zhpRT$sz-Nzc3ATSk
+z3PEGbJd~%dWOuq5sE<<m3bQ{+>cGb5R;-G4G%GkyMUtiiX)qIS;Xw>sf>iMAh(vfS
+z;xi@`(KQfyCP@<LO(ttt0!`P&{++xEw2m;@PcD52jM`NK3Vrhg3a=Ls{S+381Haiy
+z)8QDOUNvN|FHLaTF~qe^5JZ&Fk_Q?w8jSmw0k>B)8~_MMASi(k0zAO|(Sws`g!JBg
+zIvh?$xSlaBkkCQw`RRcHn745OMX!skH57?aUu$WTLlIroNl`yE510LXjKN?&wn3ci
+z;EYansCD#3HjiowpgOa}9V1cHd7`woB6Q>L$AwOHL-lDu?UpbNDAiGorx%La;CB#L
+zSJNXvvaU;GK=(S;H;Xn;s;w&cgpB!-cqq`97nh?;I5KUa{=8A2EVVfF&5wVx)8f#T
+z-wc5kk1i{~qtR>es2)jgM_aABgzu<6c}xvOQ5+N8ezb_bCTt;?_*+ELu1?6C<!&|~
+zL(P8OY#M-5ffO(O*mz&-neq4ZGGLB;jUJeC3uXyC5>5GeB=FO+#RwE!7L431ch8fh
+zqfcqX<DuN?Jd+@KUf&7KqA5(PQ*0x=o`C}n&0;!&Jk3W<U#EFQm3^eomjr2T0s^|%
+zr?XyAZGmr_+DWpt4;IAByUPN{)Xh+g6TckdS$*)%U0!8skmVKCHM|IiPvZrdHimRy
+z$n$O42ji`+NC(%lV%>0Ijg-j=CO`Vtt&CWDNl&k-1>}g<#a*y(zcQ6U5^aCZWnUI+
+z+7w|kpdcd)%^FX+T<*$bl(gTM-lxeH<-{R*^XVU_G0b5KS&$a7X#+w=rb5Y+?C4SX
+z4ZJ&tDejWtV1SpwN-pJd3N(x2{j;W!m=61DzuA5XA2F@`jvE`rtu~t<5sx{!eSWyY
+zDPsoLboZscL{2W3J*Xgs&f7)xf4_qb((3{q$!++NJ@2CMjF2AFe+(Z#D62*7wzFjK
+zpzg`!;|n@z3>OV@-TADm^01pj?(U{?SgFfZlb3kGA5tJe%>r#uTCK^T&Cp~8`FvN*
+zBGx(aMIif!GaEWvM|39-*P+L`bO#~2bec!Hl*?<=nHcd=wh&di;f+{6FY6z{#~)ng
+zb#>U3Pce3c7m?$!Mf7-JpF_s#K`68W^`0Tn?*gbjDAM)>^CHT$5O|4|IueAng3JvD
+zLmaW*T);tgPjU><v*R4^G4US#oywm(NWC<`_488RcY%D6(^0?QgT=-(@Nxq#>l(jH
+zp5Oqy-aq6!&0&7Xw)S}_?RB$;9=>nzo5g%58+`s~3A4~eawm%n74^mH!H?&Fo1D_|
+ziJAp<yX!p`L-;hn7*aN!AHLar+uwAU;a7Xs<lw-;$BY<!CiO~EJhSC=spo4b3@f{<
+zYuJ76F<P@V4ghWiee5;Bu=kH)*!9P-;R$SX0vn&eCPy(!b(#jk#!0CVh|=zG{c@N5
+z_<%jAIi1OT@D602n0Wbgyr#hLXew*oPv2E;n;*6`v1GFfpIf`h@e(WipmIYFmV=fm
+zYlkX_y9y4rswa{n2jFA^Kbi+y#syV1ZH6Uou@4peT7Z;_5ng|Jfb!tFI=>5kYsCNj
+z^Rst<4Zke{|Nb%j#WN)wb4B*OU9tYf-RGZtc>bs70DQRk^yU?O{~`YU`X9l+zsZ06
+zukdZRxVe7#@>l=)kG*F<`{CI?T>R~`5B~S{fBoBE{rf-t;CH|K`~UkEYCSvqkAI<W
+zzy0-xf6$LVoBa0K*REba`@3KM=)Y0X;^WV6{$}<UKfn9z*;l@KcKnxNkWv3n+V!h3
+iVij>@y!6=^e#1r>r@PO-h7mdY3jFygeE-HAfBJv$yuwHT
+
+literal 0
+HcmV?d00001
+
+diff --git a/Telegram/Resources/entiny-light.tdesktop-theme b/Telegram/Resources/entiny-light.tdesktop-theme
+new file mode 100644
+index 0000000000000000000000000000000000000000..2a00de5ba1b2eeae8ebd539fe22a4822bba6a27f
+GIT binary patch
+literal 17848
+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
+azj-AM)BW>rV?YkR1^@jJ{ylnzKm8x|3C`gF
+
+literal 0
+HcmV?d00001
+
+diff --git a/Telegram/Resources/qrc/telegram/telegram.qrc b/Telegram/Resources/qrc/telegram/telegram.qrc
+index 0000000..0000000 100644
+--- a/Telegram/Resources/qrc/telegram/telegram.qrc
++++ b/Telegram/Resources/qrc/telegram/telegram.qrc
+@@ -27,6 +27,8 @@
+     <file alias="night-green.tdesktop-theme">../../night-green.tdesktop-theme</file>
+     <file alias="day-custom-base.tdesktop-theme">../../day-custom-base.tdesktop-theme</file>
+     <file alias="night-custom-base.tdesktop-theme">../../night-custom-base.tdesktop-theme</file>
++    <file alias="entiny-dark.tdesktop-theme">../../entiny-dark.tdesktop-theme</file>
++    <file alias="entiny-light.tdesktop-theme">../../entiny-light.tdesktop-theme</file>
+     <file alias="icons/calls/hands.lottie">../../icons/calls/hands.lottie</file>
+     <file alias="icons/calls/voice.lottie">../../icons/calls/voice.lottie</file>
+     <file alias="recording/info_audio.svg">../../art/recording/recording_info_audio.svg</file>
+diff --git a/Telegram/SourceFiles/boxes/connection_box.cpp b/Telegram/SourceFiles/boxes/connection_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.cpp
++++ b/Telegram/SourceFiles/boxes/connection_box.cpp
+@@ -178,7 +178,7 @@ struct TopButtonMenuState {
+ }
+ 
+ [[nodiscard]] QColor ProxyQrActiveColor() {
+-	return QColor(0x40, 0xA7, 0xE3);
++	return QColor(0xF2, 0x0C, 0x3C);
+ }
+ 
+ [[nodiscard]] QImage ProxyQr(const Qr::Data &data, int pixel, int max = 0) {
+diff --git a/Telegram/SourceFiles/intro/intro_qr.cpp b/Telegram/SourceFiles/intro/intro_qr.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/intro/intro_qr.cpp
++++ b/Telegram/SourceFiles/intro/intro_qr.cpp
+@@ -58,7 +58,7 @@ namespace {
+ }
+ 
+ [[nodiscard]] QColor QrActiveColor() {
+-	return QColor(0x40, 0xA7, 0xE3); // Default windowBgActive.
++	return QColor(0xF2, 0x0C, 0x3C);
+ }
+ 
+ [[nodiscard]] not_null<Ui::RpWidget*> PrepareQrWidget(
+diff --git a/Telegram/SourceFiles/window/themes/window_theme.cpp b/Telegram/SourceFiles/window/themes/window_theme.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/themes/window_theme.cpp
++++ b/Telegram/SourceFiles/window/themes/window_theme.cpp
+@@ -54,7 +54,7 @@ namespace Theme {
+ namespace {
+ 
+ constexpr auto kBackgroundSizeLimit = 25 * 1024 * 1024;
+-constexpr auto kNightThemeFile = ":/gui/night.tdesktop-theme"_cs;
++constexpr auto kNightThemeFile = ":/gui/entiny-dark.tdesktop-theme"_cs;
+ constexpr auto kDarkValueThreshold = 0.5;
+ 
+ struct Applying {
+diff --git a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
++++ b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+@@ -25,8 +25,8 @@ namespace Theme {
+ namespace {
+ 
+ constexpr auto kMaxAccentColors = 4;
+-constexpr auto kDayBaseFile = ":/gui/day-custom-base.tdesktop-theme"_cs;
+-constexpr auto kNightBaseFile = ":/gui/night-custom-base.tdesktop-theme"_cs;
++constexpr auto kDayBaseFile = ":/gui/entiny-light.tdesktop-theme"_cs;
++constexpr auto kNightBaseFile = ":/gui/entiny-dark.tdesktop-theme"_cs;
+ 
+ const auto kColorizeIgnoredKeys = base::flat_set<QLatin1String>{ {
+ 	qstr("boxTextFgGood"),
+@@ -239,18 +239,9 @@ style::colorizer ColorizerFrom(
+ 		break;
+ 	case EmbeddedType::Night:
+ 		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+-			//{ qstr("windowFgActive"), Pair{ cColor("5288c1"), cColor("17212b") } }, // windowBgActive
+-			{ qstr("activeButtonFg"), Pair{ cColor("2f6ea5"), cColor("17212b") } }, // activeButtonBg
+-			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("5288c1"), cColor("17212b") } }, // profileVerifiedCheckBg
+-			{ qstr("overviewCheckFgActive"), Pair{ cColor("5288c1"), cColor("17212b") } }, // overviewCheckBgActive
+-			{ qstr("historyFileInIconFg"), Pair{ cColor("3f96d0"), cColor("182533") } }, // msgFileInBg, msgInBg
+-			{ qstr("historyFileInIconFgSelected"), Pair{ cColor("6ab4f4"), cColor("2e70a5") } }, // msgFileInBgSelected, msgInBgSelected
+-			{ qstr("historyFileInRadialFg"), Pair{ cColor("3f96d0"), cColor("182533") } }, // msgFileInBg, msgInBg
+-			{ qstr("historyFileInRadialFgSelected"), Pair{ cColor("6ab4f4"), cColor("2e70a5") } }, // msgFileInBgSelected, msgInBgSelected
+-			{ qstr("historyFileOutIconFg"), Pair{ cColor("4c9ce2"), cColor("2b5278") } }, // msgFileOutBg, msgOutBg
+-			{ qstr("historyFileOutIconFgSelected"), Pair{ cColor("58abf3"), cColor("2e70a5") } }, // msgFileOutBgSelected, msgOutBgSelected
+-			{ qstr("historyFileOutRadialFg"), Pair{ cColor("4c9ce2"), cColor("2b5278") } }, // msgFileOutBg, msgOutBg
+-			{ qstr("historyFileOutRadialFgSelected"), Pair{ cColor("58abf3"), cColor("2e70a5") } }, // msgFileOutBgSelected, msgOutBgSelected
++			{ qstr("activeButtonFg"), Pair{ cColor("f20c3c"), cColor("1f1a1b") } }, // activeButtonBg, windowBg
++			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("f20c3c"), cColor("1f1a1b") } }, // profileVerifiedCheckBg, windowBg
++			{ qstr("overviewCheckFgActive"), Pair{ cColor("f20c3c"), cColor("1f1a1b") } }, // overviewCheckBgActive, windowBg
+ 		} };
+ 		result.lightnessMin = 64;
+ 		break;
+@@ -363,25 +354,25 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::DayBlue,
+-			qColor("7ec4ea"),
+-			qColor("d7f0ff"),
+-			qColor("ffffff"),
+-			qColor("d7f0ff"),
+-			qColor("ffffff"),
++			qColor("fffbfc"),
++			qColor("ffd9e1"),
++			qColor("fceff2"),
++			qColor("f20c3c"),
++			qColor("837376"),
+ 			name(tr::lng_settings_theme_day),
+-			":/gui/day-blue.tdesktop-theme",
+-			qColor("40a7e3")
++			":/gui/entiny-light.tdesktop-theme",
++			qColor("f20c3c")
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::Night,
+-			qColor("485761"),
+-			qColor("5ca7d4"),
+-			qColor("6b808d"),
+-			qColor("6b808d"),
+-			qColor("5ca7d4"),
++			qColor("1f1a1b"),
++			qColor("623d45"),
++			qColor("342f30"),
++			qColor("f20c3c"),
++			qColor("d1c3c6"),
+ 			name(tr::lng_settings_theme_tinted),
+-			":/gui/night.tdesktop-theme",
+-			qColor("5288c1")
++			":/gui/entiny-dark.tdesktop-theme",
++			qColor("f20c3c")
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::NightGreen,
+@@ -458,7 +449,7 @@ Fn<void(style::palette&)> PreparePaletteCallback(
+ 		const auto &embedded = EmbeddedThemes();
+ 		const auto i = ranges::find(
+ 			embedded,
+-			dark ? EmbeddedType::Night : EmbeddedType::Default,
++			dark ? EmbeddedType::Night : EmbeddedType::DayBlue,
+ 			&EmbeddedScheme::type);
+ 		Assert(i != end(embedded));
+ 		const auto colorizer = accent

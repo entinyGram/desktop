@@ -1,0 +1,1053 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Thu, 26 Nov 2026 20:22:18 +0200
+Subject: rebrand the desktop client as entinyGram: own app id, binary name, logo and icons, minimal intro screen, window titles and Windows identity
+
+---
+ Telegram/CMakeLists.txt                       |   2 +-
+ Telegram/Resources/icons/entiny/antenna.svg   |   1 +
+ Telegram/Resources/icons/tray_monochrome.svg  |   7 +-
+ Telegram/Resources/langs/lang.strings         |  79 +++++++-------
+ Telegram/Resources/qrc/telegram/telegram.qrc  |   4 +-
+ Telegram/Resources/winrc/Telegram.rc          |   8 +-
+ Telegram/Resources/winrc/Updater.rc           |   6 +-
+ .../SourceFiles/_other/startup_task_win.cpp   |   2 +-
+ Telegram/SourceFiles/_other/updater_win.cpp   |  16 +--
+ Telegram/SourceFiles/boxes/about_box.cpp      |   4 +-
+ .../SourceFiles/core/crash_report_window.cpp  |  16 +--
+ Telegram/SourceFiles/core/crash_reports.cpp   |   2 +-
+ .../SourceFiles/core/external_control.cpp     |   2 +-
+ Telegram/SourceFiles/core/version.h           |   6 +-
+ Telegram/SourceFiles/intro/intro.style        |  20 +---
+ Telegram/SourceFiles/intro/intro_start.cpp    |   4 +-
+ Telegram/SourceFiles/intro/intro_step.cpp     | 102 ++++++------------
+ Telegram/SourceFiles/intro/intro_step.h       |   3 +-
+ .../SourceFiles/platform/win/specific_win.cpp |   4 +-
+ .../SourceFiles/platform/win/tray_win.cpp     |   4 +-
+ .../win/windows_app_user_model_id.cpp         |  16 ++-
+ .../platform/win/windows_toast_activator.h    |   4 +-
+ Telegram/SourceFiles/window/main_window.cpp   |   2 +-
+ .../window/notifications_manager_default.cpp  |   2 +-
+ .../SourceFiles/window/window_main_menu.cpp   |   2 +-
+ .../window/window_restore_shell.cpp           |   2 +-
+ .../window/window_saved_windows.cpp           |   2 +-
+ Telegram/build/setup.iss                      |   2 +-
+ 28 files changed, 132 insertions(+), 192 deletions(-)
+ create mode 100644 Telegram/Resources/icons/entiny/antenna.svg
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2987,7 +2987,7 @@ else()
+         set(bundle_identifier "com.tdesktop.Telegram")
+     endif()
+     set(bundle_entitlements "Telegram.entitlements")
+-    set(output_name "Telegram")
++    set(output_name "entinygram")
+ endif()
+ 
+ if (CMAKE_GENERATOR STREQUAL Xcode)
+diff --git a/Telegram/Resources/icons/entiny/antenna.svg b/Telegram/Resources/icons/entiny/antenna.svg
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/Telegram/Resources/icons/entiny/antenna.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/></g></svg>
+diff --git a/Telegram/Resources/icons/tray_monochrome.svg b/Telegram/Resources/icons/tray_monochrome.svg
+index 0000000..0000000 100644
+--- a/Telegram/Resources/icons/tray_monochrome.svg
++++ b/Telegram/Resources/icons/tray_monochrome.svg
+@@ -1,6 +1 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<svg width="16px" height="16px" viewBox="0 0 16 16" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+-    <g id="plane" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+-        <path d="M1.3311718,6.36592184 C5.3576954,4.67244493 8.04267511,3.5560013 9.38611094,3.01659096 C13.2218932,1.47646481 14.0189359,1.2089284 14.5384372,1.2 C14.6526967,1.19815119 14.9081723,1.22548649 15.0736587,1.35511219 C15.2133922,1.4645656 15.2518384,1.61242159 15.2702362,1.71619544 C15.288634,1.81996929 15.3115436,2.05636876 15.2933322,2.24108442 C15.0854698,4.34939964 14.1860526,9.46572464 13.7284802,11.8270738 C13.5348641,12.8262491 13.1536281,13.1612675 12.7845475,13.1940535 C11.9824498,13.265305 11.3733733,12.6823476 10.5965026,12.190753 C9.3808532,11.4215044 8.69408865,10.9426448 7.51409044,10.1920004 C6.15039834,9.32450079 7.03442319,8.84770795 7.81158733,8.06849502 C8.01497489,7.86457129 11.5490353,4.7615061 11.6174372,4.48000946 C11.625992,4.44480359 11.6339313,4.31357282 11.5531696,4.24427815 C11.472408,4.17498349 11.3532107,4.19867957 11.2671947,4.21752527 C11.1452695,4.24423848 9.20325394,5.48334063 5.44114787,7.93483171 C4.88991321,8.30022994 4.39062196,8.47826423 3.94327414,8.46893456 C3.45010907,8.45864936 2.50145729,8.19975808 1.79623221,7.97846422 C0.931244952,7.70703829 0.243770289,7.56353344 0.303633888,7.10256824 C0.334814555,6.86246904 0.677327192,6.61692024 1.3311718,6.36592184 Z" id="Path-3" fill="#FFFFFF"></path>
+-    </g>
+-</svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/></g></svg>
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -1,5 +1,5 @@
+ /*
+-This file is part of Telegram Desktop,
++This file is part of entinyGram Desktop,
+ the official desktop application for the Telegram messaging service.
+ 
+ For license and copyright information please follow this link:
+@@ -27,10 +27,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ "lng_disable_notifications_from_tray" = "Disable notifications";
+ "lng_enable_notifications_from_tray" = "Enable notifications";
+-"lng_open_from_tray" = "Open Telegram";
++"lng_open_from_tray" = "Open entinyGram";
+ "lng_minimize_to_tray" = "Minimize to Tray";
+-"lng_quit_from_tray" = "Quit Telegram";
+-"lng_tray_icon_text" = "Telegram is still running here,\nyou can change this in Settings.\nIf it disappears from the tray,\nyou can drag it back from the hidden icons.";
++"lng_quit_from_tray" = "Quit entinyGram";
++"lng_tray_icon_text" = "entinyGram is still running here,\nyou can change this in Settings.\nIf it disappears from the tray,\nyou can drag it back from the hidden icons.";
+ 
+ // For lng_month_year or plain month name.
+ "lng_month1" = "January";
+@@ -315,7 +315,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_flood_error" = "Too many tries. Please try again later.";
+ "lng_edit_error" = "You can't edit this message.";
+ "lng_error_phone_flood" = "Sorry, you have deleted and re-created your account too many times recently. Please wait for a few days before signing up again.";
+-"lng_error_start_minimized_passcoded" = "You have set a local passcode, so Telegram Desktop can't be launched minimized; it will ask you to enter your passcode before it can start working.";
++"lng_error_start_minimized_passcoded" = "You have set a local passcode, so entinyGram Desktop can't be launched minimized; it will ask you to enter your passcode before it can start working.";
+ "lng_error_public_groups_denied" = "Unfortunately, you are banned from participating in public groups.\n{more_info}";
+ "lng_error_cant_add_member" = "Sorry, you can't add the bot to this group. Ask a group admin to do it.";
+ "lng_error_cant_add_bot" = "Sorry, this bot can't be added to groups.";
+@@ -357,7 +357,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_proxy_box_username" = "Username";
+ "lng_proxy_box_password" = "Password";
+ "lng_proxy_invalid" = "The proxy link is invalid.";
+-"lng_proxy_unsupported" = "Your Telegram Desktop version doesn't support this proxy type or the proxy link is invalid. Please update Telegram Desktop to the latest version.";
++"lng_proxy_unsupported" = "Your entinyGram Desktop version doesn't support this proxy type or the proxy link is invalid. Please update entinyGram Desktop to the latest version.";
+ "lng_proxy_incorrect_secret" = "This proxy link uses invalid **secret** parameter. Please contact the proxy provider and ask him to update MTProxy source code and configure it with a correct **secret** value. Then let him provide a new link.";
+ "lng_proxy_check_ip_warning_title" = "Warning";
+ "lng_proxy_check_ip_warning" = "This will expose your IP address to the admin of the proxy server.";
+@@ -405,6 +405,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_edit_caption_voice" = "Sorry, you can't edit messages when you have an unsent voice message.";
+ 
+ "lng_intro_about" = "Welcome to the official Telegram Desktop app.\nIt's fast and secure.";
++"lng_entiny_intro_about" = "A Telegram client you make your own.\nUnofficial, built on Telegram Desktop.";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+@@ -415,7 +416,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_photos_comment" = "Comment";
+ 
+ "lng_intro_qr_title" = "Scan From Mobile Telegram";
+-"lng_intro_qr_step1" = "Open Telegram on your phone";
++"lng_intro_qr_step1" = "Open entinyGram on your phone";
+ "lng_intro_qr_step2" = "Go to Settings > Devices > Link Desktop Device";
+ "lng_intro_qr_step3" = "Scan this image to Log In";
+ "lng_intro_qr_phone" = "Log in using phone number";
+@@ -497,7 +498,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_forum_all_messages" = "All Messages";
+ "lng_forum_create_new_topic" = "Create New Thread";
+ "lng_dlg_search_for_messages" = "Search for messages";
+-"lng_update_telegram" = "Update Telegram";
++"lng_update_telegram" = "Update entinyGram";
+ "lng_dlg_search_in" = "Search messages in";
+ "lng_dlg_search_from" = "From: {user}";
+ "lng_chat_menu" = "Chat menu";
+@@ -676,7 +677,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_languages_custom" = "Custom lang pack";
+ "lng_languages_count#one" = "{count} language";
+ "lng_languages_count#other" = "{count} languages";
+-"lng_sure_save_language" = "Telegram will restart in order to change the language";
++"lng_sure_save_language" = "entinyGram will restart in order to change the language";
+ "lng_settings_update_automatically" = "Update automatically";
+ "lng_settings_install_beta" = "Install beta versions";
+ "lng_settings_current_version" = "Version {version}";
+@@ -698,9 +699,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_settings_title_total_count" = "Total unread count";
+ "lng_settings_native_frame" = "Use system window frame";
+ "lng_settings_qt_frame" = "Use Qt window frame";
+-"lng_settings_auto_start" = "Launch Telegram when system starts";
++"lng_settings_auto_start" = "Launch entinyGram when system starts";
+ "lng_settings_start_min" = "Launch minimized";
+-"lng_settings_auto_start_disabled_uwp" = "Starting with the system was disabled in Windows Settings.\n\nPlease enable Telegram Desktop in the Startup Apps Settings.";
++"lng_settings_auto_start_disabled_uwp" = "Starting with the system was disabled in Windows Settings.\n\nPlease enable entinyGram Desktop in the Startup Apps Settings.";
+ "lng_settings_restore_windows" = "Restore last opened windows";
+ "lng_restore_windows_question" = "Restore windows?";
+ "lng_restore_windows_restore" = "Restore";
+@@ -710,7 +711,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_restore_windows_disabled_toast" = "Windows will not be restored. You can enable this in Settings > Advanced.";
+ "lng_restore_windows_unavailable" = "This chat is no longer available.";
+ "lng_settings_open_system_settings" = "Open Settings";
+-"lng_settings_add_sendto" = "Place Telegram in \"Send to\" menu";
++"lng_settings_add_sendto" = "Place entinyGram in \"Send to\" menu";
+ "lng_settings_mac_warn_before_quit" = "Show warning before quitting with {text}";
+ "lng_settings_mac_round_icon" = "Round application icon";
+ 
+@@ -853,17 +854,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_settings_privacy_premium_link" = "Telegram Premium";
+ "lng_settings_passcode_disable" = "Disable passcode";
+ "lng_settings_passcode_disable_sure" = "Are you sure you want to disable passcode?";
+-"lng_settings_passcode_lock_app" = "Lock Telegram with passcode";
++"lng_settings_passcode_lock_app" = "Lock entinyGram with passcode";
+ "lng_settings_passcode_wallet_about" = "This passcode protects the wallet keys stored on this device.";
+ "lng_settings_passcode_lock_off_wallet" = "Your wallet stays protected by this passcode. Only the launch lock is off.";
+ "lng_settings_use_winhello" = "Unlock with Windows Hello";
+-"lng_settings_use_winhello_about" = "You need to enter your passcode once before unlocking Telegram with Windows Hello.";
++"lng_settings_use_winhello_about" = "You need to enter your passcode once before unlocking entinyGram with Windows Hello.";
+ "lng_settings_use_touchid" = "Unlock with Touch ID";
+-"lng_settings_use_touchid_about" = "You need to enter your passcode once before unlocking Telegram with Touch ID.";
++"lng_settings_use_touchid_about" = "You need to enter your passcode once before unlocking entinyGram with Touch ID.";
+ "lng_settings_use_applewatch" = "Unlock with Apple Watch";
+-"lng_settings_use_applewatch_about" = "You need to enter your passcode once before unlocking Telegram with Apple Watch.";
++"lng_settings_use_applewatch_about" = "You need to enter your passcode once before unlocking entinyGram with Apple Watch.";
+ "lng_settings_use_systempwd" = "Unlock with System Password";
+-"lng_settings_use_systempwd_about" = "You need to enter your passcode once before unlocking Telegram with System Password.";
++"lng_settings_use_systempwd_about" = "You need to enter your passcode once before unlocking entinyGram with System Password.";
+ "lng_settings_password_disable" = "Disable cloud password";
+ "lng_settings_password_abort" = "Abort two-step verification setup";
+ "lng_settings_about_bio" = "Any details such as age, occupation or city.\nExample: 23 y.o. designer from San Francisco";
+@@ -1123,7 +1124,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_theme_reverting#other" = "Reverting to the old theme in {count} seconds.";
+ "lng_theme_keep_changes" = "Keep changes";
+ "lng_theme_revert" = "Revert";
+-"lng_theme_no_desktop" = "Sorry, this theme doesn't include a version for Telegram Desktop.";
++"lng_theme_no_desktop" = "Sorry, this theme doesn't include a version for entinyGram Desktop.";
+ "lng_theme_share" = "Share";
+ "lng_theme_edit" = "Edit";
+ "lng_theme_delete" = "Delete";
+@@ -1155,7 +1156,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_download_path_temp" = "Temp folder";
+ "lng_download_path_default" = "Default folder";
+ "lng_download_path_header" = "Choose download path";
+-"lng_download_path_default_radio" = "Telegram folder in system «Downloads»";
++"lng_download_path_default_radio" = "entinyGram folder in system «Downloads»";
+ "lng_download_path_temp_radio" = "Temp folder, cleared on logout or uninstall";
+ "lng_download_path_dir_radio" = "Custom folder, cleared only manually";
+ "lng_download_path_choose" = "Choose download path";
+@@ -1188,11 +1189,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_local_storage_clear" = "Clear all";
+ "lng_local_storage_clear_selected" = "Clear selected";
+ "lng_local_storage_clearing" = "Clearing...";
+-"lng_local_storage_device_telegram" = "Telegram cache";
++"lng_local_storage_device_telegram" = "entinyGram cache";
+ "lng_local_storage_device_other" = "Other data";
+ "lng_local_storage_device_free" = "Free";
+ "lng_local_storage_device_total" = "Total";
+-"lng_local_storage_device_usage" = "Telegram uses {percent} of your device storage.";
++"lng_local_storage_device_usage" = "entinyGram uses {percent} of your device storage.";
+ "lng_local_storage_clearing_about" = "Please keep this window open while the cache is being cleared.";
+ "lng_local_storage_cleared" = "{size} freed on your device!";
+ "lng_local_storage_about" = "All media will stay in the Telegram cloud and can be re-downloaded if you need them again.";
+@@ -1212,10 +1213,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_passcode_enter_first" = "Enter a passcode";
+ "lng_passcode_enter_new" = "Enter new passcode";
+ "lng_passcode_confirm_new" = "Re-enter new passcode";
+-"lng_passcode_about" = "When a local passcode is set, a lock icon appears at the top of your chat list. Click it to lock Telegram Desktop.\n\nNote: if you forget your local passcode, you'll need to log out of Telegram Desktop and log in again.";
++"lng_passcode_about" = "When a local passcode is set, a lock icon appears at the top of your chat list. Click it to lock entinyGram Desktop.\n\nNote: if you forget your local passcode, you'll need to log out of entinyGram Desktop and log in again.";
+ "lng_passcode_about1" = "When a local passcode is set, a lock icon appears at the top of your chat list.";
+-"lng_passcode_about2" = "Click it to lock Telegram Desktop.";
+-"lng_passcode_about3" = "Note: if you forget your passcode, you'll need to log out of Telegram Desktop and log in again.";
++"lng_passcode_about2" = "Click it to lock entinyGram Desktop.";
++"lng_passcode_about3" = "Note: if you forget your passcode, you'll need to log out of entinyGram Desktop and log in again.";
+ "lng_passcode_differ" = "Passcodes are different";
+ "lng_passcode_wrong" = "Wrong passcode";
+ "lng_passcode_is_same" = "Passcode was not changed";
+@@ -1227,7 +1228,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_passcode_touchid" = "You need to enter your passcode\nbefore you can use Touch ID.";
+ "lng_passcode_applewatch" = "You need to enter your passcode\nbefore you can use Watch to unlock.";
+ "lng_passcode_systempwd" = "You need to enter your passcode\nbefore you can use system password.";
+-"lng_passcode_winhello_unlock" = "Telegram wants to unlock with Windows Hello.";
++"lng_passcode_winhello_unlock" = "entinyGram wants to unlock with Windows Hello.";
+ "lng_passcode_touchid_unlock" = "unlock";
+ "lng_passcode_create_button" = "Save Passcode";
+ "lng_passcode_check_button" = "Submit";
+@@ -1235,7 +1236,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_passcode_create_title" = "Create Local Passcode";
+ "lng_passcode_check_title" = "Enter Passcode";
+ "lng_passcode_change_title" = "Enter Passcode";
+-"lng_passcode_unlock_about" = "Unlock Telegram to continue.";
++"lng_passcode_unlock_about" = "Unlock entinyGram to continue.";
+ 
+ "lng_cloud_password_waiting_code" = "Confirmation code sent to {email}...";
+ "lng_cloud_password_confirm" = "Confirm recovery email";
+@@ -1361,7 +1362,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_logout_alternatives" = "Alternative options";
+ "lng_logout_add_account_about" = "Connect another Telegram account and easily switch between your accounts.";
+ "lng_logout_set_passcode" = "Set a Passcode";
+-"lng_logout_set_passcode_about" = "Lock Telegram Desktop with a passcode so that others can't open it.";
++"lng_logout_set_passcode_about" = "Lock entinyGram Desktop with a passcode so that others can't open it.";
+ "lng_logout_clear_cache" = "Clear Cache";
+ "lng_logout_clear_cache_about" = "Free up disk space by removing cached media.";
+ "lng_logout_contact_support" = "Contact Support";
+@@ -1399,7 +1400,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_settings_passkeys_none_button_unsupported" = "Unsupported";
+ "lng_settings_passkeys_created" = "Created {date}";
+ "lng_settings_passkeys_last_used" = "Last used {date}";
+-"lng_settings_passkeys_unsigned_error" = "Passkeys are not available in unsigned builds. Please use an official signed version of Telegram Desktop.";
++"lng_settings_passkeys_unsigned_error" = "Passkeys are not available in unsigned builds. Please use an official signed version of entinyGram Desktop.";
+ "lng_settings_passkey_unknown" = "Passkey";
+ 
+ "lng_passkey_touch" = "Touch your security key";
+@@ -2631,10 +2632,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_message_empty" = "Empty Message";
+ "lng_message_unsupported" = "This message is not supported by your version of Telegram. Please update to the latest version in Settings > Advanced, or install it from {link}. If you are already using the latest version, this message might depend on a feature that is not yet implemented.";
+ "lng_unsupported_message_title" = "Unsupported Message";
+-"lng_unsupported_message_text" = "Update Telegram to view this message";
++"lng_unsupported_message_text" = "Update entinyGram to view this message";
+ "lng_unsupported_message_update" = "Update";
+ "lng_unsupported_block_title" = "Unsupported Block";
+-"lng_unsupported_block_text" = "Update Telegram to view this part of the message";
++"lng_unsupported_block_text" = "Update entinyGram to view this part of the message";
+ "lng_message_not_found" = "Message doesn't exist.";
+ 
+ "lng_duration_minsec_minutes#one" = "{count} min";
+@@ -3283,7 +3284,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_cancel_edit_post_yes" = "Yes";
+ "lng_cancel_edit_post_no" = "No";
+ 
+-"lng_bot_share_location_unavailable" = "Sorry, location sharing is currently unavailable in Telegram Desktop.";
++"lng_bot_share_location_unavailable" = "Sorry, location sharing is currently unavailable in entinyGram Desktop.";
+ "lng_bot_share_phone" = "Do you want to share your phone number with this bot?";
+ "lng_bot_share_phone_confirm" = "Share";
+ "lng_bot_allow_write_title" = "Allow messaging";
+@@ -6299,7 +6300,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_theme_preview_users#one" = "{count} person is using this theme";
+ "lng_theme_preview_users#other" = "{count} people are using this theme";
+ 
+-"lng_new_version_wrap" = "Telegram Desktop was updated to version {version}\n\n{changes}\n\nFull version history is available here:\n{link}";
++"lng_new_version_wrap" = "entinyGram Desktop was updated to version {version}\n\n{changes}\n\nFull version history is available here:\n{link}";
+ "lng_new_version_minor" = "— Bug fixes and other minor improvements";
+ 
+ "lng_menu_insert_unicode" = "Insert Unicode control character";
+@@ -6692,10 +6693,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_group_call_context_stop_ringing" = "Stop calling";
+ "lng_group_call_remove_channel" = "Remove {channel} from the video chat and ban them?";
+ "lng_group_call_remove_channel_from_channel" = "Remove {channel} from the live stream?";
+-"lng_group_call_mac_access" = "Telegram Desktop does not have access to system wide keyboard input required for Push to Talk.";
++"lng_group_call_mac_access" = "entinyGram Desktop does not have access to system wide keyboard input required for Push to Talk.";
+ "lng_group_call_mac_input" = "Please allow **Input Monitoring** for Telegram in Privacy Settings.";
+ "lng_group_call_mac_accessibility" = "Please allow **Accessibility** for Telegram in Privacy Settings.\n\nYou may need to restart the app.";
+-"lng_group_call_mac_screencast_access" = "Telegram Desktop does not have access to screen recording required for Screen Sharing.";
++"lng_group_call_mac_screencast_access" = "entinyGram Desktop does not have access to screen recording required for Screen Sharing.";
+ "lng_group_call_mac_recording" = "Please allow **Screen Recording** for Telegram in Privacy Settings.";
+ "lng_group_call_mac_settings" = "Open Settings";
+ 
+@@ -7367,7 +7368,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_terms_update_sorry" = "We're very sorry, but this means we must part ways here. Unlike others, we don't use your data for ad targeting or other commercial purposes. Telegram only stores the information it needs to function as a secure and feature-rich cloud service. You can adjust how we use your data in Privacy & Security settings.\n\nBut if you're generally not OK with Telegram's modest requirements, it won't be possible for us to provide you with this service. You can delete your account now — or look around some more and delete it later if you feel you're not happy with the way we use your data.";
+ "lng_terms_decline_and_delete" = "Decline & Delete";
+ "lng_terms_back" = "Back";
+-"lng_terms_delete_warning" = "Warning, this will irreversibly delete your Telegram account and all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data first instead of losing it. (To do this, open the latest version of Telegram Desktop and go to Settings > Advanced > Export Telegram data.)";
++"lng_terms_delete_warning" = "Warning, this will irreversibly delete your Telegram account and all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data first instead of losing it. (To do this, open the latest version of entinyGram Desktop and go to Settings > Advanced > Export Telegram data.)";
+ "lng_terms_delete_now" = "Delete now";
+ "lng_terms_agree_to_proceed" = "Agree and proceed to {bot}.";
+ 
+@@ -7612,7 +7613,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_language_not_found" = "Sorry, this language pack doesn't exist.";
+ "lng_language_already" = "You're already using this language pack. You can change your language back at any time in Settings.";
+ "lng_language_not_ready_title" = "Insufficient data";
+-"lng_language_not_ready_about" = "Unfortunately, this custom language pack ({lang_name}) doesn't contain data for Telegram Desktop. You can contribute to this language pack using the {link}.";
++"lng_language_not_ready_about" = "Unfortunately, this custom language pack ({lang_name}) doesn't contain data for entinyGram Desktop. You can contribute to this language pack using the {link}.";
+ "lng_language_not_ready_link" = "translation platform";
+ 
+ "lng_translate_box_error" = "Translate failed.";
+@@ -7878,8 +7879,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ "lng_outdated_title" = "PLEASE UPDATE YOUR OPERATING SYSTEM.";
+ "lng_outdated_title_bits" = "PLEASE SWITCH TO A 64-BIT OPERATING SYSTEM.";
+-"lng_outdated_soon" = "Otherwise, Telegram Desktop will stop updating on {date}.";
+-"lng_outdated_now" = "So Telegram Desktop can update to newer versions.";
++"lng_outdated_soon" = "Otherwise, entinyGram Desktop will stop updating on {date}.";
++"lng_outdated_now" = "So entinyGram Desktop can update to newer versions.";
+ 
+ "lng_screen_reader_bar_text" = "Telegram is working in Screen Reader mode.";
+ "lng_screen_reader_bar_disable" = "Disable";
+@@ -9125,7 +9126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_wallet_protection_open" = "Don't ask for passcode";
+ "lng_wallet_protection_open_about" = "Anyone with access to your Telegram can spend your funds.";
+ "lng_wallet_protection_open_title" = "Store without a passcode?";
+-"lng_wallet_protection_open_warning_lock" = "Anyone who gains access to your unlocked Telegram Desktop on this computer will be able to steal your wallet's funds.\n\nYou can change this later from Passcode Lock in the wallet menu.";
++"lng_wallet_protection_open_warning_lock" = "Anyone who gains access to your unlocked entinyGram Desktop on this computer will be able to steal your wallet's funds.\n\nYou can change this later from Passcode Lock in the wallet menu.";
+ "lng_wallet_protection_open_warning_nolock" = "Anyone who gains access to this computer will be able to steal your wallet's funds.\n\nYou can change this later from Passcode Lock in the wallet menu.";
+ "lng_wallet_protection_open_confirm" = "Store anyway";
+ "lng_wallet_protection_create_about" = "This passcode protects your wallet key on this device. It does not lock Telegram until you turn that on in Settings.";
+diff --git a/Telegram/Resources/qrc/telegram/telegram.qrc b/Telegram/Resources/qrc/telegram/telegram.qrc
+index 0000000..0000000 100644
+--- a/Telegram/Resources/qrc/telegram/telegram.qrc
++++ b/Telegram/Resources/qrc/telegram/telegram.qrc
+@@ -5,8 +5,8 @@
+     <file alias="art/bg_initial.jpg">../../art/bg_initial.jpg</file>
+     <file alias="art/business_logo.png">../../art/business_logo.png</file>
+     <file alias="art/affiliate_logo.png">../../art/affiliate_logo.png</file>
+-    <file alias="art/logo_256.png">../../art/logo_256.png</file>
+-    <file alias="art/logo_256_no_margin.png">../../art/logo_256_no_margin.png</file>
++    <file alias="art/logo_256.png">../../entiny/logo_256.png</file>
++    <file alias="art/logo_256_no_margin.png">../../entiny/logo_256_no_margin.png</file>
+     <file alias="art/themeimage.jpg">../../art/themeimage.jpg</file>
+     <file alias="art/round_placeholder.jpg">../../art/round_placeholder.jpg</file>
+     <file alias="art/cocoon.webp">../../art/cocoon.webp</file>
+diff --git a/Telegram/Resources/winrc/Telegram.rc b/Telegram/Resources/winrc/Telegram.rc
+index 0000000..0000000 100644
+--- a/Telegram/Resources/winrc/Telegram.rc
++++ b/Telegram/Resources/winrc/Telegram.rc
+@@ -36,7 +36,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+ 
+ // Icon with lowest ID value placed first to ensure application icon
+ // remains consistent on all systems.
+-IDI_ICON1               ICON                    "..\\art\\icon256.ico"
++IDI_ICON1               ICON                    "..\\entiny\\icon256.ico"
+ 
+ /////////////////////////////////////////////////////////////////////////////
+ //
+@@ -60,11 +60,11 @@ BEGIN
+     BEGIN
+         BLOCK "040904b0"
+         BEGIN
+-            VALUE "CompanyName", "Telegram FZ-LLC"
+-            VALUE "FileDescription", "Telegram Desktop"
++            VALUE "CompanyName", "entinyGram"
++            VALUE "FileDescription", "entinyGram Desktop"
+             VALUE "FileVersion", "7.4.6.0"
+             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
+-            VALUE "ProductName", "Telegram Desktop"
++            VALUE "ProductName", "entinyGram Desktop"
+             VALUE "ProductVersion", "7.4.6.0"
+         END
+     END
+diff --git a/Telegram/Resources/winrc/Updater.rc b/Telegram/Resources/winrc/Updater.rc
+index 0000000..0000000 100644
+--- a/Telegram/Resources/winrc/Updater.rc
++++ b/Telegram/Resources/winrc/Updater.rc
+@@ -51,11 +51,11 @@ BEGIN
+     BEGIN
+         BLOCK "040904b0"
+         BEGIN
+-            VALUE "CompanyName", "Telegram FZ-LLC"
+-            VALUE "FileDescription", "Telegram Desktop Updater"
++            VALUE "CompanyName", "entinyGram"
++            VALUE "FileDescription", "entinyGram Desktop Updater"
+             VALUE "FileVersion", "7.4.6.0"
+             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
+-            VALUE "ProductName", "Telegram Desktop"
++            VALUE "ProductName", "entinyGram Desktop"
+             VALUE "ProductVersion", "7.4.6.0"
+         END
+     END
+diff --git a/Telegram/SourceFiles/_other/startup_task_win.cpp b/Telegram/SourceFiles/_other/startup_task_win.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/_other/startup_task_win.cpp
++++ b/Telegram/SourceFiles/_other/startup_task_win.cpp
+@@ -46,7 +46,7 @@ int APIENTRY wWinMain(
+ 		ShellExecute(
+ 			nullptr,
+ 			nullptr,
+-			(directory + L"\\Telegram.exe").c_str(),
++			(directory + L"\\entinygram.exe").c_str(),
+ 			L"-autostart",
+ 			directory.data(),
+ 			SW_SHOWNORMAL);
+diff --git a/Telegram/SourceFiles/_other/updater_win.cpp b/Telegram/SourceFiles/_other/updater_win.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/_other/updater_win.cpp
++++ b/Telegram/SourceFiles/_other/updater_win.cpp
+@@ -348,7 +348,7 @@ bool update() {
+ 					writeLog(L"Error: bad update, has Updater.exe! '" + tofname + L"' equal '" + updaterName + L"'");
+ 					delFolder();
+ 					return false;
+-				} else if (equal(tofname, updateTo + L"Telegram.exe") && exeName != L"Telegram.exe") {
++				} else if (equal(tofname, updateTo + L"entinygram.exe") && exeName != L"entinygram.exe") {
+ 					wstring fullBinaryPath = updateTo + exeName;
+ 					writeLog(L"Target binary found: '" + tofname + L"', changing to '" + fullBinaryPath + L"'");
+ 					tofname = fullBinaryPath;
+@@ -414,7 +414,7 @@ bool update() {
+ 			} while (copyTries < 100);
+ 			if (!copyResult) {
+ 				const auto error = FormatUpdateError(
+-					L"Failed to update Telegram :(\nCould not copy:\n"
++					L"Failed to update entinyGram :(\nCould not copy:\n"
+ 						+ fname + L"\nTo:\n" + tofname,
+ 					errorCode);
+ 				writeLog(error);
+@@ -467,11 +467,11 @@ void updateRegistry() {
+ 								SYSTEMTIME stLocalTime;
+ 								GetLocalTime(&stLocalTime);
+ 								RegSetValueEx(rkey, L"DisplayVersion", 0, REG_SZ, (const BYTE*)versionStr, ((versionLen / 2) + 1) * sizeof(WCHAR));
+-								wsprintf(nameStr, L"Telegram Desktop");
++								wsprintf(nameStr, L"entinyGram Desktop");
+ 								RegSetValueEx(rkey, L"DisplayName", 0, REG_SZ, (const BYTE*)nameStr, (wcslen(nameStr) + 1) * sizeof(WCHAR));
+-								wsprintf(publisherStr, L"Telegram FZ-LLC");
++								wsprintf(publisherStr, L"entinyGram");
+ 								RegSetValueEx(rkey, L"Publisher", 0, REG_SZ, (const BYTE*)publisherStr, (wcslen(publisherStr) + 1) * sizeof(WCHAR));
+-								wsprintf(icongroupStr, L"Telegram Desktop");
++								wsprintf(icongroupStr, L"entinyGram Desktop");
+ 								RegSetValueEx(rkey, L"Inno Setup: Icon Group", 0, REG_SZ, (const BYTE*)icongroupStr, (wcslen(icongroupStr) + 1) * sizeof(WCHAR));
+ 								wsprintf(dateStr, L"%04d%02d%02d", stLocalTime.wYear, stLocalTime.wMonth, stLocalTime.wDay);
+ 								RegSetValueEx(rkey, L"InstallDate", 0, REG_SZ, (const BYTE*)dateStr, (wcslen(dateStr) + 1) * sizeof(WCHAR));
+@@ -729,14 +729,14 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
+ 				exeName = args[i];
+ 				for (int j = 0, l = exeName.size(); j < l; ++j) {
+ 					if (exeName[j] == L'/' || exeName[j] == L'\\') {
+-						exeName = L"Telegram.exe";
++						exeName = L"entinygram.exe";
+ 						break;
+ 					}
+ 				}
+ 			}
+ 		}
+ 		if (exeName.empty()) {
+-			exeName = L"Telegram.exe";
++			exeName = L"entinygram.exe";
+ 		}
+ 		if (!processArgumentsValid) {
+ 			writeLog(L"Invalid update process arguments; "
+@@ -763,7 +763,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
+ 						processCreated);
+ 					if (error != ERROR_SUCCESS) {
+ 						writeLog(FormatUpdateError(
+-							L"Could not finish closing Telegram; continuing with copy retries.",
++							L"Could not finish closing entinyGram; continuing with copy retries.",
+ 							error));
+ 					}
+ 				}
+diff --git a/Telegram/SourceFiles/boxes/about_box.cpp b/Telegram/SourceFiles/boxes/about_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/about_box.cpp
++++ b/Telegram/SourceFiles/boxes/about_box.cpp
+@@ -65,7 +65,7 @@ rpl::producer<TextWithEntities> Text3() {
+ } // namespace
+ 
+ void AboutBox(not_null<Ui::GenericBox*> box) {
+-	box->setTitle(u"Telegram Desktop"_q);
++	box->setTitle(u"entinyGram Desktop"_q);
+ 
+ 	auto layout = box->verticalLayout();
+ 
+@@ -107,7 +107,7 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
+ 			box->getDelegate()->show(
+ 				Ui::MakeInformBox(
+ 					"The link to the current private alpha "
+-					"version of Telegram Desktop was copied "
++					"version of entinyGram Desktop was copied "
+ 					"to the clipboard."));
+ 		} else {
+ 			File::OpenUrl(Core::App().changelogLink());
+diff --git a/Telegram/SourceFiles/core/crash_report_window.cpp b/Telegram/SourceFiles/core/crash_report_window.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/crash_report_window.cpp
++++ b/Telegram/SourceFiles/core/crash_report_window.cpp
+@@ -1,5 +1,5 @@
+ /*
+-This file is part of Telegram Desktop,
++This file is part of entinyGram Desktop,
+ the official desktop application for the Telegram messaging service.
+ 
+ For license and copyright information please follow this link:
+@@ -40,7 +40,7 @@ PreLaunchWindow::PreLaunchWindow(QString title) {
+ 	setWindowIcon(Window::CreateIcon());
+ 	setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+ 
+-	setWindowTitle(title.isEmpty() ? u"Telegram"_q : title);
++	setWindowTitle(title.isEmpty() ? u"entinyGram"_q : title);
+ 
+ 	QPalette p(palette());
+ 	p.setColor(QPalette::Window, QColor(255, 255, 255));
+@@ -245,7 +245,7 @@ NotStartedWindow::NotStartedWindow()
+ : _label(this)
+ , _log(this)
+ , _close(this) {
+-	_label.setText(u"Could not start Telegram Desktop!\nYou can see complete log below:"_q);
++	_label.setText(u"Could not start entinyGram Desktop!\nYou can see complete log below:"_q);
+ 
+ 	_log.setPlainText(Logs::full());
+ 
+@@ -391,9 +391,9 @@ LastCrashedWindow::LastCrashedWindow(
+ 		[=] { networkSettings(); });
+ 
+ 	if (_sendingState == SendingNoReport) {
+-		_label.setText(u"Last time Telegram Desktop was not closed properly."_q);
++		_label.setText(u"Last time entinyGram Desktop was not closed properly."_q);
+ 	} else {
+-		_label.setText(u"Last time Telegram Desktop crashed :("_q);
++		_label.setText(u"Last time entinyGram Desktop crashed :("_q);
+ 	}
+ 
+ 	if (_updaterData) {
+@@ -619,12 +619,12 @@ void LastCrashedWindow::checkingFinished() {
+ 	LOG(("Crash report check for sending done, result: %1").arg(QString::fromUtf8(result)));
+ 
+ 	if (result == "Old") {
+-		_pleaseSendReport.setText(u"This report is about some old version of Telegram Desktop."_q);
++		_pleaseSendReport.setText(u"This report is about some old version of entinyGram Desktop."_q);
+ 		_sendingState = SendingTooOld;
+ 		updateControls();
+ 		return;
+ 	} else if (result == "Unofficial") {
+-		_pleaseSendReport.setText(u"You use some custom version of Telegram Desktop."_q);
++		_pleaseSendReport.setText(u"You use some custom version of entinyGram Desktop."_q);
+ 		_sendingState = SendingUnofficial;
+ 		updateControls();
+ 		return;
+@@ -912,7 +912,7 @@ void LastCrashedWindow::updateControls() {
+ 		h += _networkSettings.height() + padding;
+ 	}
+ 
+-	QSize s(2 * padding + QFontMetrics(_label.font()).horizontalAdvance(u"Last time Telegram Desktop was not closed properly."_q) + padding + _networkSettings.width(), h);
++	QSize s(2 * padding + QFontMetrics(_label.font()).horizontalAdvance(u"Last time entinyGram Desktop was not closed properly."_q) + padding + _networkSettings.width(), h);
+ 	if (s == size()) {
+ 		resizeEvent(0);
+ 	} else {
+diff --git a/Telegram/SourceFiles/core/crash_reports.cpp b/Telegram/SourceFiles/core/crash_reports.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/crash_reports.cpp
++++ b/Telegram/SourceFiles/core/crash_reports.cpp
+@@ -444,7 +444,7 @@ StartResult Start() {
+ 		fclose(f);
+ 
+ 		LOG(("Opened '%1' for reading, the previous "
+-			"Telegram Desktop launch was not finished properly :( "
++			"entinyGram Desktop launch was not finished properly :( "
+ 			"Crash log size: %2").arg(ReportPath).arg(lastdump.size()));
+ 
+ 		return lastdump;
+diff --git a/Telegram/SourceFiles/core/external_control.cpp b/Telegram/SourceFiles/core/external_control.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/external_control.cpp
++++ b/Telegram/SourceFiles/core/external_control.cpp
+@@ -122,7 +122,7 @@ void RequestEnableAutomation() {
+ 		FillAutomationConfirmBox(
+ 			box,
+ 			u"An external program is trying to control "
+-			u"Telegram Desktop over the local socket — read open "
++			u"entinyGram Desktop over the local socket — read open "
+ 			u"windows and activate them, change the proxy, the theme "
+ 			u"and lock the app.\n\nEnable local "
+ 			u"automation? While it is on, anything running under your "
+diff --git a/Telegram/SourceFiles/core/version.h b/Telegram/SourceFiles/core/version.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/version.h
++++ b/Telegram/SourceFiles/core/version.h
+@@ -18,10 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #endif // TDESKTOP_ALLOW_CLOSED_ALPHA
+ 
+ // used in Updater.cpp and Setup.iss for Windows
+-constexpr auto AppId = "{53F49750-6209-4FBF-9CA8-7A333C87D1ED}"_cs;
++constexpr auto AppId = "{6C7F08ED-EB15-4A56-9405-0F1323DB4A91}"_cs;
+ constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
+-constexpr auto AppName = "Telegram Desktop"_cs;
+-constexpr auto AppFile = "Telegram"_cs;
++constexpr auto AppName = "entinyGram Desktop"_cs;
++constexpr auto AppFile = "entinygram"_cs;
+ constexpr auto AppVersion = 7004006;
+ constexpr auto AppVersionStr = "7.4.6";
+ constexpr auto AppBetaVersion = false;
+diff --git a/Telegram/SourceFiles/intro/intro.style b/Telegram/SourceFiles/intro/intro.style
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/intro/intro.style
++++ b/Telegram/SourceFiles/intro/intro.style
+@@ -11,18 +11,8 @@ using "ui/widgets/widgets.style";
+ countryRipple: defaultRippleAnimation;
+ 
+ introCoverHeight: 208px;
+-introCoverMaxWidth: 880px;
+-introCoverIconsMinSkip: 120px;
+-introCoverLeft: icon {{ "intro_left", introCoverIconsFg }};
+-introCoverRight: icon {{ "intro_right", introCoverIconsFg }};
+-introCoverIcon: icon {
+-	{ "intro_plane_trace", introCoverPlaneTrace },
+-	{ "intro_plane_inner", introCoverPlaneInner },
+-	{ "intro_plane_outer", introCoverPlaneOuter },
+-	{ "intro_plane_top", introCoverPlaneTop },
+-};
+-introCoverIconLeft: 50px;
+-introCoverIconTop: 46px;
++introLogoSize: 112px;
++introLogoSkip: 24px;
+ 
+ introSettingsSkip: 10px;
+ 
+@@ -63,8 +53,6 @@ introDescriptionTop: 34px;
+ 
+ introLink: defaultLinkButton;
+ 
+-introPlaneWidth: 48px;
+-introPlaneHeight: 38px;
+ introHeight: 406px;
+ introStepTopMin: 76px;
+ introStepWidth: 380px;
+@@ -79,7 +67,7 @@ introCoverDuration: 200;
+ introNextButton: RoundButton(defaultActiveButton) {
+ 	width: 300px;
+ 	height: 42px;
+-	radius: 6px;
++	fullRadius: true;
+ 	textTop: 11px;
+ 	style: TextStyle(semiboldTextStyle) {
+ 		font: font(boxFontSize semibold);
+@@ -191,4 +179,4 @@ introQrStepsTop: 232px;
+ introQrStepMargins: margins(20px, 8px, 0px, 0px);
+ introQrSkipTop: 360px;
+ introQrCenterSize: 44px;
+-introQrPlane: icon {{ "intro_qr_plane", activeButtonFg }};
++introQrPlane: icon {{ "entiny/antenna-28x28", activeButtonFg }};
+diff --git a/Telegram/SourceFiles/intro/intro_start.cpp b/Telegram/SourceFiles/intro/intro_start.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/intro/intro_start.cpp
++++ b/Telegram/SourceFiles/intro/intro_start.cpp
+@@ -24,8 +24,8 @@ StartWidget::StartWidget(
+ 	not_null<Data*> data)
+ : Step(parent, account, data, true) {
+ 	setMouseTracking(true);
+-	setTitleText(rpl::single(u"Telegram Desktop"_q));
+-	setDescriptionText(tr::lng_intro_about());
++	setTitleText(rpl::single(u"entinyGram Desktop"_q));
++	setDescriptionText(tr::lng_entiny_intro_about());
+ 	show();
+ }
+ 
+diff --git a/Telegram/SourceFiles/intro/intro_step.cpp b/Telegram/SourceFiles/intro/intro_step.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/intro/intro_step.cpp
++++ b/Telegram/SourceFiles/intro/intro_step.cpp
+@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_auto_download.h"
+ #include "data/data_session.h"
+ #include "data/data_chat_filters.h"
++#include "window/main_window.h"
+ #include "window/window_controller.h"
+ #include "styles/style_intro.h"
+ #include "styles/style_window.h"
+@@ -78,14 +79,6 @@ Step::Step(
+ 			? st::introCoverDescription
+ 			: st::introDescription)) {
+ 	hide();
+-	style::PaletteChanged(
+-	) | rpl::on_next([=] {
+-		if (!_coverMask.isNull()) {
+-			_coverMask = QPixmap();
+-			prepareCoverMask();
+-		}
+-	}, lifetime());
+-
+ 	_errorText.value(
+ 	) | rpl::on_next([=](const QString &text) {
+ 		refreshError(text);
+@@ -306,7 +299,6 @@ void Step::showFinished() {
+ 	_a_show.stop();
+ 	_coverAnimation = CoverAnimation();
+ 	_slideAnimation.reset();
+-	prepareCoverMask();
+ 	activate();
+ }
+ 
+@@ -410,72 +402,35 @@ void Step::paintContentSnapshot(QPainter &p, const QPixmap &snapshot, float64 al
+ 	}
+ }
+ 
+-void Step::prepareCoverMask() {
+-	if (!_coverMask.isNull()) return;
+-
+-	auto maskWidth = style::DevicePixelRatio();
+-	auto maskHeight = st::introCoverHeight * style::DevicePixelRatio();
+-	auto mask = QImage(maskWidth, maskHeight, QImage::Format_ARGB32_Premultiplied);
+-	auto maskInts = reinterpret_cast<uint32*>(mask.bits());
+-	Assert(mask.depth() == (sizeof(uint32) << 3));
+-	auto maskIntsPerLineAdded = (mask.bytesPerLine() >> 2) - maskWidth;
+-	Assert(maskIntsPerLineAdded >= 0);
+-	auto realHeight = static_cast<float64>(maskHeight - 1);
+-	for (auto y = 0; y != maskHeight; ++y) {
+-		auto color = anim::color(st::introCoverTopBg, st::introCoverBottomBg, y / realHeight);
+-		auto colorInt = anim::getPremultiplied(color);
+-		for (auto x = 0; x != maskWidth; ++x) {
+-			*maskInts++ = colorInt;
+-		}
+-		maskInts += maskIntsPerLineAdded;
+-	}
+-	_coverMask = Ui::PixmapFromImage(std::move(mask));
+-}
+-
+ void Step::paintCover(QPainter &p, int top) {
+-	auto coverHeight = top + st::introCoverHeight;
++	const auto coverHeight = top + st::introCoverHeight;
+ 	if (coverHeight > 0) {
+-		p.drawPixmap(
+-			QRect(0, 0, width(), coverHeight),
+-			_coverMask,
+-			QRect(
+-				0,
+-				-top * style::DevicePixelRatio(),
+-				_coverMask.width(),
+-				coverHeight * style::DevicePixelRatio()));
++		p.fillRect(0, 0, width(), coverHeight, st::introBg);
+ 	}
+ 
+-	auto left = 0;
+-	auto right = 0;
+-	if (width() < st::introCoverMaxWidth) {
+-		auto iconsMaxSkip = st::introCoverMaxWidth - st::introCoverLeft.width() - st::introCoverRight.width();
+-		auto iconsSkip = st::introCoverIconsMinSkip + (iconsMaxSkip - st::introCoverIconsMinSkip) * (width() - st::introStepWidth) / (st::introCoverMaxWidth - st::introStepWidth);
+-		auto outside = iconsSkip + st::introCoverLeft.width() + st::introCoverRight.width() - width();
+-		left = -outside / 2;
+-		right = -outside - left;
+-	}
+-	if (top < 0) {
+-		auto shown = float64(coverHeight) / st::introCoverHeight;
+-		const auto leftFull = left + st::introCoverLeft.width();
+-		auto leftShown = int(base::SafeRound(shown * leftFull));
+-		left = leftShown - st::introCoverLeft.width();
+-		const auto rightFull = right + st::introCoverRight.width();
+-		auto rightShown = int(base::SafeRound(shown * rightFull));
+-		right = rightShown - st::introCoverRight.width();
+-	}
+-	st::introCoverLeft.paint(p, left, coverHeight - st::introCoverLeft.height(), width());
+-	st::introCoverRight.paint(p, width() - right - st::introCoverRight.width(), coverHeight - st::introCoverRight.height(), width());
+-
+-	auto planeLeft = (width() - st::introCoverIcon.width()) / 2 - st::introCoverIconLeft;
+-	auto planeTop = top + st::introCoverIconTop;
+-	if (top < 0 && !_hasCover) {
+-		const auto ratio = float64(st::introPlaneWidth / st::introPlaneHeight);
+-		auto deltaLeft = -int(base::SafeRound(ratio * top));
+-//		auto deltaTop = top;
+-		planeLeft += deltaLeft;
+-	//	planeTop += top;
++	const auto size = st::introLogoSize;
++	const auto pixels = size * style::DevicePixelRatio();
++	static auto Logo = QImage();
++	if (Logo.width() != pixels) {
++		Logo = Window::LogoNoMargin().scaled(
++			pixels,
++			pixels,
++			Qt::IgnoreAspectRatio,
++			Qt::SmoothTransformation);
++		Logo.setDevicePixelRatio(style::DevicePixelRatio());
+ 	}
+-	st::introCoverIcon.paint(p, planeLeft, planeTop, width());
++	const auto logoTop = top
++		+ contentTopFor(true)
++		+ st::introCoverTitleTop
++		- st::introLogoSkip
++		- size;
++	const auto opacity = p.opacity();
++	p.setOpacity(opacity * std::clamp(
++		float64(coverHeight) / st::introCoverHeight,
++		0.,
++		1.));
++	p.drawImage((width() - size) / 2, logoTop, Logo);
++	p.setOpacity(opacity);
+ }
+ 
+ int Step::contentLeft() const {
+@@ -483,9 +438,13 @@ int Step::contentLeft() const {
+ }
+ 
+ int Step::contentTop() const {
++	return contentTopFor(_hasCover);
++}
++
++int Step::contentTopFor(bool cover) const {
+ 	auto result = (height() - st::introHeight) / 2;
+ 	accumulate_max(result, st::introStepTopMin);
+-	if (_hasCover) {
++	if (cover) {
+ 		const auto currentHeightFull = result + st::introNextTop + st::introContentTopAdd;
+ 		auto added = 1. - std::clamp(
+ 			float64(currentHeightFull - st::windowMinHeight)
+@@ -530,7 +489,6 @@ void Step::prepareShowAnimated(Step *after) {
+ 	setInnerFocus();
+ 	if (hasCover() || after->hasCover()) {
+ 		_coverAnimation = prepareCoverAnimation(after);
+-		prepareCoverMask();
+ 	} else {
+ 		auto leftSnapshot = after->prepareSlideAnimation();
+ 		auto rightSnapshot = prepareSlideAnimation();
+diff --git a/Telegram/SourceFiles/intro/intro_step.h b/Telegram/SourceFiles/intro/intro_step.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/intro/intro_step.h
++++ b/Telegram/SourceFiles/intro/intro_step.h
+@@ -99,6 +99,7 @@ public:
+ 
+ 	[[nodiscard]] int contentLeft() const;
+ 	[[nodiscard]] int contentTop() const;
++	[[nodiscard]] int contentTopFor(bool cover) const;
+ 
+ 	void setErrorCentered(bool centered);
+ 	void showError(rpl::producer<QString> text);
+@@ -198,7 +199,6 @@ private:
+ 	[[nodiscard]] QPixmap prepareSlideAnimation();
+ 	void showFinished();
+ 
+-	void prepareCoverMask();
+ 	void paintCover(QPainter &p, int top);
+ 
+ 	const not_null<Main::Account*> _account;
+@@ -225,7 +225,6 @@ private:
+ 	Ui::Animations::Simple _a_show;
+ 	CoverAnimation _coverAnimation;
+ 	std::unique_ptr<Ui::SlideAnimation> _slideAnimation;
+-	QPixmap _coverMask;
+ 
+ };
+ 
+diff --git a/Telegram/SourceFiles/platform/win/specific_win.cpp b/Telegram/SourceFiles/platform/win/specific_win.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/platform/win/specific_win.cpp
++++ b/Telegram/SourceFiles/platform/win/specific_win.cpp
+@@ -323,10 +323,10 @@ void psDoFixPrevious() {
+ 		HRESULT userDesktopRes = SHGetFolderPath(0, CSIDL_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, userDesktopFolder);
+ 		HRESULT commonDesktopRes = SHGetFolderPath(0, CSIDL_COMMON_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, commonDesktopFolder);
+ 		if (SUCCEEDED(userDesktopRes)) {
+-			userDesktopLnk = QString::fromWCharArray(userDesktopFolder) + "\\Telegram.lnk";
++			userDesktopLnk = QString::fromWCharArray(userDesktopFolder) + "\\entinyGram.lnk";
+ 		}
+ 		if (SUCCEEDED(commonDesktopRes)) {
+-			commonDesktopLnk = QString::fromWCharArray(commonDesktopFolder) + "\\Telegram.lnk";
++			commonDesktopLnk = QString::fromWCharArray(commonDesktopFolder) + "\\entinyGram.lnk";
+ 		}
+ 		QFile userDesktopFile(userDesktopLnk), commonDesktopFile(commonDesktopLnk);
+ 		if (QFile::exists(userDesktopLnk) && QFile::exists(commonDesktopLnk) && userDesktopLnk != commonDesktopLnk) {
+diff --git a/Telegram/SourceFiles/platform/win/tray_win.cpp b/Telegram/SourceFiles/platform/win/tray_win.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/platform/win/tray_win.cpp
++++ b/Telegram/SourceFiles/platform/win/tray_win.cpp
+@@ -93,8 +93,8 @@ bool DarkTasbarValueValid/* = false*/;
+ 	const auto ym = image.height() / 16.;
+ 	p.setBrush(color);
+ 	p.setPen(Qt::NoPen);
+-	p.drawEllipse(QRectF( // cx=3.9, cy=12.7, r=2.2
+-		1.7 * xm,
++	p.drawEllipse(QRectF(
++		10.4 * xm,
+ 		10.5 * ym,
+ 		4.4 * xm,
+ 		4.4 * ym));
+diff --git a/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp b/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
++++ b/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
+@@ -26,9 +26,9 @@ const PROPERTYKEY pkey_AppUserModel_StartPinOption = { { 0x9F4C2855, 0x9F79, 0x4
+ const PROPERTYKEY pkey_AppUserModel_ToastActivator = { { 0x9F4C2855, 0x9F79, 0x4B39, { 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3 } }, 26 };
+ 
+ #ifdef OS_WIN_STORE
+-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop.Store";
++const WCHAR AppUserModelIdBase[] = L"entinyGram.Desktop.Store";
+ #else // OS_WIN_STORE
+-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop";
++const WCHAR AppUserModelIdBase[] = L"entinyGram.Desktop";
+ #endif // OS_WIN_STORE
+ 
+ [[nodiscard]] QString PinnedIconsPath() {
+@@ -213,7 +213,7 @@ void CleanupShortcut() {
+ 		return;
+ 	}
+ 
+-	QString path = systemShortcutPath() + u"Telegram.lnk"_q;
++	QString path = systemShortcutPath() + u"entinyGram.lnk"_q;
+ 	std::wstring p = QDir::toNativeSeparators(path).toStdWString();
+ 
+ 	DWORD attributes = GetFileAttributes(p.c_str());
+@@ -345,10 +345,8 @@ bool checkInstalled(QString path = {}) {
+ 		}
+ 	}
+ 
+-	const auto installed = u"Telegram Desktop/Telegram.lnk"_q;
+-	const auto old = u"Telegram Win (Unofficial)/Telegram.lnk"_q;
+-	return validateShortcutAt(path + installed)
+-		|| validateShortcutAt(path + old);
++	const auto installed = u"entinyGram Desktop/entinyGram.lnk"_q;
++	return validateShortcutAt(path + installed);
+ }
+ 
+ bool ValidateShortcut() {
+@@ -358,7 +356,7 @@ bool ValidateShortcut() {
+ 	}
+ 
+ 	if (cAlphaVersion()) {
+-		path += u"TelegramAlpha.lnk"_q;
++		path += u"entinyGramAlpha.lnk"_q;
+ 		if (validateShortcutAt(path)) {
+ 			return true;
+ 		}
+@@ -367,7 +365,7 @@ bool ValidateShortcut() {
+ 			return true;
+ 		}
+ 
+-		path += u"Telegram.lnk"_q;
++		path += u"entinyGram.lnk"_q;
+ 		if (validateShortcutAt(path)) {
+ 			return true;
+ 		}
+diff --git a/Telegram/SourceFiles/platform/win/windows_toast_activator.h b/Telegram/SourceFiles/platform/win/windows_toast_activator.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/platform/win/windows_toast_activator.h
++++ b/Telegram/SourceFiles/platform/win/windows_toast_activator.h
+@@ -12,8 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "base/platform/win/wrl/wrl_implements_h.h"
+ 
+-// {F11932D3-6110-4BBC-9B02-B2EC07A1BD19}
+-class DECLSPEC_UUID("F11932D3-6110-4BBC-9B02-B2EC07A1BD19") ToastActivator
++// {DC543351-6A8B-42CB-976F-A064E30607B8}
++class DECLSPEC_UUID("DC543351-6A8B-42CB-976F-A064E30607B8") ToastActivator
+ 	: public ::Microsoft::WRL::RuntimeClass<
+ 		::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::ClassicCom>,
+ 		INotificationActivationCallback,
+diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/main_window.cpp
++++ b/Telegram/SourceFiles/window/main_window.cpp
+@@ -991,7 +991,7 @@ void MainWindow::updateTitle() {
+ 		: Dialogs::Key();
+ 	const auto thread = key ? key.thread() : nullptr;
+ 	if (!thread) {
+-		setTitle((user.isEmpty() ? u"Telegram"_q : user) + added + suffix);
++		setTitle((user.isEmpty() ? u"entinyGram"_q : user) + added + suffix);
+ 		return;
+ 	}
+ 	const auto history = thread->owningHistory();
+diff --git a/Telegram/SourceFiles/window/notifications_manager_default.cpp b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/notifications_manager_default.cpp
++++ b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+@@ -1035,7 +1035,7 @@ void Notification::updateNotifyDisplay() {
+ 				: TextWithEntities{ name };
+ 		};
+ 		auto title = options.hideNameAndPhoto
+-			? TextWithEntities{ u"Telegram Desktop"_q }
++			? TextWithEntities{ u"entinyGram Desktop"_q }
+ 			: reminder
+ 			? tr::lng_notification_reminder(tr::now, tr::marked)
+ 			: topicWithChat();
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -388,7 +388,7 @@ MainMenu::MainMenu(
+ 	parentResized();
+ 
+ 	_telegram->setMarkedText(tr::link(
+-		u"Telegram Desktop"_q,
++		u"entinyGram Desktop"_q,
+ 		u"https://desktop.telegram.org"_q));
+ 	_telegram->setLinksTrusted();
+ 	// The canary version is too long for the "Version {version}" form.
+diff --git a/Telegram/SourceFiles/window/window_restore_shell.cpp b/Telegram/SourceFiles/window/window_restore_shell.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_restore_shell.cpp
++++ b/Telegram/SourceFiles/window/window_restore_shell.cpp
+@@ -29,7 +29,7 @@ RestoreShell::RestoreShell(
+ 	const QString &title,
+ 	Core::WindowPosition position)
+ : _window(base::make_unique_q<Ui::RpWindow>()) {
+-	_window->setTitle(title.isEmpty() ? u"Telegram"_q : title);
++	_window->setTitle(title.isEmpty() ? u"entinyGram"_q : title);
+ 	_window->setMinimumSize(
+ 		QSize(st::windowShellMinWidth, st::windowShellMinHeight));
+ 	setupBody();
+diff --git a/Telegram/SourceFiles/window/window_saved_windows.cpp b/Telegram/SourceFiles/window/window_saved_windows.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_saved_windows.cpp
++++ b/Telegram/SourceFiles/window/window_saved_windows.cpp
+@@ -1086,7 +1086,7 @@ QString SavedWindows::shellTitle(
+ 		? st::wrap_rtl(session->user()->name())
+ 		: QString();
+ 	return name.isEmpty()
+-		? (user.isEmpty() ? u"Telegram"_q : user)
++		? (user.isEmpty() ? u"entinyGram"_q : user)
+ 		: user.isEmpty()
+ 		? name
+ 		: (name + u" @ "_q + user);
+diff --git a/Telegram/build/setup.iss b/Telegram/build/setup.iss
+index 0000000..0000000 100644
+--- a/Telegram/build/setup.iss
++++ b/Telegram/build/setup.iss
+@@ -22,7 +22,7 @@ DefaultDirName={userappdata}\{#MyAppName}
+ DefaultGroupName={#MyAppName}
+ AllowNoIcons=yes
+ OutputDir={#ReleasePath}
+-SetupIconFile={#SourcePath}..\Resources\art\icon256.ico
++SetupIconFile={#SourcePath}..\Resources\entiny\icon256.ico
+ UninstallDisplayName={#MyAppName}
+ UninstallDisplayIcon={app}\Telegram.exe
+ Compression=lzma

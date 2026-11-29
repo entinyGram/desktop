@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:35 +0200
+Subject: quote a message from a protected chat into another chat as a bold chat name and a blockquote placed in that chat draft, off by default.
+
+---
+ Telegram/CMakeLists.txt                               |  2 ++
+ Telegram/Resources/langs/lang.strings                 |  2 ++
+ Telegram/SourceFiles/history/history_inner_widget.cpp | 11 +++++++++++
+ .../history/view/history_view_context_menu.cpp        |  8 ++++++++
+ 4 files changed, 23 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1053,6 +1053,8 @@ PRIVATE
+     entiny/privacy/entiny_sign_up.h
+     entiny/registration/entiny_registration.cpp
+     entiny/registration/entiny_registration.h
++    entiny/restrictions/entiny_protected_quote.cpp
++    entiny/restrictions/entiny_protected_quote.h
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
+     entiny/settings/entiny_chats_settings.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -497,6 +497,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_verification_badge" = "Organization verification badge";
+ "lng_entiny_peek_view_once" = "Do not mark view-once media as viewed";
+ "lng_entiny_save_any_story" = "Save any story";
++"lng_entiny_quote_protected" = "Quote protected messages in other chats";
++"lng_entiny_quote_to_chat" = "Quote in another chat";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
+ #include "entiny/chats/entiny_local_hide.h"
++#include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/history_item_helpers.h"
+ #include "history/view/controls/history_view_forward_panel.h"
+@@ -3902,6 +3903,16 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 			_dragStateItem);
+ 	}
+ 
++	if (isUponSelected != 2 && isUponSelected != -2) {
++		::Entiny::ProtectedQuote::AddAction(
++			_menu.get(),
++			_controller,
++			leaderOrSelf,
++			(leaderOrSelf
++				? selectedQuote(leaderOrSelf)
++				: HistoryView::SelectedQuote()));
++	}
++
+ 	if (_dragStateItem) {
+ 		const auto view = viewByItem(_dragStateItem);
+ 		const auto textItem = view ? view->textItem() : _dragStateItem;
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/unixtime.h"
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+ #include "history/view/controls/history_view_suggest_options.h"
+@@ -1941,6 +1942,13 @@ void FillContextMenuItems(
+ 
+ 	AddCopyLinkAction(result, link);
+ 	AddMessageActions(result, request, list);
++	if (request.selectedItems.empty()) {
++		::Entiny::ProtectedQuote::AddAction(
++			result,
++			list->controller(),
++			request.item,
++			request.quote);
++	}
+ 	if (request.selectedItems.empty()) {
+ 		::Entiny::LocalHide::AddAction(
+ 			result,

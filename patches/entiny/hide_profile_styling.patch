@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:06 +0200
+Subject: hide the Stars rating, colorful and collectible profile backgrounds and their pattern icons. all off by default.
+
+---
+ Telegram/Resources/langs/lang.strings         |  3 +++
+ .../info/profile/info_profile_top_bar.cpp     | 19 ++++++++++++++-----
+ 2 files changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -471,6 +471,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_avatar_gifts" = "Gifts around the avatar";
+ "lng_entiny_hide_gifts_tab" = "Gifts tab in profiles";
+ "lng_entiny_hide_gift_messages" = "Gift messages (after restart)";
++"lng_entiny_hide_stars_rating" = "Stars rating in profiles";
++"lng_entiny_hide_profile_colors" = "Colorful and collectible profile backgrounds";
++"lng_entiny_hide_profile_icons" = "Pattern icons on profile backgrounds";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -433,7 +433,9 @@ TopBar::TopBar(
+ 			: st::infoProfileTopBarActionButtonsHeight);
+ }())
+ , _title(this, nameValue(), _st.title)
+-, _starsRating((_peer->isUser() && !_savedMessages)
++, _starsRating((_peer->isUser()
++		&& !_savedMessages
++		&& !::Entiny::Config::HideStarsRating.current())
+ 	? std::make_unique<Ui::StarsRating>(
+ 		this,
+ 		descriptor.controller->uiShow(),
+@@ -808,6 +810,8 @@ void TopBar::updateCollectibleStatus() {
+ 	_lastUserpicRect = QRect();
+ 	const auto patternEmojiId = _localPatternEmojiId
+ 		? *_localPatternEmojiId
++		: ::Entiny::Config::HideProfileIcons.current()
++		? DocumentId(0)
+ 		: collectible && collectible->patternDocumentId
+ 		? collectible->patternDocumentId
+ 		: _peer->profileBackgroundEmojiId();
+@@ -1896,7 +1900,9 @@ void TopBar::startUploadOverlay() {
+ }
+ 
+ void TopBar::setupUniqueBadgeTooltip() {
+-	if (!_badge || _source == Source::Preview) {
++	if (!_badge
++		|| _source == Source::Preview
++		|| ::Entiny::Config::HideProfileColors.current()) {
+ 		return;
+ 	}
+ 	base::timer_once(kWaitBeforeGiftBadge) | rpl::then(
+@@ -2065,7 +2071,8 @@ std::optional<Data::ColorProfileSet> TopBar::effectiveColorProfile() const {
+ 	return _localColorProfileIndex
+ 		? _peer->session().api().peerColors().colorProfileFor(
+ 			*_localColorProfileIndex)
+-		: _source == Source::Preview
++		: (_source == Source::Preview
++			|| ::Entiny::Config::HideProfileColors.current())
+ 		? std::nullopt
+ 		: _peer->session().api().peerColors().colorProfileFor(_peer);
+ }
+@@ -2074,7 +2081,8 @@ auto TopBar::effectiveCollectible() const
+ -> std::shared_ptr<Data::EmojiStatusCollectible> {
+ 	return _localCollectible
+ 		? _localCollectible
+-		: _localColorProfileIndex
++		: (_localColorProfileIndex
++			|| ::Entiny::Config::HideProfileColors.current())
+ 		? nullptr
+ 		: _peer->emojiStatusId().collectible;
+ }
+@@ -3939,7 +3947,8 @@ void TopBar::setupStoryOutline(const QRect &geometry) {
+ 		const auto colorProfile
+ 			= _peer->session().api().peerColors().colorProfileFor(_peer);
+ 		const auto hasProfileColor = colorProfile
+-			&& colorProfile->story.size() > 1;
++			&& colorProfile->story.size() > 1
++			&& !::Entiny::Config::HideProfileColors.current();
+ 		if (hasProfileColor) {
+ 			edgeColor = std::nullopt;
+ 		}

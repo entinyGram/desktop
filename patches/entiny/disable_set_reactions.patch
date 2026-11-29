@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:41 +0200
+Subject: add a setting that disables setting reactions from double click, the message menu, the hover button and reaction chips. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                 |  1 +
+ Telegram/SourceFiles/history/history_item.cpp         |  4 ++++
+ .../payments/payments_reaction_process.cpp            | 11 +++++++++++
+ Telegram/SourceFiles/window/section_widget.cpp        |  3 +++
+ 4 files changed, 19 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -479,6 +479,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_bell_in_chat_menu" = "Move the silent broadcast bell to the chat menu";
+ "lng_entiny_post_silently" = "Post without notifications";
+ "lng_entiny_post_notify" = "Notify subscribers about posts";
++"lng_entiny_disable_set_reactions" = "Disable setting reactions";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_sensitive_content.h"
+ #include "api/api_transcribes.h"
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+ #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+@@ -3823,6 +3824,9 @@ void HistoryItem::translationDone(
+ bool HistoryItem::canReact() const {
+ 	if (!isRegular()) {
+ 		return false;
++	} else if (::Entiny::Config::DisableSetReactions.current()
++		&& !reactionsAreTags()) {
++		return false;
+ 	} else if (isService()) {
+ 		return (_flags & MessageFlag::ReactionsAllowed);
+ 	} else if (const auto media = this->media()) {
+diff --git a/Telegram/SourceFiles/payments/payments_reaction_process.cpp b/Telegram/SourceFiles/payments/payments_reaction_process.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/payments/payments_reaction_process.cpp
++++ b/Telegram/SourceFiles/payments/payments_reaction_process.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_message_reactions.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/view/history_view_element.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -103,6 +104,12 @@ void TryAddingPaidReaction(
+ 		std::optional<PeerId> shownPeer,
+ 		std::shared_ptr<Main::SessionShow> show,
+ 		Fn<void(bool)> finished) {
++	if (::Entiny::Config::DisableSetReactions.current()) {
++		if (const auto onstack = finished) {
++			onstack(false);
++		}
++		return;
++	}
+ 	TryAddingPaidReaction(
+ 		std::move(show),
+ 		item->fullId(),
+@@ -156,6 +163,10 @@ void ShowPaidReactionDetails(
+ 	Expects(item->history()->peer->isBroadcast()
+ 		|| item->isDiscussionPost());
+ 
++	if (::Entiny::Config::DisableSetReactions.current()) {
++		return;
++	}
++
+ 	const auto show = controller->uiShow();
+ 	const auto itemId = item->fullId();
+ 	const auto session = &item->history()->session();
+diff --git a/Telegram/SourceFiles/window/section_widget.cpp b/Telegram/SourceFiles/window/section_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/section_widget.cpp
++++ b/Telegram/SourceFiles/window/section_widget.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/section_widget.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "mainwidget.h"
+ #include "mainwindow.h"
+ #include "ui/ui_utility.h"
+@@ -652,6 +653,8 @@ bool ShowReactPremiumError(
+ 		}
+ 		ShowPremiumPreviewBox(controller, PremiumFeature::TagsForMessages);
+ 		return true;
++	} else if (::Entiny::Config::DisableSetReactions.current()) {
++		return true;
+ 	} else if (!item->canReact()) {
+ 		ShowReactRestrictionToast(controller);
+ 		return true;

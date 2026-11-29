@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:47 +0200
+Subject: add a hide clutter switch for the empty paid reaction button added under posts that have other reactions. it is off by default.
+
+---
+ Telegram/Resources/langs/lang.strings                          | 1 +
+ .../history/view/reactions/history_view_reactions.cpp          | 3 ++-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -511,6 +511,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_confirm_reaction" = "Confirm reactions in groups you are not in";
+ "lng_entiny_confirm_reaction_text" = "You have not joined this group. Send the reaction?";
+ "lng_entiny_hide_ai_button" = "AI button";
++"lng_entiny_hide_paid_reaction" = "Empty paid reaction button";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
++++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
+@@ -915,7 +915,8 @@ InlineListData InlineListDataFromMessage(not_null<Element*> view) {
+ 	result.reactions = item->reactionsWithLocal();
+ 
+ 	const auto shouldAddEmptyPaidButton = [&] {
+-		if (view->context() == Context::ChatPreview) {
++		if (view->context() == Context::ChatPreview
++			|| ::Entiny::Config::HidePaidReactionButton.current()) {
+ 			return false;
+ 		}
+ 		if (result.reactions.empty()) {

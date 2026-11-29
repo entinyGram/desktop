@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:44 +0200
+Subject: add a setting that removes known tracking parameters from links when they are opened. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                      | 2 ++
+ Telegram/Resources/langs/lang.strings        | 1 +
+ Telegram/SourceFiles/core/ui_integration.cpp | 3 ++-
+ 3 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1053,6 +1053,8 @@ PRIVATE
+     entiny/lang/entiny_lang.cpp
+     entiny/lang/entiny_lang.h
+     entiny/lang/entiny_lang.qrc
++    entiny/links/entiny_tracking.cpp
++    entiny/links/entiny_tracking.h
+     entiny/previews/entiny_previews.cpp
+     entiny/previews/entiny_previews.h
+     entiny/privacy/entiny_sign_up.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -507,6 +507,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_story_alert_text" = "Ghost mode is not hiding this view. Open the story anyway?";
+ "lng_entiny_story_alert_open" = "Open";
+ "lng_entiny_ghost_read_on_send" = "Mark as read when sending a message";
++"lng_entiny_strip_tracking" = "Remove link tracking parameters";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/ui_integration.cpp
++++ b/Telegram/SourceFiles/core/ui_integration.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "data/stickers/data_custom_emoji.h"
+ #include "data/data_session.h"
++#include "entiny/links/entiny_tracking.h"
+ #include "iv/iv_instance.h"
+ #include "ui/text/text_custom_emoji.h"
+ #include "ui/text/text_utilities.h"
+@@ -462,7 +463,7 @@ bool UiIntegration::handleUrlClick(
+ 	// unless the url itself was given to us by the server for this login.
+ 	const auto url = context.value<ClickHandlerContext>().keepWebAuthTokens
+ 		? original
+-		: UrlWithoutWebAuthTokens(original);
++		: UrlWithoutWebAuthTokens(::Entiny::Links::WithoutTracking(original));
+ 	const auto local = Core::TryConvertUrlToLocal(url);
+ 	if (Core::InternalPassportOrOAuthLink(local)) {
+ 		return true;

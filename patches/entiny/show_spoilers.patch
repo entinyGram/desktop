@@ -1,0 +1,355 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:53 +0200
+Subject: add a setting to show text and media spoilers without a click. view-once, sensitive and paid media stay covered.
+
+---
+ Telegram/CMakeLists.txt                               |  2 ++
+ Telegram/Resources/langs/lang.strings                 |  1 +
+ Telegram/SourceFiles/data/data_media_types.cpp        |  5 ++++-
+ Telegram/SourceFiles/data/data_session.cpp            | 11 +++++++++++
+ .../SourceFiles/history/view/history_view_element.cpp |  5 ++++-
+ .../SourceFiles/history/view/history_view_reply.cpp   |  4 +++-
+ .../history/view/history_view_text_helper.cpp         |  4 +++-
+ .../history/view/media/history_view_document.cpp      |  5 ++++-
+ .../history/view/media/history_view_gif.cpp           |  4 +++-
+ .../history/view/media/history_view_photo.cpp         |  5 ++++-
+ .../history/view/media/history_view_poll.cpp          |  5 +++--
+ .../history/view/media/history_view_service_box.cpp   |  5 ++++-
+ .../history/view/media/history_view_todo_list.cpp     |  9 +++++++--
+ .../SourceFiles/info/media/info_media_provider.cpp    |  7 ++++++-
+ .../media/view/media_view_overlay_widget.cpp          |  4 ++++
+ 15 files changed, 63 insertions(+), 13 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1049,6 +1049,8 @@ PRIVATE
+     entiny/settings/entiny_settings.h
+     entiny/settings/entiny_toggle_row.cpp
+     entiny/settings/entiny_toggle_row.h
++    entiny/spoilers/entiny_spoilers.cpp
++    entiny/spoilers/entiny_spoilers.h
+     export/export_manager.cpp
+     export/export_manager.h
+     export/view/export_view_content.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -455,6 +455,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_chats_peer_id" = "Show IDs in profiles";
+ "lng_entiny_hide_reactions" = "Reactions on messages";
+ "lng_entiny_hide_reaction_badges" = "Reaction badges";
++"lng_entiny_chats_show_spoilers" = "Show spoilers directly";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_media_types.cpp
++++ b/Telegram/SourceFiles/data/data_media_types.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "base/random.h"
+ #include "boxes/send_credits_box.h" // CreditsEmoji.
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/history.h"
+ #include "history/history_item.h" // CreateMedia.
+ #include "history/history_item_components.h"
+@@ -778,7 +779,9 @@ bool Media::hasSpoiler() const {
+ }
+ 
+ bool Media::hasSpoilerForPreview() const {
+-	return hasSpoiler() || ttlSeconds();
++	return (hasSpoiler()
++		&& !::Entiny::Spoilers::RevealsMedia(parent()))
++		|| ttlSeconds();
+ }
+ 
+ crl::time Media::ttlSeconds() const {
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -437,6 +437,17 @@ Session::Session(not_null<Main::Session*> session)
+ 
+ 	subscribeForTopicRepliesLists();
+ 
++	::Entiny::Config::ShowSpoilers.changes(
++	) | rpl::on_next([=] {
++		auto refresh = std::vector<not_null<const HistoryItem*>>();
++		for (const auto &entry : _views) {
++			refresh.push_back(entry.first);
++		}
++		for (const auto &item : refresh) {
++			requestItemViewRefresh(item);
++		}
++	}, _lifetime);
++
+ 	::Entiny::Config::HideReactions.changes(
+ 	) | rpl::on_next([=] {
+ 		auto refresh = std::vector<not_null<const HistoryItem*>>();
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "apiwrap.h"
+ #include "api/api_transcribes.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/history_view_service_message.h"
+ #include "history/view/history_view_message.h"
+ #include "history/view/media/history_view_community_added.h"
+@@ -1371,7 +1372,9 @@ void Element::checkSpecialOnlyEmoji() {
+ 
+ void Element::hideSpoilers() {
+ 	if (_text.hasSpoilers()) {
+-		_text.setSpoilerRevealed(false, anim::type::instant);
++		_text.setSpoilerRevealed(
++			::Entiny::Spoilers::RevealsText(),
++			anim::type::instant);
+ 	}
+ 	if (_media) {
+ 		_media->hideSpoilers();
+diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_story.h"
+ #include "data/data_todo_list.h"
+ #include "data/data_user.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/history_view_item_preview.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -469,7 +470,8 @@ void Reply::update(
+ 		text,
+ 		_multiline ? Ui::ItemTextDefaultOptions() : Ui::DialogTextOptions(),
+ 		helper.context());
+-	if (view->context() == Context::MediaEditor) {
++	if (view->context() == Context::MediaEditor
++		|| ::Entiny::Spoilers::RevealsText()) {
+ 		_text.setSpoilerRevealed(true, anim::type::instant);
+ 	}
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_text_helper.cpp b/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_document.h"
+ #include "data/data_session.h"
+ #include "data/stickers/data_custom_emoji.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/history_view_element.h"
+ #include "history/view/history_view_reaction_preview.h"
+ #include "history/history.h"
+@@ -21,7 +22,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ namespace HistoryView {
+ 
+ void InitElementTextPart(not_null<Element*> view, Ui::Text::String &text) {
+-	if (view->context() == Context::MediaEditor) {
++	if (view->context() == Context::MediaEditor
++		|| ::Entiny::Spoilers::RevealsText()) {
+ 		text.setSpoilerRevealed(true, anim::type::instant);
+ 	}
+ 	if (text.hasSpoilers()) {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/media/history_view_document.h"
+ 
+ #include "base/random.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "storage/localstorage.h"
+@@ -2004,7 +2005,9 @@ void Document::parentTextUpdated() {
+ 
+ void Document::hideSpoilers() {
+ 	if (const auto captioned = Get<HistoryDocumentCaptioned>()) {
+-		captioned->caption.setSpoilerRevealed(false, anim::type::instant);
++		captioned->caption.setSpoilerRevealed(
++			::Entiny::Spoilers::RevealsText(),
++			anim::type::instant);
+ 	}
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "apiwrap.h"
+ #include "api/api_transcribes.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "mainwindow.h"
+ #include "main/main_session.h"
+@@ -193,7 +194,8 @@ Gif::Gif(
+ , _storyId(realParent->media()
+ 	? realParent->media()->storyId()
+ 	: FullStoryId())
+-, _spoiler((spoiler
++, _spoiler(((spoiler
++		&& !::Entiny::Spoilers::RevealsMedia(realParent))
+ 	|| IsHiddenRoundMessage(_parent)
+ 	|| realParent->isMediaSensitive())
+ 	? std::make_unique<MediaSpoiler>()
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/media/history_view_photo.h"
+ 
+ #include "boxes/send_credits_box.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/history_item_components.h"
+ #include "history/history_item.h"
+ #include "history/history.h"
+@@ -212,7 +213,9 @@ Photo::Photo(
+ , _storyId(realParent->media()
+ 	? realParent->media()->storyId()
+ 	: FullStoryId())
+-, _spoiler((spoiler || realParent->isMediaSensitive())
++, _spoiler(((spoiler
++		&& !::Entiny::Spoilers::RevealsMedia(realParent))
++	|| realParent->isMediaSensitive())
+ 	? std::make_unique<MediaSpoiler>()
+ 	: nullptr)
+ , _sensitiveSpoiler(realParent->isMediaSensitive() ? 1 : 0)
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/ui_integration.h" // TextContext
+ #include "data/data_cloud_file.h"
+ #include "data/data_location.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "lang/lang_tag.h"
+ #include "history/history.h"
+@@ -4469,12 +4470,12 @@ void Poll::clickHandlerPressedChanged(
+ void Poll::hideSpoilers() {
+ 	if (_headerPart->_description.hasSpoilers()) {
+ 		_headerPart->_description.setSpoilerRevealed(
+-			false,
++			::Entiny::Spoilers::RevealsText(),
+ 			anim::type::instant);
+ 	}
+ 	if (_headerPart->_solutionText.hasSpoilers()) {
+ 		_headerPart->_solutionText.setSpoilerRevealed(
+-			false,
++			::Entiny::Spoilers::RevealsText(),
+ 			anim::type::instant);
+ 	}
+ }
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp b/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "core/ui_integration.h"
+ #include "data/data_session.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/media/history_view_sticker_player_abstract.h"
+ #include "history/view/history_view_cursor_state.h"
+ #include "history/view/history_view_element.h"
+@@ -424,7 +425,9 @@ bool ServiceBox::customInfoLayout() const {
+ }
+ 
+ void ServiceBox::hideSpoilers() {
+-	_subtitle.setSpoilerRevealed(false, anim::type::instant);
++	_subtitle.setSpoilerRevealed(
++		::Entiny::Spoilers::RevealsText(),
++		anim::type::instant);
+ }
+ 
+ bool ServiceBox::hasHeavyPart() const {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp b/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/application.h"
+ #include "core/click_handler_types.h"
+ #include "core/ui_integration.h" // TextContext
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -845,11 +846,15 @@ bool TodoList::hasHeavyPart() const {
+ 
+ void TodoList::hideSpoilers() {
+ 	if (_title.hasSpoilers()) {
+-		_title.setSpoilerRevealed(false, anim::type::instant);
++		_title.setSpoilerRevealed(
++			::Entiny::Spoilers::RevealsText(),
++			anim::type::instant);
+ 	}
+ 	for (auto &task : _tasks) {
+ 		if (task.text.hasSpoilers()) {
+-			task.text.setSpoilerRevealed(false, anim::type::instant);
++			task.text.setSpoilerRevealed(
++				::Entiny::Spoilers::RevealsText(),
++				anim::type::instant);
+ 		}
+ 	}
+ }
+diff --git a/Telegram/SourceFiles/info/media/info_media_provider.cpp b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_provider.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "apiwrap.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "info/media/info_media_widget.h"
+ #include "info/media/info_media_list_section.h"
+ #include "info/info_controller.h"
+@@ -521,7 +522,11 @@ std::unique_ptr<BaseLayout> CreateLayout(
+ 	using namespace Overview::Layout;
+ 	const auto options = [&] {
+ 		const auto media = item->media();
+-		return MediaOptions{ .spoiler = media && media->hasSpoiler() };
++		return MediaOptions{
++			.spoiler = media
++				&& media->hasSpoiler()
++				&& !::Entiny::Spoilers::RevealsMedia(item),
++		};
+ 	};
+ 	switch (type) {
+ 	case Type::Photo:
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/qt/qt_common_adapters.h"
+ #include "base/timer_rpl.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "menu/menu_sponsored.h"
+ #include "boxes/premium_preview_box.h"
+@@ -4445,6 +4446,9 @@ void OverlayWidget::refreshCaption() {
+ 			return (weak != nullptr);
+ 		});
+ 	}
++	if (::Entiny::Spoilers::RevealsText()) {
++		_caption.setSpoilerRevealed(true, anim::type::instant);
++	}
+ 	if (_caption.hasCollapsedBlockquots()) {
+ 		_caption.setBlockquoteExpandCallback(crl::guard(_widget, [=](
+ 				int index,

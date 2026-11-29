@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:50 +0200
+Subject: show an estimated registration date in user profiles, worked out on the device from the user id. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                                |  2 ++
+ Telegram/Resources/langs/lang.strings                  |  2 ++
+ .../SourceFiles/info/profile/info_profile_actions.cpp  | 10 ++++++++++
+ 3 files changed, 14 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1051,6 +1051,8 @@ PRIVATE
+     entiny/previews/entiny_previews.h
+     entiny/privacy/entiny_sign_up.cpp
+     entiny/privacy/entiny_sign_up.h
++    entiny/registration/entiny_registration.cpp
++    entiny/registration/entiny_registration.h
+     entiny/restrictions/entiny_restrictions.cpp
+     entiny/restrictions/entiny_restrictions.h
+     entiny/settings/entiny_chats_settings.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -487,6 +487,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_mutual_contact" = "mutual contact";
+ "lng_entiny_save_view_once" = "Keep and save view-once media";
+ "lng_entiny_avatar_skips_stories" = "Avatar clicks skip stories";
++"lng_entiny_registration_date" = "Estimated registration date in profiles";
++"lng_entiny_registered" = "registered: {date}";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -54,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "dialogs/ui/dialogs_message_view.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/datacenter/entiny_datacenter.h"
++#include "entiny/registration/entiny_registration.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -252,6 +253,15 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+ 				value.append(Italic(u", dc: %1"_q.arg(dc)));
+ 			}
+ 		}
++		if (const auto line = ::Entiny::Registration::EstimateLine(peer)
++			; !line.isEmpty()) {
++			if (!value.empty()) {
++				value.append(ShowPeerIdBelowAbout.value()
++					? u"\n"_q
++					: u"\n\n"_q);
++			}
++			value.append(Ui::Text::Italic(line));
++		}
+ 		if (ShowChannelJoinedBelowAbout.value()) {
+ 			if (const auto channel = peer->asChannel()) {
+ 				if (!channel->amCreator() && channel->inviteDate) {

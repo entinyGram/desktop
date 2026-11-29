@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:44 +0200
+Subject: add a message menu action that hides a message locally until you leave the chat. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                                   | 2 ++
+ Telegram/Resources/langs/lang.strings                     | 2 ++
+ Telegram/SourceFiles/history/history_inner_widget.cpp     | 8 ++++++++
+ .../history/view/history_view_context_menu.cpp            | 7 +++++++
+ .../SourceFiles/history/view/history_view_element.cpp     | 3 ++-
+ 5 files changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1026,6 +1026,8 @@ PRIVATE
+     editor/video_item_timeline.h
+     entiny/chats/entiny_chats.cpp
+     entiny/chats/entiny_chats.h
++    entiny/chats/entiny_local_hide.cpp
++    entiny/chats/entiny_local_hide.h
+     entiny/chats/entiny_silent_broadcast.cpp
+     entiny/chats/entiny_silent_broadcast.h
+     entiny/config/entiny_config.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -481,6 +481,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_post_notify" = "Notify subscribers about posts";
+ "lng_entiny_disable_set_reactions" = "Disable setting reactions";
+ "lng_entiny_instant_read_reactions" = "Instantly mark reactions as read";
++"lng_entiny_local_hide_message" = "Hide messages until you leave the chat";
++"lng_entiny_local_hide" = "Hide until you leave";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
++#include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/history_item_helpers.h"
+ #include "history/view/controls/history_view_forward_panel.h"
+@@ -3893,6 +3894,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 		}
+ 	}
+ 
++	if (isUponSelected != 2 && isUponSelected != -2) {
++		::Entiny::LocalHide::AddAction(
++			_menu.get(),
++			_controller,
++			_dragStateItem);
++	}
++
+ 	if (_dragStateItem) {
+ 		const auto view = viewByItem(_dragStateItem);
+ 		const auto textItem = view ? view->textItem() : _dragStateItem;
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_toggling_media.h" // Api::ToggleFavedSticker
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/unixtime.h"
++#include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_list_widget.h"
+@@ -1940,6 +1941,12 @@ void FillContextMenuItems(
+ 
+ 	AddCopyLinkAction(result, link);
+ 	AddMessageActions(result, request, list);
++	if (request.selectedItems.empty()) {
++		::Entiny::LocalHide::AddAction(
++			result,
++			list->controller(),
++			request.item);
++	}
+ 
+ 	const auto wasAmount = result->actions().size();
+ 	if (const auto textItem = view ? view->textItem() : item) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "apiwrap.h"
+ #include "api/api_transcribes.h"
++#include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/gifts/entiny_gifts.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "history/view/history_view_service_message.h"
+@@ -1642,7 +1643,7 @@ bool Element::isHiddenByGroup() const {
+ }
+ 
+ bool Element::isHidden() const {
+-	return isHiddenByGroup();
++	return isHiddenByGroup() || ::Entiny::LocalHide::IsHidden(data());
+ }
+ 
+ void Element::overrideMedia(std::unique_ptr<Media> media) {

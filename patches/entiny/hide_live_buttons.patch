@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:52 +0200
+Subject: adds a switch that hides the profile video chat and live stream button and the entries that start or schedule one.
+
+---
+ Telegram/Resources/langs/lang.strings                        | 1 +
+ .../SourceFiles/history/view/history_view_top_bar_widget.cpp | 5 ++++-
+ Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp   | 5 +++--
+ Telegram/SourceFiles/window/window_peer_menu.cpp             | 3 ++-
+ 4 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -490,6 +490,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_registration_date" = "Estimated registration date in profiles";
+ "lng_entiny_registered" = "registered: {date}";
+ "lng_entiny_hide_story_entries" = "Post story buttons";
++"lng_entiny_hide_live_buttons" = "Video chat and live stream buttons";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_top_bar_widget.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/view/history_view_send_action.h"
+ #include "boxes/add_contact_box.h"
+@@ -1441,7 +1442,9 @@ void TopBarWidget::updateControlsVisibility() {
+ 		&& !_chooseForReportReason);
+ 	const auto groupCallsEnabled = [&] {
+ 		if (const auto peer = _activeChat.key.peer()) {
+-			if (!peer->isUser() && peer->canManageGroupCall()) {
++			if (!peer->isUser()
++				&& peer->canManageGroupCall()
++				&& !::Entiny::Config::HideLiveButtons.current()) {
+ 				return true;
+ 			} else if (const auto call = peer->groupCall()) {
+ 				return (call->fullCount() == 0);
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -1409,8 +1409,9 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+ 	if (chechMax()) {
+ 		return;
+ 	}
+-	if (peer->groupCall()
+-		|| (!peer->isUser() && peer->canManageGroupCall())) {
++	if (!::Entiny::Config::HideLiveButtons.current()
++		&& (peer->groupCall()
++			|| (!peer->isUser() && peer->canManageGroupCall()))) {
+ 		const auto broadcast = peer->isBroadcast();
+ 		const auto text = broadcast
+ 			? tr::lng_profile_action_short_live_stream(tr::now)
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -4445,7 +4445,8 @@ bool FillVideoChatMenu(
+ 	};
+ 	const auto livestream = !peer->isMegagroup() && peer->isChannel();
+ 	const auto has = (peer->groupCall() != nullptr);
+-	const auto manager = peer->canManageGroupCall();
++	const auto manager = !::Entiny::Config::HideLiveButtons.current()
++		&& peer->canManageGroupCall();
+ 	if (has) {
+ 		addAction(
+ 			tr::lng_menu_start_group_call_join(tr::now),

@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 20:19:45 +0200
+Subject: add a setting that asks before setting a reaction in a group you have not joined. it is off by default.
+
+---
+ Telegram/CMakeLists.txt                       | 2 ++
+ Telegram/Resources/langs/lang.strings         | 2 ++
+ Telegram/SourceFiles/history/history_item.cpp | 3 +++
+ 3 files changed, 7 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1036,6 +1036,8 @@ PRIVATE
+     entiny/config/entiny_config.h
+     entiny/confirm/entiny_confirm.cpp
+     entiny/confirm/entiny_confirm.h
++    entiny/confirm/entiny_confirm_reaction.cpp
++    entiny/confirm/entiny_confirm_reaction.h
+     entiny/datacenter/entiny_datacenter.cpp
+     entiny/datacenter/entiny_datacenter.h
+     entiny/deleted/entiny_deleted.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -508,6 +508,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_story_alert_open" = "Open";
+ "lng_entiny_ghost_read_on_send" = "Mark as read when sending a message";
+ "lng_entiny_strip_tracking" = "Remove link tracking parameters";
++"lng_entiny_confirm_reaction" = "Confirm reactions in groups you are not in";
++"lng_entiny_confirm_reaction_text" = "You have not joined this group. Send the reaction?";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_transcribes.h"
+ #include "entiny/chats/entiny_chats.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/confirm/entiny_confirm_reaction.h"
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "lang/lang_keys.h"
+@@ -3922,6 +3923,8 @@ void HistoryItem::toggleReaction(
+ 		}
+ 	} else if (!reactionsAreTags() && !canReact()) {
+ 		return;
++	} else if (::Entiny::Confirm::HoldsReaction(this, reaction, source)) {
++		return;
+ 	} else if (!_reactions) {
+ 		_reactions = std::make_unique<Data::MessageReactions>(this);
+ 		const auto canViewReactions = !isDiscussionPost()

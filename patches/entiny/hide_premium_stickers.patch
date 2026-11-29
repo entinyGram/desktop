@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:55 +0200
+Subject: adds a switch that leaves locked premium stickers out of the sticker panel for accounts without premium.
+
+---
+ Telegram/Resources/langs/lang.strings                      | 1 +
+ Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp | 6 +++++-
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -493,6 +493,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_live_buttons" = "Video chat and live stream buttons";
+ "lng_entiny_hide_similar_tab" = "Similar channels and bots tab";
+ "lng_entiny_hide_psa" = "Public service announcement chat";
++"lng_entiny_hide_premium_stickers" = "Locked Premium stickers";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
++++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_cloud_file.h"
+ #include "data/data_changes.h"
+ #include "data/data_peer_values.h"
++#include "entiny/config/entiny_config.h"
+ #include "menu/menu_send.h" // SendMenu::FillSendMenu
+ #include "chat_helpers/stickers_lottie.h"
+ #include "chat_helpers/stickers_list_footer.h"
+@@ -221,7 +222,10 @@ auto StickersListWidget::PrepareStickers(
+ 	return ranges::views::all(
+ 		pack
+ 	) | ranges::views::filter([&](DocumentData *document) {
+-		return !skipPremium || !document->isPremiumSticker();
++		return !document->isPremiumSticker()
++			|| !(skipPremium
++				|| (::Entiny::Config::HidePremiumStickers.current()
++					&& !document->session().premium()));
+ 	}) | ranges::views::transform([](DocumentData *document) {
+ 		return Sticker{ document };
+ 	}) | ranges::to_vector;

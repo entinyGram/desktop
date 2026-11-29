@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:51 +0200
+Subject: adds a switch that hides the post story entry in chat and profile menus and the add story button on my profile.
+
+---
+ Telegram/Resources/langs/lang.strings                         | 1 +
+ .../info/profile/info_profile_top_bar_my_profile.cpp          | 4 +++-
+ Telegram/SourceFiles/window/window_peer_menu.cpp              | 3 ++-
+ 3 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -489,6 +489,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_avatar_skips_stories" = "Avatar clicks skip stories";
+ "lng_entiny_registration_date" = "Estimated registration date in profiles";
+ "lng_entiny_registered" = "registered: {date}";
++"lng_entiny_hide_story_entries" = "Post story buttons";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar_my_profile.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar_my_profile.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar_my_profile.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar_my_profile.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/profile/info_profile_top_bar.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "info/profile/info_profile_top_bar_action_button.h"
+ #include "lang/lang_keys.h"
+ #include "media/stories/media_stories_post.h"
+@@ -47,7 +48,8 @@ void TopBar::setupMyProfileActions(
+ 	)->setClickedCallback(std::move(choosePhoto));
+ 
+ 	const auto peer = _peer;
+-	if (::Media::Stories::CanPostStory(peer)) {
++	if (!::Entiny::Config::HideStoryEntries.current()
++		&& ::Media::Stories::CanPostStory(peer)) {
+ 		const auto story = add(
+ 			tr::lng_story_add_button(),
+ 			st::infoProfileTopBarActionStory);
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -664,7 +664,8 @@ void Filler::addInfo() {
+ }
+ 
+ void Filler::addPostStory() {
+-	if (!_peer
++	if (::Entiny::Config::HideStoryEntries.current()
++		|| !_peer
+ 		|| _topic
+ 		|| _sublist
+ 		|| !Media::Stories::CanPostStory(_peer)) {

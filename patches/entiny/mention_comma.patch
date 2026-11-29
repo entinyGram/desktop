@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:34 +0200
+Subject: add a toggle that puts a comma after a mention picked from suggestions
+
+---
+ Telegram/CMakeLists.txt                                  | 2 ++
+ Telegram/Resources/langs/lang.strings                    | 1 +
+ Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp | 2 ++
+ 3 files changed, 5 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1028,6 +1028,8 @@ PRIVATE
+     entiny/chats/entiny_chats.h
+     entiny/chats/entiny_local_hide.cpp
+     entiny/chats/entiny_local_hide.h
++    entiny/chats/entiny_mention_separator.cpp
++    entiny/chats/entiny_mention_separator.h
+     entiny/chats/entiny_message_details.cpp
+     entiny/chats/entiny_message_details.h
+     entiny/chats/entiny_mutual_contact.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -546,6 +546,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_show_edit_time" = "Show edit time instead of send time";
+ "lng_entiny_show_forward_time" = "Show original time in forwarded messages";
+ "lng_entiny_hide_rich_editor_button" = "Article editor button in message field";
++"lng_entiny_mention_separator" = "Add a comma after mentions";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
++++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "chat_helpers/tabbed_selector.h" // ChatHelpers::FileChosen.
+ #include "core/application.h"
+ #include "core/core_settings.h"
++#include "entiny/chats/entiny_mention_separator.h"
+ #include "data/business/data_shortcut_messages.h"
+ #include "data/components/recent_inline_bots.h"
+ #include "data/components/top_peers.h"
+@@ -2044,6 +2045,7 @@ void InitFieldAutocomplete(
+ 		} else {
+ 			field->insertTag('@' + data.mention);
+ 		}
++		::Entiny::Chats::SeparateMention(field, user);
+ 	}, raw->lifetime());
+ 
+ 	const auto sendCommand = descriptor.sendBotCommand;

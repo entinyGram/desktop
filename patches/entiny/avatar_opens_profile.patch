@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:47 +0200
+Subject: add a toggle that opens the profile when the avatar in the chat list is clicked
+
+---
+ Telegram/Resources/langs/lang.strings           |  1 +
+ Telegram/SourceFiles/dialogs/dialogs_widget.cpp | 13 +++++++++++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -556,6 +556,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_pinned_return" = "Return after jumping to a pinned message";
+ "lng_entiny_saved_media_date" = "Media date in saved file names";
+ "lng_entiny_save_stickers" = "Save stickers from the sticker panel";
++"lng_entiny_avatar_profile" = "Avatars in the chat list open profiles";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -916,6 +916,19 @@ void Widget::chosenRow(const ChosenRow &row) {
+ 			session().data().saveViewAsMessages(topic->forum(), false);
+ 			controller()->showThread(topic, row.message.fullId.msg, params);
+ 		}
++	} else if (history
++		&& row.userpicClick
++		&& !row.newWindow
++		&& !userpicCommunity
++		&& (row.message.fullId.msg == ShowAtUnreadMsgId)
++		&& !history->peer->isSelf()
++		&& !history->isForum()
++		&& !history->amMonoforumAdmin()
++		&& !(history->peer->asChannel()
++			&& history->peer->asChannel()->isCommunity())
++		&& ::Entiny::Config::AvatarOpensProfile.current()) {
++		controller()->showPeerInfo(history->peer);
++		return;
+ 	} else if (history
+ 		&& row.userpicClick
+ 		&& (row.message.fullId.msg == ShowAtUnreadMsgId)

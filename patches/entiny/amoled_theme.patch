@@ -1,0 +1,424 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 14:41:45 +0200
+Subject: add an AMOLED theme in place of the green night theme, make it the default on a new install, make the classic theme red and fix swapped radio colours on the theme cards
+
+---
+ .../Resources/entiny-amoled.tdesktop-theme    | Bin 0 -> 17324 bytes
+ Telegram/Resources/langs/lang.strings         |   1 +
+ Telegram/Resources/qrc/telegram/telegram.qrc  |   1 +
+ Telegram/SourceFiles/core/application.cpp     |   5 +
+ Telegram/SourceFiles/data/data_wall_paper.cpp |   8 +-
+ Telegram/SourceFiles/storage/localstorage.cpp |   8 ++
+ Telegram/SourceFiles/storage/localstorage.h   |   1 +
+ .../window/themes/window_theme.cpp            |  12 ++-
+ .../window/themes/window_themes_embedded.cpp  | 100 ++++++++----------
+ 9 files changed, 78 insertions(+), 58 deletions(-)
+ create mode 100644 Telegram/Resources/entiny-amoled.tdesktop-theme
+
+diff --git a/Telegram/Resources/entiny-amoled.tdesktop-theme b/Telegram/Resources/entiny-amoled.tdesktop-theme
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe141aa6e677cbbaf60d743f9ee64c6cbab6c1c7
+GIT binary patch
+literal 17324
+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
+W{b#?5(RubY_}>rV@86!|zy2S!K)!1L
+
+literal 0
+HcmV?d00001
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -438,6 +438,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_protected_copy" = "Copy and save from protected chats";
+ "lng_entiny_protected_screenshots" = "Allow screenshots in the media viewer";
+ "lng_entiny_protected_about" = "Forwarding from protected chats stays disabled. One-time and paid media still cannot be saved or copied. Reopen the chat or the viewer to apply changes.";
++"lng_entiny_theme_amoled" = "AMOLED";
+ "lng_entiny_chats" = "Chats and messages";
+ "lng_entiny_chats_seconds" = "Show seconds";
+ "lng_entiny_chats_exact_counts" = "Disable number rounding";
+diff --git a/Telegram/Resources/qrc/telegram/telegram.qrc b/Telegram/Resources/qrc/telegram/telegram.qrc
+index 0000000..0000000 100644
+--- a/Telegram/Resources/qrc/telegram/telegram.qrc
++++ b/Telegram/Resources/qrc/telegram/telegram.qrc
+@@ -28,6 +28,7 @@
+     <file alias="day-custom-base.tdesktop-theme">../../day-custom-base.tdesktop-theme</file>
+     <file alias="night-custom-base.tdesktop-theme">../../night-custom-base.tdesktop-theme</file>
+     <file alias="entiny-dark.tdesktop-theme">../../entiny-dark.tdesktop-theme</file>
++    <file alias="entiny-amoled.tdesktop-theme">../../entiny-amoled.tdesktop-theme</file>
+     <file alias="entiny-light.tdesktop-theme">../../entiny-light.tdesktop-theme</file>
+     <file alias="icons/calls/hands.lottie">../../icons/calls/hands.lottie</file>
+     <file alias="icons/calls/voice.lottie">../../icons/calls/voice.lottie</file>
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -566,6 +566,11 @@ void Application::startDomain() {
+ void Application::startSettingsAndBackground() {
+ 	Local::rewriteSettingsIfNeeded();
+ 	Window::Theme::Background()->start();
++	if (Local::takeEntinyFreshInstall() && !Window::Theme::IsNightMode()) {
++		settings().setSystemDarkModeEnabled(false);
++		Window::Theme::ToggleNightMode();
++		Window::Theme::KeepApplied();
++	}
+ 	checkSystemDarkMode();
+ 	Ui::SetScreenReaderModeDisabled(
+ 		settings().readPref<bool>(kScreenReaderModeDisabledKey));
+diff --git a/Telegram/SourceFiles/data/data_wall_paper.cpp b/Telegram/SourceFiles/data/data_wall_paper.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_wall_paper.cpp
++++ b/Telegram/SourceFiles/data/data_wall_paper.cpp
+@@ -696,10 +696,10 @@ WallPaper WallPaper::ConstructDefault() {
+ 	auto result = WallPaper(
+ 		kDefaultBackground
+ 	).withPatternIntensity(50).withBackgroundColors({
+-		QColor(219, 221, 187),
+-		QColor(107, 165, 135),
+-		QColor(213, 216, 141),
+-		QColor(136, 184, 132),
++		QColor(255, 210, 209),
++		QColor(246, 180, 207),
++		QColor(255, 223, 201),
++		QColor(255, 199, 197),
+ 	});
+ 	result._flags |= WallPaperFlag::Default | WallPaperFlag::Pattern;
+ 	return result;
+diff --git a/Telegram/SourceFiles/storage/localstorage.cpp b/Telegram/SourceFiles/storage/localstorage.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/storage/localstorage.cpp
++++ b/Telegram/SourceFiles/storage/localstorage.cpp
+@@ -72,6 +72,7 @@ auto SettingsKey = MTP::AuthKeyPtr();
+ 
+ FileKey _themeKeyDay = 0;
+ FileKey _themeKeyNight = 0;
++bool _entinyFreshInstall = false;
+ 
+ // Theme key legacy may be read in start() with settings.
+ // But it should be moved to keyDay or keyNight inside InitialLoadTheme()
+@@ -373,6 +374,9 @@ void start() {
+ 		applyReadContext(std::move(context));
+ 
+ 		_settingsRewriteNeeded = true;
++		_entinyFreshInstall = !_themeKeyDay
++			&& !_themeKeyNight
++			&& !_themeKeyLegacy;
+ 		ApplyDefaultNightMode();
+ 		return;
+ 	}
+@@ -1250,6 +1254,10 @@ bool ApplyDefaultNightMode() {
+ 	return true;
+ }
+ 
++bool takeEntinyFreshInstall() {
++	return base::take(_entinyFreshInstall);
++}
++
+ Window::Theme::Saved readThemeAfterSwitch() {
+ 	const auto key = Window::Theme::IsNightMode()
+ 		? _themeKeyNight
+diff --git a/Telegram/SourceFiles/storage/localstorage.h b/Telegram/SourceFiles/storage/localstorage.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/storage/localstorage.h
++++ b/Telegram/SourceFiles/storage/localstorage.h
+@@ -54,6 +54,7 @@ void finish();
+ 
+ void writeSettings();
+ void rewriteSettingsIfNeeded();
++[[nodiscard]] bool takeEntinyFreshInstall();
+ 
+ void writeAutoupdatePrefix(const QString &prefix);
+ QString readAutoupdatePrefix();
+diff --git a/Telegram/SourceFiles/window/themes/window_theme.cpp b/Telegram/SourceFiles/window/themes/window_theme.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/themes/window_theme.cpp
++++ b/Telegram/SourceFiles/window/themes/window_theme.cpp
+@@ -54,7 +54,8 @@ namespace Theme {
+ namespace {
+ 
+ constexpr auto kBackgroundSizeLimit = 25 * 1024 * 1024;
+-constexpr auto kNightThemeFile = ":/gui/entiny-dark.tdesktop-theme"_cs;
++constexpr auto kNightThemeFile = ":/gui/entiny-amoled.tdesktop-theme"_cs;
++constexpr auto kClassicThemeFile = ":/gui/entiny-light.tdesktop-theme"_cs;
+ constexpr auto kDarkValueThreshold = 0.5;
+ 
+ struct Applying {
+@@ -1153,6 +1154,15 @@ void ChatBackground::setTestingDefaultTheme() {
+ void ChatBackground::applyDefaultThemeAccentColorizer() {
+ 	const auto colorizer = ColorizerForTheme(QString());
+ 	style::main_palette::reset(colorizer);
++	auto classic = Instance();
++	if (LoadFromFile(
++			kClassicThemeFile.utf16(),
++			&classic,
++			nullptr,
++			nullptr,
++			colorizer)) {
++		style::main_palette::apply(classic.palette);
++	}
+ 	if (colorizer) {
+ 		auto reference = style::palette();
+ 		reference.finalize();
+diff --git a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
++++ b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+@@ -199,6 +199,10 @@ style::colorizer::Color cColor(std::string_view hex) {
+ 	return result;
+ }
+ 
++[[nodiscard]] QString SchemePath(const EmbeddedScheme &scheme) {
++	return scheme.path.isEmpty() ? kDayBaseFile.utf16() : scheme.path;
++}
++
+ [[nodiscard]] bool FollowsAccent(
+ 		const style::colorizer &colorizer,
+ 		QLatin1String rule,
+@@ -247,13 +251,9 @@ style::colorizer ColorizerFrom(
+ 		break;
+ 	case EmbeddedType::NightGreen:
+ 		result.keepContrast = base::flat_map<QLatin1String, Pair>{ {
+-			//{ qstr("windowFgActive"), Pair{ cColor("3fc1b0"), cColor("282e33") } }, // windowBgActive, windowBg
+-			{ qstr("activeButtonFg"), Pair{ cColor("2da192"), cColor("282e33") } }, // activeButtonBg, windowBg
+-			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("3fc1b0"), cColor("282e33") } }, // profileVerifiedCheckBg, windowBg
+-			{ qstr("overviewCheckFgActive"), Pair{ cColor("3fc1b0"), cColor("282e33") } }, // overviewCheckBgActive
+-			// callIconFg is used not only over callAnswerBg,
+-			// so this contrast-forcing breaks other buttons.
+-			//{ qstr("callIconFg"), Pair{ cColor("5ad1c1"), cColor("1b1f23") } }, // callAnswerBg, callBgOpaque
++			{ qstr("activeButtonFg"), Pair{ cColor("f20c3c"), cColor("000000") } }, // activeButtonBg, windowBg
++			{ qstr("profileVerifiedCheckFg"), Pair{ cColor("f20c3c"), cColor("000000") } }, // profileVerifiedCheckBg, windowBg
++			{ qstr("overviewCheckFgActive"), Pair{ cColor("f20c3c"), cColor("000000") } }, // overviewCheckBgActive, windowBg
+ 		} };
+ 		result.lightnessMin = 64;
+ 		break;
+@@ -343,22 +343,22 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
+ 	return {
+ 		EmbeddedScheme{
+ 			EmbeddedType::Default,
+-			qColor("9bd494"),
+-			qColor("eaffdc"),
++			qColor("ffd2d1"),
++			qColor("ffd9e1"),
+ 			qColor("ffffff"),
+-			qColor("eaffdc"),
+ 			qColor("ffffff"),
++			qColor("f20c3c"),
+ 			name(tr::lng_settings_theme_classic),
+ 			QString(),
+-			qColor("40a7e3")
++			qColor("f20c3c")
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::DayBlue,
+ 			qColor("fffbfc"),
+ 			qColor("ffd9e1"),
+ 			qColor("fceff2"),
+-			qColor("f20c3c"),
+ 			qColor("837376"),
++			qColor("f20c3c"),
+ 			name(tr::lng_settings_theme_day),
+ 			":/gui/entiny-light.tdesktop-theme",
+ 			qColor("f20c3c")
+@@ -368,22 +368,22 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
+ 			qColor("1f1a1b"),
+ 			qColor("623d45"),
+ 			qColor("342f30"),
+-			qColor("f20c3c"),
+ 			qColor("d1c3c6"),
++			qColor("f20c3c"),
+ 			name(tr::lng_settings_theme_tinted),
+ 			":/gui/entiny-dark.tdesktop-theme",
+ 			qColor("f20c3c")
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::NightGreen,
+-			qColor("485761"),
+-			qColor("6b808d"),
+-			qColor("6b808d"),
+-			qColor("6b808d"),
+-			qColor("75bfb5"),
+-			name(tr::lng_settings_theme_night),
+-			":/gui/night-green.tdesktop-theme",
+-			qColor("3fc1b0")
++			qColor("000000"),
++			qColor("5a363e"),
++			qColor("262122"),
++			qColor("d1c3c6"),
++			qColor("f20c3c"),
++			name(tr::lng_entiny_theme_amoled),
++			":/gui/entiny-amoled.tdesktop-theme",
++			qColor("f20c3c")
+ 		},
+ 	};
+ }
+@@ -486,13 +486,9 @@ std::unique_ptr<style::palette> PrepareEmbeddedPalette(
+ 		: style::colorizer();
+ 
+ 	auto result = std::make_unique<style::palette>();
+-	if (i->path.isEmpty()) {
+-		result->reset(colorizer);
+-		return result;
+-	}
+ 	auto instance = Instance();
+ 	const auto loaded = LoadFromFile(
+-		i->path,
++		SchemePath(*i),
+ 		&instance,
+ 		nullptr,
+ 		nullptr,
+@@ -519,37 +515,35 @@ EmbeddedAccentRecipe::EmbeddedAccentRecipe(EmbeddedType type)
+ 			.dependent = (index > 0) && FollowsAccent(colorizer, rule, raw),
+ 		});
+ 	};
+-	if (!_scheme.path.isEmpty()) {
+-		const auto content = ReadPaletteContent(_scheme.path);
+-		Assert(content.has_value());
+-		auto unsupported = QMap<QLatin1String, QLatin1String>();
+-		const auto read = ReadPaletteValues(*content, [&](
+-				QLatin1String name,
+-				QLatin1String value) {
+-			value = unsupported.value(value, value);
+-			const auto index = GetPaletteIndex(name);
+-			if (IsHexValue(value)) {
+-				const auto raw = ParseHexValue(value);
+-				if (!raw) {
+-					return true;
+-				} else if (index < 0) {
+-					unsupported.insert(name, value);
+-				} else {
+-					slots[index].status = SlotStatus::Loaded;
+-					add(index, defaults[index].name, *raw);
+-				}
++	const auto content = ReadPaletteContent(SchemePath(_scheme));
++	Assert(content.has_value());
++	auto unsupported = QMap<QLatin1String, QLatin1String>();
++	const auto read = ReadPaletteValues(*content, [&](
++			QLatin1String name,
++			QLatin1String value) {
++		value = unsupported.value(value, value);
++		const auto index = GetPaletteIndex(name);
++		if (IsHexValue(value)) {
++			const auto raw = ParseHexValue(value);
++			if (!raw) {
++				return true;
+ 			} else if (index < 0) {
+ 				unsupported.insert(name, value);
+ 			} else {
+-				const auto from = GetPaletteIndex(value);
+-				if (from >= 0 && slots[from].status == SlotStatus::Loaded) {
+-					slots[index] = slots[from];
+-				}
++				slots[index].status = SlotStatus::Loaded;
++				add(index, defaults[index].name, *raw);
+ 			}
+-			return true;
+-		});
+-		Assert(read);
+-	}
++		} else if (index < 0) {
++			unsupported.insert(name, value);
++		} else {
++			const auto from = GetPaletteIndex(value);
++			if (from >= 0 && slots[from].status == SlotStatus::Loaded) {
++				slots[index] = slots[from];
++			}
++		}
++		return true;
++	});
++	Assert(read);
+ 	for (auto index = 0; index != style::palette::kCount; ++index) {
+ 		auto &slot = slots[index];
+ 		const auto &entry = defaults[index];

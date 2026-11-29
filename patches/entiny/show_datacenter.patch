@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:01:08 +0200
+Subject: show the datacenter of the profile photo next to the peer ID in profiles. off by default.
+
+---
+ Telegram/CMakeLists.txt                                    | 2 ++
+ Telegram/Resources/langs/lang.strings                      | 1 +
+ Telegram/SourceFiles/info/profile/info_profile_actions.cpp | 4 ++++
+ 3 files changed, 7 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1030,6 +1030,8 @@ PRIVATE
+     entiny/config/entiny_config.h
+     entiny/confirm/entiny_confirm.cpp
+     entiny/confirm/entiny_confirm.h
++    entiny/datacenter/entiny_datacenter.cpp
++    entiny/datacenter/entiny_datacenter.h
+     entiny/ghost/entiny_ghost.cpp
+     entiny/ghost/entiny_ghost.h
+     entiny/gifts/entiny_gifts.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -475,6 +475,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_profile_colors" = "Colorful and collectible profile backgrounds";
+ "lng_entiny_hide_profile_icons" = "Pattern icons on profile backgrounds";
+ "lng_entiny_hide_online_dots" = "Online dots in the chat list";
++"lng_entiny_show_datacenter" = "Datacenter next to the profile ID";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "dialogs/ui/dialogs_layout.h"
+ #include "dialogs/ui/dialogs_message_view.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/datacenter/entiny_datacenter.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -247,6 +248,9 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+ 			value.append(Link(
+ 				Italic(Lang::FormatCountDecimal(raw)),
+ 				kPeerIdLinkIndex));
++			if (const auto dc = ::Entiny::Datacenter::ShownId(peer)) {
++				value.append(Italic(u", dc: %1"_q.arg(dc)));
++			}
+ 		}
+ 		if (ShowChannelJoinedBelowAbout.value()) {
+ 			if (const auto channel = peer->asChannel()) {

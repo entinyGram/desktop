@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:58 +0200
+Subject: list saved deleted messages of a chat from the chat menu
+
+---
+ Telegram/CMakeLists.txt                          | 2 ++
+ Telegram/Resources/langs/lang.strings            | 3 +++
+ Telegram/SourceFiles/window/window_peer_menu.cpp | 2 ++
+ 3 files changed, 7 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1050,6 +1050,8 @@ PRIVATE
+     entiny/crash/entiny_crash.h
+     entiny/datacenter/entiny_datacenter.cpp
+     entiny/datacenter/entiny_datacenter.h
++    entiny/deleted/entiny_archive.cpp
++    entiny/deleted/entiny_archive.h
+     entiny/deleted/entiny_deleted.cpp
+     entiny/deleted/entiny_deleted.h
+     entiny/edits/entiny_edits.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -577,6 +577,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_local_edit_reset" = "Reset local edit";
+ "lng_entiny_local_edit_title" = "Local edit";
+ "lng_entiny_local_edit_about" = "Only you will see this change";
++"lng_entiny_deleted_archive" = "Deleted messages";
++"lng_entiny_deleted_clear" = "Clear";
++"lng_entiny_deleted_clear_sure" = "Remove all saved deleted messages of this chat?";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/call_delayed.h"
+ #include "entiny/chats/entiny_silent_broadcast.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/deleted/entiny_archive.h"
+ #include "menu/menu_check_item.h"
+ #include "menu/menu_mark_as_read.h"
+ #include "boxes/about_box.h"
+@@ -1991,6 +1992,7 @@ void Filler::fillHistoryActions() {
+ 	addExportChat();
+ 	addTranslate();
+ 	addReport();
++	::Entiny::Archive::AddAction(_controller, _peer, _addAction);
+ 	addClearHistory();
+ 	addDeleteChat();
+ 	addLeaveChat();

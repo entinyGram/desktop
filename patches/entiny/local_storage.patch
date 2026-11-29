@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:53 +0200
+Subject: erase the encrypted fork data of an account together with its local storage
+
+---
+ Telegram/CMakeLists.txt                          | 4 ++++
+ Telegram/SourceFiles/storage/storage_account.cpp | 2 ++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1101,6 +1101,10 @@ PRIVATE
+     entiny/settings/entiny_toggle_row.h
+     entiny/spoilers/entiny_spoilers.cpp
+     entiny/spoilers/entiny_spoilers.h
++    entiny/vault/entiny_vault.cpp
++    entiny/vault/entiny_vault.h
++    entiny/vault/entiny_vault_file.cpp
++    entiny/vault/entiny_vault_file.h
+     export/export_manager.cpp
+     export/export_manager.h
+     export/view/export_view_content.cpp
+diff --git a/Telegram/SourceFiles/storage/storage_account.cpp b/Telegram/SourceFiles/storage/storage_account.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/storage/storage_account.cpp
++++ b/Telegram/SourceFiles/storage/storage_account.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "storage/storage_account.h"
+ 
++#include "entiny/vault/entiny_vault.h"
+ #include "storage/localstorage.h"
+ #include "storage/storage_domain.h"
+ #include "storage/storage_encryption.h"
+@@ -818,6 +819,7 @@ void Account::writeMap() {
+ 
+ void Account::reset() {
+ 	_writeSearchSuggestionsTimer.cancel();
++	::Entiny::Vault::Erase(_basePath);
+ 
+ 	auto names = collectGoodNames();
+ 	_draftsMap.clear();

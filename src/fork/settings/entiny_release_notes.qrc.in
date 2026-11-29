@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/entiny/changelogs">
+    <file alias="unreleased.md">@entiny_changelogs@/unreleased.md</file>
+  </qresource>
+</RCC>

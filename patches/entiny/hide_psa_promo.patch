@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:39:54 +0200
+Subject: adds a switch that keeps the public service announcement chat out of the chat list.
+
+---
+ Telegram/Resources/langs/lang.strings                     | 1 +
+ .../SourceFiles/data/components/promo_suggestions.cpp     | 8 +++++++-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -492,6 +492,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_story_entries" = "Post story buttons";
+ "lng_entiny_hide_live_buttons" = "Video chat and live stream buttons";
+ "lng_entiny_hide_similar_tab" = "Similar channels and bots tab";
++"lng_entiny_hide_psa" = "Public service announcement chat";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/data/components/promo_suggestions.cpp b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/components/promo_suggestions.cpp
++++ b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
+@@ -59,6 +59,11 @@ PromoSuggestions::PromoSuggestions(
+ 	) | rpl::on_next([=] {
+ 		invalidate();
+ 	}, _lifetime);
++
++	::Entiny::Config::HidePsaPromo.changes(
++	) | rpl::on_next([=] {
++		invalidate();
++	}, _lifetime);
+ }
+ 
+ PromoSuggestions::~PromoSuggestions() = default;
+@@ -144,7 +149,8 @@ void PromoSuggestions::refreshTopPromotion() {
+ 
+ 			if (const auto peer = data.vpeer(); peer
+ 				&& !(data.is_proxy()
+-					&& ::Entiny::Config::HideProxySponsor.current())) {
++					? ::Entiny::Config::HideProxySponsor.current()
++					: ::Entiny::Config::HidePsaPromo.current())) {
+ 				const auto peerId = peerFromMTP(*peer);
+ 				const auto history = _session->data().history(peerId);
+ 				setTopPromoted(

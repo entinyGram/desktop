@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Fri, 27 Nov 2026 19:00:50 +0200
+Subject: add a hide clutter switch for the share button next to messages, off by default
+
+---
+ Telegram/Resources/langs/lang.strings                      | 1 +
+ Telegram/SourceFiles/history/view/history_view_message.cpp | 4 +++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -418,6 +418,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_ads" = "Sponsored messages (ads)";
+ "lng_entiny_hide_similar" = "Similar channels card";
+ "lng_entiny_hide_gift_button" = "Gift button in message field";
++"lng_entiny_hide_share_button" = "Share button next to messages";
+ "lng_entiny_hide_stories" = "Stories bar";
+ "lng_entiny_hide_offers" = "Premium offers";
+ "lng_entiny_hide_birthdays" = "Birthday suggestions";
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -6053,7 +6053,9 @@ std::optional<QSize> Message::rightActionSize() const {
+ bool Message::displayFastShare() const {
+ 	const auto item = data();
+ 	const auto peer = item->history()->peer;
+-	if (!item->allowsForward() || IsAnchoredEphemeral(item)) {
++	if (!item->allowsForward()
++		|| IsAnchoredEphemeral(item)
++		|| ::Entiny::Config::HideShareButton.current()) {
+ 		return false;
+ 	} else if (peer->isChannel()) {
+ 		return !peer->isMegagroup();

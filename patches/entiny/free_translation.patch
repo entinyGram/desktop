@@ -1,0 +1,94 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 28 Nov 2026 15:17:24 +0200
+Subject: add a toggle that offers whole chat translation without premium
+
+---
+ Telegram/Resources/langs/lang.strings                    | 1 +
+ Telegram/SourceFiles/boxes/language_box.cpp              | 9 +++++++--
+ .../history/view/history_view_translate_tracker.cpp      | 4 +++-
+ Telegram/SourceFiles/window/window_peer_menu.cpp         | 3 ++-
+ 4 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -524,6 +524,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_folder_counters" = "Folder unread counters";
+ "lng_entiny_hide_hashtags" = "Hashtag suggestions";
+ "lng_entiny_hide_stories_tab" = "Stories tab in profiles";
++"lng_entiny_free_translation" = "Translate whole chats without Premium";
+ "lng_start_msgs" = "Start Messaging";
+ 
+ "lng_intro_next" = "Next";
+diff --git a/Telegram/SourceFiles/boxes/language_box.cpp b/Telegram/SourceFiles/boxes/language_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/language_box.cpp
++++ b/Telegram/SourceFiles/boxes/language_box.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/translate_box.h"
+ #include "core/application.h"
+ #include "data/data_peer_values.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_cloud_manager.h"
+ #include "lang/lang_instance.h"
+ #include "lang/lang_keys.h"
+@@ -1610,7 +1611,10 @@ void LanguageBox::setupTop(not_null<Ui::VerticalLayout*> container) {
+ 	}
+ 
+ 	using namespace rpl::mappers;
+-	auto premium = Data::AmPremiumValue(&_controller->session());
++	rpl::producer<bool> premium = rpl::combine(
++		Data::AmPremiumValue(&_controller->session()),
++		::Entiny::Config::FreeChatTranslation.value(),
++		_1 || _2);
+ 	const auto translateChat = container->add(object_ptr<Ui::SettingsButton>(
+ 		container,
+ 		tr::lng_translate_settings_chat(),
+@@ -1628,7 +1632,8 @@ void LanguageBox::setupTop(not_null<Ui::VerticalLayout*> container) {
+ 
+ 	translateChat->toggledValue(
+ 	) | rpl::filter([=](bool checked) {
+-		const auto premium = _controller->session().premium();
++		const auto premium = _controller->session().premium()
++			|| ::Entiny::Config::FreeChatTranslation.current();
+ 		if (checked && !premium) {
+ 			ShowPremiumPreviewToBuy(
+ 				_controller,
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "data/data_peer_values.h" // Data::AmPremiumValue.
+ #include "data/data_session.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+@@ -67,7 +68,8 @@ void TranslateTracker::setup() {
+ 		Core::App().settings().translateChatEnabledValue(),
+ 		Data::AmPremiumValue(&_history->session()),
+ 		std::move(autoTranslationValue),
+-		_1 && (_2 || _3));
++		::Entiny::Config::FreeChatTranslation.value(),
++		_1 && (_2 || _3 || _4));
+ 	_trackingLanguage.value() | rpl::on_next([=](bool tracking) {
+ 		_trackingLifetime.destroy();
+ 		if (tracking) {
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -1114,7 +1114,8 @@ void Filler::addExportChat() {
+ 
+ void Filler::addTranslate() {
+ 	if (_peer->translationFlag() != PeerData::TranslationFlag::Disabled
+-		|| !_peer->session().premium()
++		|| (!_peer->session().premium()
++			&& !::Entiny::Config::FreeChatTranslation.current())
+ 		|| !Core::App().settings().translateChatEnabled()) {
+ 		return;
+ 	}
