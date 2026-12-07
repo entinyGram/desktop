@@ -24,6 +24,9 @@ enum class Kind {
 [[nodiscard]] bool Hides(Kind kind, const PeerData *peer = nullptr);
 [[nodiscard]] bool HidesContentsRead(const HistoryItem *item);
 [[nodiscard]] rpl::producer<> OnlineChanges();
+[[nodiscard]] rpl::producer<> TypingChanges();
+[[nodiscard]] bool ShowsIndicator(const PeerData *peer);
+[[nodiscard]] rpl::producer<> IndicatorChanges();
 void AddOverridesAction(PeerData *peer, const Ui::Menu::MenuCallback &addAction);
 
 } // namespace Entiny::Ghost

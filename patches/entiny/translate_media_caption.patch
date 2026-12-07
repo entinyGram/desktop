@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:57:19 +0200
+Subject: allow translating a caption from the attachment field menu.
+
+---
+ Telegram/SourceFiles/boxes/send_files_box.cpp | 25 +++++++++++++++++--
+ Telegram/SourceFiles/boxes/send_files_box.h   |  2 +-
+ 2 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "boxes/send_files_box.h"
++#include "entiny/translate/entiny_draft_translation.h"
+ 
+ #include "lang/lang_keys.h"
+ #include "storage/localimageloader.h"
+@@ -755,6 +756,10 @@ SendFilesBox::SendFilesBox(QWidget*, SendFilesBoxDescriptor &&descriptor)
+ , _inner(
+ 	_scroll->setOwnedWidget(
+ 		object_ptr<Ui::VerticalLayout>(_scroll.data()))) {
++	if (const auto controller = _show->resolveWindow()) {
++		::Entiny::DraftTranslation::AddInputAction(
++			controller, _caption.data(), [=] { return _toPeer.get(); });
++	}
+ 	setReplyTo(descriptor.replyTo);
+ 	enqueueNextPrepare();
+ }
+@@ -2851,7 +2856,8 @@ bool SendFilesBox::validateLength(const QString &text) const {
+ 
+ void SendFilesBox::send(
+ 		Api::SendOptions options,
+-		bool ctrlShiftEnter) {
++		bool ctrlShiftEnter,
++		bool captionTranslated) {
+ 	if (options.scheduled
+ 		&& ranges::any_of(_list.files, &Ui::PreparedFile::ttlSeconds)) {
+ 		showToast(tr::lng_ttl_no_schedule(tr::now));
+@@ -2871,10 +2877,25 @@ void SendFilesBox::send(
+ 	}
+ 	if (_preparing) {
+ 		_whenReadySend = [=] {
+-			send(options, ctrlShiftEnter);
++			send(options, ctrlShiftEnter, captionTranslated);
+ 		};
+ 		return;
+ 	}
++	if (!captionTranslated && _confirmedCallback && !_caption->isHidden()) {
++		if (const auto controller = _show->resolveWindow()) {
++			const auto caption = fieldText();
++			if (::Entiny::DraftTranslation::InterceptSend(
++					controller, _toPeer, caption, crl::guard(this, [=](TextWithTags result) {
++						if (fieldText() != caption) {
++							return;
++						}
++						_caption->setTextWithTags(result);
++						send(options, ctrlShiftEnter, true);
++					}))) {
++				return;
++			}
++		}
++	}
+ 
+ 	const auto way = _sendWay.current();
+ 
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.h b/Telegram/SourceFiles/boxes/send_files_box.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.h
++++ b/Telegram/SourceFiles/boxes/send_files_box.h
+@@ -261,7 +261,7 @@ private:
+ 	void preparePreview();
+ 	void generatePreviewFrom(int fromBlock);
+ 
+-	void send(Api::SendOptions options, bool ctrlShiftEnter = false);
++	void send(Api::SendOptions options, bool ctrlShiftEnter = false, bool captionTranslated = false);
+ 	void stash();
+ 	[[nodiscard]] Fn<void(Api::SendOptions)> sendCallback();
+ 	void captionResized();

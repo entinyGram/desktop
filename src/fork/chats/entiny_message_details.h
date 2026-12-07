@@ -3,6 +3,12 @@
 #include "base/basic_types.h"
 
 class HistoryItem;
+class History;
+struct MsgId;
+
+namespace Main {
+class Session;
+} // namespace Main
 
 namespace Ui {
 class PopupMenu;
@@ -13,6 +19,10 @@ class SessionController;
 } // namespace Window
 
 namespace Entiny::MessageDetails {
+
+void WatchObservedReads(not_null<Main::Session*> session);
+void ForgetObservedReads(not_null<const History*> history);
+void RecordObservedRead(not_null<History*> history, MsgId until);
 
 void Show(
 	not_null<::Window::SessionController*> controller,

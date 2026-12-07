@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 01:07:51 +0200
+Subject: allow overriding device and version labels at mtproto connection initialization.
+
+---
+ Telegram/Resources/langs/lang.strings         |  5 +++++
+ Telegram/SourceFiles/mtproto/mtp_instance.cpp | 19 ++++++++++++++++++-
+ Telegram/SourceFiles/mtproto/mtp_instance.h   |  1 +
+ .../SourceFiles/mtproto/session_private.cpp   |  7 ++++++-
+ 4 files changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9870,3 +9870,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_bookmark_remove" = "Remove bookmark";
+ "lng_entiny_bookmark_unavailable" = "The bookmarked message is unavailable. Open the chat and try again.";
+ "lng_entiny_local_badge" = "Local badge (one emoji)";
++"lng_entiny_device_info_enabled" = "Override device information sent to Telegram (restart required)";
++"lng_entiny_edit_device_info" = "Edit device information";
++"lng_entiny_device_info_model" = "Device model (empty for default)";
++"lng_entiny_device_info_system" = "System version (empty for default)";
++"lng_entiny_device_info_version" = "App version (empty for default)";
+diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
++++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_account.h" // Account::configUpdated.
+ #include "core/application.h"
+ #include "core/core_settings.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_instance.h"
+ #include "lang/lang_cloud_manager.h"
+ #include "base/unixtime.h"
+@@ -87,6 +88,7 @@ public:
+ 	// Thread safe.
+ 	[[nodiscard]] QString deviceModel() const;
+ 	[[nodiscard]] QString systemVersion() const;
++	[[nodiscard]] QString appVersionOverride() const;
+ 
+ 	// Main thread.
+ 	void requestConfig();
+@@ -234,6 +236,7 @@ private:
+ 
+ 	QString _deviceModelDefault;
+ 	QString _systemVersion;
++	::Entiny::DeviceInfo _deviceInfo;
+ 
+ 	mutable QMutex _deviceModelMutex;
+ 	QString _customDeviceModel;
+@@ -340,6 +343,9 @@ Instance::Private::Private(
+ 
+ 	_deviceModelDefault = std::move(fields.deviceModel);
+ 	_systemVersion = std::move(fields.systemVersion);
++	if (_mode == Instance::Mode::Normal && ::Entiny::Config::DeviceInfoEnabled.current()) {
++		_deviceInfo = ::Entiny::StoredDeviceInfo();
++	}
+ 
+ 	_customDeviceModel = Core::App().settings().customDeviceModel();
+ 	Core::App().settings().customDeviceModelChanges(
+@@ -927,6 +933,9 @@ bool Instance::Private::isTestMode() const {
+ }
+ 
+ QString Instance::Private::deviceModel() const {
++	if (!_deviceInfo.model.isEmpty()) {
++		return _deviceInfo.model;
++	}
+ 	QMutexLocker lock(&_deviceModelMutex);
+ 	return _customDeviceModel.isEmpty()
+ 		? _deviceModelDefault
+@@ -934,7 +943,11 @@ QString Instance::Private::deviceModel() const {
+ }
+ 
+ QString Instance::Private::systemVersion() const {
+-	return _systemVersion;
++	return _deviceInfo.system.isEmpty() ? _systemVersion : _deviceInfo.system;
++}
++
++QString Instance::Private::appVersionOverride() const {
++	return _deviceInfo.version;
+ }
+ 
+ void Instance::Private::unpaused() {
+@@ -2155,6 +2168,10 @@ QString Instance::systemVersion() const {
+ 	return _private->systemVersion();
+ }
+ 
++QString Instance::appVersionOverride() const {
++	return _private->appVersionOverride();
++}
++
+ void Instance::setUpdatesHandler(Fn<void(const Response&)> handler) {
+ 	_private->setUpdatesHandler(std::move(handler));
+ }
+diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.h b/Telegram/SourceFiles/mtproto/mtp_instance.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mtproto/mtp_instance.h
++++ b/Telegram/SourceFiles/mtproto/mtp_instance.h
+@@ -82,6 +82,7 @@ public:
+ 	[[nodiscard]] bool isTestMode() const;
+ 	[[nodiscard]] QString deviceModel() const;
+ 	[[nodiscard]] QString systemVersion() const;
++	[[nodiscard]] QString appVersionOverride() const;
+ 
+ 	// Main thread.
+ 	void dcPersistentKeyChanged(DcId dcId, const AuthKeyPtr &persistentKey);
+diff --git a/Telegram/SourceFiles/mtproto/session_private.cpp b/Telegram/SourceFiles/mtproto/session_private.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mtproto/session_private.cpp
++++ b/Telegram/SourceFiles/mtproto/session_private.cpp
+@@ -684,7 +684,12 @@ void SessionPrivate::tryToSend() {
+ 		const auto systemVersion = (_currentDcType == DcType::Cdn)
+ 			? "n/a"
+ 			: _instance->systemVersion();
+-		const auto appVersion = ComputeAppVersion();
++		const auto versionOverride = (_currentDcType == DcType::Cdn)
++			? QString()
++			: _instance->appVersionOverride();
++		const auto appVersion = versionOverride.isEmpty()
++			? ComputeAppVersion()
++			: versionOverride;
+ 		const auto proxyType = _options->proxy.type;
+ 		const auto mtprotoProxy = (proxyType == ProxyData::Type::Mtproto)
+ 			|| (proxyType == ProxyData::Type::Web);

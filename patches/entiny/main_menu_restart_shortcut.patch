@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:17:01 +0200
+Subject: add an optional restart shortcut to the main menu.
+
+---
+ Telegram/Resources/langs/lang.strings            |  1 +
+ Telegram/SourceFiles/window/window_main_menu.cpp | 10 ++++++++++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9847,3 +9847,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_developer_badges" = "Show entinyGram developer badges";
+ "lng_entiny_developer_badge" = "entinyGram developer badge";
+ "lng_entiny_developer_badge_info" = "This user develops entinyGram";
++"lng_entiny_menu_restart_shortcut" = "Restart shortcut in the main menu";
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -793,6 +793,16 @@ void MainMenu::setupMenu() {
+ 		controller->showSettings();
+ 	});
+ 
++	if (::Entiny::Config::MenuRestartShortcut.current()) {
++		MenuOrder::Mark(addAction(
++			tr::lng_restart_button(),
++			{ &st::menuIconRestore },
++			place(u"restart"_q)
++		), u"restart"_q)->setClickedCallback([] {
++			Core::Restart();
++		});
++	}
++
+ 	if (::Entiny::Config::GhostMenuSwitch.current()) {
+ 		MenuOrder::Mark(addAction(
+ 			tr::lng_entiny_ghost(),

@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 05:34:16 +0200
+Subject: evict least recently used archive attachments above the selected limit
+
+---
+ Telegram/Resources/langs/lang.strings | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9923,3 +9923,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_archive_global_search" = "Search all archived messages";
+ "lng_entiny_archive_retention" = "Archive retention (days)";
+ "lng_entiny_archive_no_limit" = "Unlimited";
++"lng_entiny_archive_media_limit" = "Archive attachment limit (GiB)";

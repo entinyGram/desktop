@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:16:58 +0200
+Subject: add birthday and separate account details to own profile ordering.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +
+ .../info/profile/info_profile_actions.cpp     | 51 ++++++++++++++++---
+ 2 files changed, 46 insertions(+), 7 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9842,3 +9842,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_replace_all" = "Replace all";
+ "lng_entiny_enable_link_preview" = "Show link preview";
+ "lng_entiny_disable_link_preview" = "Hide link preview";
++"lng_entiny_profile_numeric_id" = "Account ID";
++"lng_entiny_profile_estimated_registration" = "Estimated registration date";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -241,7 +241,9 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+ 	return AboutValue(
+ 		peer
+ 	) | rpl::map([=](TextWithEntities &&value) {
+-		if (ShowPeerIdBelowAbout.value()) {
++		const auto separate = peer->isSelf()
++			&& ::Entiny::Config::ProfileInfoOrder.current();
++		if (!separate && ShowPeerIdBelowAbout.value()) {
+ 			using namespace Ui::Text;
+ 			if (!value.empty()) {
+ 				value.append("\n\n");
+@@ -255,7 +257,9 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+ 				value.append(Italic(u", dc: %1"_q.arg(dc)));
+ 			}
+ 		}
+-		if (const auto line = ::Entiny::Registration::EstimateLine(peer)
++		if (const auto line = separate
++			? QString()
++			: ::Entiny::Registration::EstimateLine(peer)
+ 			; !line.isEmpty()) {
+ 			if (!value.empty()) {
+ 				value.append(ShowPeerIdBelowAbout.value()
+@@ -1755,7 +1759,35 @@ BlockPart DetailsFiller::makeInfo() {
+ 			st::defaultPopupMenu,
+ 			u"bio"_q);
+ 		setupAboutContextMenu(about.text, AboutWithAdvancedValue(user));
+-		SetupAboutPeerIdDrag(about.text, user);
++		const auto reorderOwn = user->isSelf()
++			&& ::Entiny::Config::ProfileInfoOrder.current();
++		if (!reorderOwn) {
++			SetupAboutPeerIdDrag(about.text, user);
++		} else {
++			if (ShowPeerIdBelowAbout.value()) {
++				auto value = QString::number(user->id.value & PeerId::kChatTypeMask);
++				if (const auto dc = ::Entiny::Datacenter::ShownId(user)) {
++					value += u", dc: %1"_q.arg(dc);
++				}
++				addInfoOneLine(
++					tr::lng_entiny_profile_numeric_id(),
++					rpl::single(TextWithEntities{ value }),
++					tr::lng_group_invite_context_copy(tr::now),
++					st::infoProfileLabeledPadding,
++					st::defaultPopupMenu,
++					u"id"_q);
++			}
++			const auto registration = ::Entiny::Registration::EstimateLine(user);
++			if (!registration.isEmpty()) {
++				addInfoOneLine(
++					tr::lng_entiny_profile_estimated_registration(),
++					rpl::single(TextWithEntities{ registration }),
++					QString(),
++					st::infoProfileLabeledPadding,
++					st::defaultPopupMenu,
++					u"registration"_q);
++			}
++		}
+ 
+ 		const auto usernameLine = addInfoOneLine(
+ 			UsernamesSubtext(_peer, tr::lng_info_username_label()),
+@@ -1823,10 +1855,15 @@ BlockPart DetailsFiller::makeInfo() {
+ 		qrButton->setClickedCallback(showQr);
+ 
+ 		if (!user->isBot()) {
+-			tracker.track(result->add(
+-				CreateBirthday(result, controller, user),
+-				{},
+-				style::al_justify));
++			if (!reorderOwn || ::Entiny::MenuOrder::OwnProfileRowShown(
++					&user->session(), u"birthday"_q)) {
++				auto birthday = CreateBirthday(result, controller, user);
++				if (reorderOwn) {
++					::Entiny::MenuOrder::Mark(birthday.data(), u"birthday"_q);
++				}
++				tracker.track(result->add(
++					std::move(birthday), {}, style::al_justify));
++			}
+ 			tracker.track(result->add(
+ 				CreateWorkingHours(result, user), {}, style::al_justify));
+ 

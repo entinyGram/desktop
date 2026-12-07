@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 06:30:38 +0200
+Subject: anchor archive retention to authenticated server time
+
+---
+ Telegram/SourceFiles/mtproto/session_private.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Telegram/SourceFiles/mtproto/session_private.cpp b/Telegram/SourceFiles/mtproto/session_private.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mtproto/session_private.cpp
++++ b/Telegram/SourceFiles/mtproto/session_private.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "base/options.h"
+ #include "mtproto/session_private.h"
++#include "entiny/deleted/entiny_archive.h"
+ 
+ #include "core/version.h"
+ #include "mtproto/details/mtproto_bound_key_creator.h"
+@@ -1419,6 +1420,9 @@ void SessionPrivate::handleReceived() {
+ 				.serverTime = serverTime,
+ 				.badTime = badTime,
+ 			}, unpackedBudget, 0);
++			if (res == HandleResult::Success) {
++				::Entiny::Archive::ObserveServerTime(serverTime);
++			}
+ 		} else if (registered == ReceivedIdsManager::Result::TooOld) {
+ 			res = HandleResult::ResetSession;
+ 		}

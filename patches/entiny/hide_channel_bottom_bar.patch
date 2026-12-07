@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 22:30:01 +0200
+Subject: allow hiding the join and notification buttons in channels.
+
+---
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../SourceFiles/history/history_widget.cpp    | 33 +++++++++++++++----
+ Telegram/SourceFiles/history/history_widget.h |  1 +
+ .../SourceFiles/window/window_peer_menu.cpp   |  5 +++
+ 4 files changed, 34 insertions(+), 6 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -430,6 +430,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_similar" = "Similar channels card";
+ "lng_entiny_hide_gift_button" = "Gift button in message field";
+ "lng_entiny_hide_share_button" = "Share button next to messages";
++"lng_entiny_hide_channel_bottom_bar" = "Join and notification buttons at the bottom of channels";
+ "lng_entiny_hide_stories" = "Stories bar";
+ "lng_entiny_hide_offers" = "Premium offers";
+ "lng_entiny_hide_birthdays" = "Birthday suggestions";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -842,6 +842,14 @@ HistoryWidget::HistoryWidget(
+ 		}
+ 	}, lifetime());
+ 
++	::Entiny::Config::HideChannelBottomBar.changes(
++	) | rpl::on_next([=] {
++		if (_peer && _peer->isBroadcast()) {
++			updateControlsVisibility();
++			updateControlsGeometry();
++		}
++	}, lifetime());
++
+ 	::Entiny::Config::HideBotMenu.changes(
+ 	) | rpl::on_next([=] {
+ 		if (updateCmdStartShown()) {
+@@ -4449,9 +4457,9 @@ void HistoryWidget::updateControlsVisibility() {
+ 		} else if (isBlocked()) {
+ 			toggle(_unblock);
+ 		} else if (isJoinChannel()) {
+-			toggle(_joinChannel);
++			toggle(hideChannelBottomBar() ? nullptr : _joinChannel.data());
+ 		} else if (isMuteUnmute()) {
+-			toggle(_muteUnmute);
++			toggle(hideChannelBottomBar() ? nullptr : _muteUnmute.data());
+ 		} else if (isBotStart()) {
+ 			toggle(_botStart);
+ 		}
+@@ -7073,6 +7081,11 @@ bool HistoryWidget::isMuteUnmute() const {
+ 			|| _peer->isVerifyCodes());
+ }
+ 
++bool HistoryWidget::hideChannelBottomBar() const {
++	return _peer && _peer->isBroadcast()
++		&& ::Entiny::Config::HideChannelBottomBar.current();
++}
++
+ bool HistoryWidget::isSearching() const {
+ 	return _composeSearch != nullptr;
+ }
+@@ -8390,7 +8403,8 @@ void HistoryWidget::handleHistoryChange(not_null<const History*> history) {
+ 			const auto unblock = isBlocked();
+ 			const auto botStart = isBotStart();
+ 			const auto joinChannel = isJoinChannel();
+-			const auto muteUnmute = isMuteUnmute();
++			const auto showJoin = joinChannel && !hideChannelBottomBar();
++			const auto muteUnmute = isMuteUnmute() && !hideChannelBottomBar();
+ 			const auto reportMessages = isReportMessages();
+ 			const auto update = false
+ 				|| (_reportMessages->isHidden() == reportMessages)
+@@ -8401,7 +8415,7 @@ void HistoryWidget::handleHistoryChange(not_null<const History*> history) {
+ 				|| (!reportMessages
+ 					&& !unblock
+ 					&& !botStart
+-					&& _joinChannel->isHidden() == joinChannel)
++					&& _joinChannel->isHidden() == showJoin)
+ 				|| (!reportMessages
+ 					&& !unblock
+ 					&& !botStart
+@@ -8828,7 +8842,13 @@ void HistoryWidget::updateHistoryGeometry(
+ 			|| isJoinChannel()
+ 			|| isMuteUnmute()
+ 			|| isReportMessages())) {
+-		newScrollHeight -= _unblock->height();
++		if (!hideChannelBottomBar()
++			|| (!isJoinChannel() && !isMuteUnmute())
++			|| isSearching()
++			|| isBlocked()
++			|| isReportMessages()) {
++			newScrollHeight -= _unblock->height();
++		}
+ 	} else {
+ 		if (editingMessage() || _canSendMessages) {
+ 			newScrollHeight -= (fieldHeight() + 2 * st::historySendPadding);
+@@ -11229,7 +11249,8 @@ void HistoryWidget::handlePeerUpdate() {
+ 		const auto blockChanged = (_unblock->isHidden() == isBlocked());
+ 		if (blockChanged
+ 			|| (!isBlocked()
+-				&& (_joinChannel->isHidden() == isJoinChannel()))) {
++				&& (_joinChannel->isHidden()
++					== (isJoinChannel() && !hideChannelBottomBar())))) {
+ 			resize = true;
+ 		}
+ 		if (updateCanSendMessage()) {
+diff --git a/Telegram/SourceFiles/history/history_widget.h b/Telegram/SourceFiles/history/history_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.h
++++ b/Telegram/SourceFiles/history/history_widget.h
+@@ -781,6 +781,7 @@ private:
+ 	[[nodiscard]] bool isBlocked() const;
+ 	[[nodiscard]] bool isJoinChannel() const;
+ 	[[nodiscard]] bool isMuteUnmute() const;
++	[[nodiscard]] bool hideChannelBottomBar() const;
+ 	[[nodiscard]] bool isReportMessages() const;
+ 	bool updateCmdStartShown();
+ 	void updateSendButtonType();
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -1989,6 +1989,11 @@ void Filler::fillHistoryActions() {
+ 		}, &st::menuIconForward);
+ 	}
+ 	addToggleMuteSubmenu(true);
++	if (_peer && _peer->isBroadcast()
++		&& ::Entiny::Config::HideChannelBottomBar.current()) {
++		addJoinChat();
++		addSendGift();
++	}
+ 	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
+ 	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);
+ 	if (::Entiny::Config::HidePinnedForever.current()

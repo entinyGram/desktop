@@ -1,0 +1,159 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:54:03 +0200
+Subject: send a single unedited photo as a webp sticker from the attachment menu.
+
+---
+ Telegram/Resources/langs/lang.strings         |  3 +
+ Telegram/SourceFiles/boxes/send_files_box.cpp | 88 ++++++++++++++++++-
+ Telegram/SourceFiles/boxes/send_files_box.h   |  3 +
+ 3 files changed, 92 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9903,3 +9903,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_presence_start" = "Start recording";
+ "lng_entiny_presence_stop" = "Stop and erase this log";
+ "lng_entiny_presence_limit" = "You can record presence for up to 32 contacts";
++"lng_entiny_send_photo_as_sticker_enabled" = "Allow sending a single photo as a sticker";
++"lng_entiny_send_photo_as_sticker" = "Send photo as sticker";
++"lng_entiny_photo_as_sticker_failed" = "Could not encode this photo as a sticker";
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -5,7 +5,9 @@ the official desktop application for the Telegram messaging service.
+ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
++#include <QtCore/QBuffer>
+ #include "boxes/send_files_box.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/translate/entiny_draft_translation.h"
+ 
+ #include "lang/lang_keys.h"
+@@ -1476,9 +1478,86 @@ QImage SendFilesBox::preparePriceTagBg(QSize size) const {
+ 	return Images::Round(std::move(result), Images::CornersMask(radius));
+ }
+ 
++QImage SendFilesBox::entinyStickerPhoto() const {
++	if (!::Entiny::Config::SendPhotoAsSticker.current()
++		|| _sendType != Api::SendType::Normal
++		|| _confirmed || !_confirmedCallback || _preparing || _list.files.size() != 1
++		|| !(_limits & SendFilesAllow::Stickers) || hasPrice()
++		|| !fieldText().text.isEmpty()) {
++		return {};
++	}
++	const auto &file = _list.files.front();
++	if (!file.information || file.type != Ui::PreparedFile::Type::Photo
++		|| file.ttlSeconds || file.spoiler || !file.caption.text.isEmpty()) {
++		return {};
++	}
++	const auto image = std::get_if<Ui::PreparedFileInformation::Image>(&file.information->media);
++	return (image && !image->animated && !image->modifications) ? image->data : QImage();
++}
++
++void SendFilesBox::entinySendPhotoSticker() {
++	const auto photo = entinyStickerPhoto();
++	if (photo.isNull() || _entinyStickerEncoding) {
++		return;
++	}
++	_entinyStickerEncoding = true;
++	crl::async([weak = base::make_weak(this), photo] {
++		const auto size = photo.size().scaled(QSize(512, 512), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
++		auto image = photo.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
++		auto bytes = QByteArray();
++		{
++			auto buffer = QBuffer(&bytes);
++			if (!Ui::ValidateThumbDimensions(size.width(), size.height())
++				|| !buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "WEBP", 82)) {
++				bytes.clear();
++			}
++		}
++		crl::on_main([weak, key = photo.cacheKey(), image = std::move(image), bytes = std::move(bytes)]() mutable {
++			const auto box = weak.get();
++			if (!box) {
++				return;
++			}
++			box->_entinyStickerEncoding = false;
++			if (box->entinyStickerPhoto().cacheKey() != key) {
++				return;
++			}
++			if (bytes.isEmpty() || bytes.size() > 512 * 1024) {
++				box->showToast(tr::lng_entiny_photo_as_sticker_failed(tr::now));
++				return;
++			}
++			auto list = Ui::PreparedList();
++			auto file = Ui::PreparedFile(QString());
++			file.type = Ui::PreparedFile::Type::Photo;
++			file.content = std::move(bytes);
++			file.size = file.content.size();
++			file.displayName = u"sticker.webp"_q;
++			file.information = std::make_unique<Ui::PreparedFileInformation>();
++			file.information->filemime = u"image/webp"_q;
++			file.information->media = Ui::PreparedFileInformation::Image{
++				.data = std::move(image), .format = QByteArray("webp"),
++			};
++			if (box->_check && !box->_check(file, false, false)) {
++				return;
++			}
++			list.files.push_back(std::move(file));
++			auto way = box->_sendWay.current();
++			way.setSendImagesAsPhotos(false);
++			way.setGroupFiles(false);
++			auto groups = DivideByGroups(std::move(list), way, false);
++			auto bundle = PrepareFilesBundle(std::move(groups), way, false);
++			box->_confirmed = true;
++			box->_confirmedCallback(std::move(bundle), {}, box->_replyTo);
++			if (const auto ready = weak.get()) {
++				ready->closeBox();
++			}
++		});
++	});
++}
++
+ void SendFilesBox::addMenuButton() {
+ 	const auto details = _sendMenuDetails();
+-	if (!hasSendMenu(details) && !canArchiveAll() && !hasArchives()) {
++	if (!hasSendMenu(details) && !canArchiveAll() && !hasArchives()
++		&& !::Entiny::Config::SendPhotoAsSticker.current()) {
+ 		return;
+ 	}
+ 
+@@ -1507,7 +1586,12 @@ void SendFilesBox::addMenuButton() {
+ 			_sendMenuCallback,
+ 			&_st.tabbed.icons,
+ 			position);
+-		if (result == SendMenu::FillMenuResult::Failed || _menu->empty()) {
++		const auto sticker = !entinyStickerPhoto().isNull();
++		if (sticker) {
++			_menu->addAction(tr::lng_entiny_send_photo_as_sticker(tr::now),
++				[=] { entinySendPhotoSticker(); });
++		}
++		if ((!sticker && result == SendMenu::FillMenuResult::Failed) || _menu->empty()) {
+ 			_menu = nullptr;
+ 			return true;
+ 		}
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.h b/Telegram/SourceFiles/boxes/send_files_box.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.h
++++ b/Telegram/SourceFiles/boxes/send_files_box.h
+@@ -235,6 +235,8 @@ private:
+ 		Ui::SendFilesWay way,
+ 		bool silent = false) const;
+ 	void addMenuButton();
++	[[nodiscard]] QImage entinyStickerPhoto() const;
++	void entinySendPhotoSticker();
+ 	void applyBlockChanges();
+ 	void toggleSpoilers(bool enabled);
+ 	void setSendLargePhotos(bool enabled);
+@@ -318,6 +320,7 @@ private:
+ 
+ 	const std::shared_ptr<ChatHelpers::Show> _show;
+ 	const style::ComposeControls &_st;
++	bool _entinyStickerEncoding = false;
+ 	const Api::SendType _sendType = Api::SendType();
+ 
+ 	QString _titleText;

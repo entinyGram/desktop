@@ -6,6 +6,8 @@
 
 #include <QtCore/QDataStream>
 
+#include <optional>
+
 namespace Storage {
 class Account;
 } // namespace Storage
@@ -20,8 +22,10 @@ public:
 		Fn<void(QDataStream&)> write);
 
 	[[nodiscard]] QByteArray read() const;
+	[[nodiscard]] std::optional<QByteArray> readChecked() const;
 	void changed();
 	void save();
+	void clear(bool queued = false);
 
 private:
 	const ::Storage::Account &_local;

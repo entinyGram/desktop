@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:29:16 +0200
+Subject: expose the stock sticker size option in entinygram settings.
+
+---
+ Telegram/Resources/langs/lang.strings                         | 1 +
+ Telegram/SourceFiles/core/application.cpp                     | 1 +
+ .../SourceFiles/history/view/media/history_view_sticker.cpp   | 4 ++--
+ 3 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9828,3 +9828,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_small_gifs" = "Smaller GIFs in chats (restart required)";
+ "lng_entiny_hide_reply_background" = "Hide reply background inside message bubbles";
+ "lng_entiny_rounded_stickers" = "Rounded sticker corners";
++"lng_entiny_sticker_size" = "Sticker size (restart required)";
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -369,6 +369,7 @@ void Application::run() {
+ 	Ui::InitTextOptions();
+ 	Ui::StartCachedCorners();
+ 	Ui::Emoji::Init();
++	::Entiny::Config::ReadStartupStickerSize();
+ 	Ui::PreloadTextSpoilerMask(_lifetime);
+ 	startShortcuts();
+ 	startEmojiImageLoader();
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_sticker.cpp b/Telegram/SourceFiles/history/view/media/history_view_sticker.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_sticker.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_sticker.cpp
+@@ -201,9 +201,9 @@ bool Sticker::readyToDrawAnimationFrame() {
+ 
+ QSize Sticker::Size() {
+ 	const auto side = std::min(st::maxStickerSize, kMaxSizeFixed);
+-	if (OptionStickerSize.value() > 0) [[unlikely]] {
++	if (const auto size = ::Entiny::Config::StartupStickerSize(); size > 0) [[unlikely]] {
+ 		const auto scaled = std::clamp(
+-			style::ConvertScale(OptionStickerSize.value()),
++			style::ConvertScale(size),
+ 			style::ConvertScale(50),
+ 			side);
+ 		return { scaled, scaled };

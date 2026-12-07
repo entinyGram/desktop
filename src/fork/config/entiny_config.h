@@ -25,10 +25,80 @@ private:
 
 };
 
+struct DeviceInfo {
+	QString model;
+	QString system;
+	QString version;
+};
+
+[[nodiscard]] DeviceInfo StoredDeviceInfo();
+void StoreDeviceInfo(const DeviceInfo &info);
+
 [[nodiscard]] QJsonArray StoredList(const QString &key);
 void StoreList(const QString &key, const QJsonArray &list);
 
 namespace Config {
+
+extern Toggle SendPhotoAsSticker;
+
+extern Toggle ContactPresenceLog;
+
+extern Toggle KeepRemovedChatMedia;
+
+extern Toggle HideGhostHeaderIndicator;
+
+extern Toggle GhostChatIndicators;
+
+extern Toggle MenuClearCache;
+
+extern Toggle ObserveReadTimes;
+
+extern Toggle MatchComposerTextSize;
+
+extern Toggle DisableRoundMirror;
+
+void ReadStartupChatTextSize();
+void ReadStartupSmallGifs();
+void ReadStartupStickerSize();
+[[nodiscard]] int StartupChatTextSize();
+[[nodiscard]] bool StartupSmallGifs();
+[[nodiscard]] int StartupStickerSize();
+
+extern Toggle ResendViewOnce;
+
+extern Toggle DeviceInfoEnabled;
+
+extern Toggle BookmarksEnabled;
+
+extern Toggle SendLinkPreviewMedia;
+
+extern Toggle TypingStatusSpoof;
+
+extern Toggle MenuRestartShortcut;
+
+extern Toggle DeveloperBadges;
+
+extern Toggle InputActions;
+
+extern Toggle SelectionNoQuoteButton;
+
+extern Toggle HideSendAs;
+
+extern Toggle HideBlockedMessages;
+
+extern Toggle RoundedStickers;
+
+extern Toggle HideReplyBackground;
+
+extern Toggle SmallGifs;
+
+extern Toggle FastFileUpload;
+
+extern Toggle VoiceEnhance;
+
+extern Toggle MusicSleepTimer;
+
+extern Toggle ShortMediaPosition;
 
 extern Toggle HideAds;
 extern Toggle HideSimilarChannels;
@@ -53,12 +123,16 @@ extern Toggle AllowProtectedCopy;
 extern Toggle AllowProtectedForward;
 extern Toggle BypassGifRestrictions;
 extern Toggle AllowScreenshots;
+[[nodiscard]] int MessageTextSizeOffset();
+void SetMessageTextSizeOffset(int offset);
+
 extern Toggle ShowSeconds;
 extern Toggle ExactCounts;
 extern Toggle SkipLinkConfirm;
 extern Toggle HideGreetingSticker;
 extern Toggle NoLinkPreviews;
 extern Toggle HideShareButton;
+extern Toggle HideChannelBottomBar;
 extern Toggle HideReactions;
 extern Toggle HideReactionBadges;
 extern Toggle ShowSpoilers;
@@ -82,6 +156,11 @@ extern Toggle HideProfileIcons;
 extern Toggle HideOnlineDots;
 extern Toggle ShowDatacenter;
 extern Toggle BellInChatMenu;
+extern Toggle AddToFolderInChat;
+extern Toggle GroupEntinyChatActions;
+extern Toggle ChatMenuOrder;
+extern Toggle JumpToDiscussion;
+extern Toggle SaveSelectedMedia;
 extern Toggle DisableSetReactions;
 extern Toggle InstantReadReactions;
 extern Toggle LocalHideMessage;
@@ -125,6 +204,9 @@ extern Toggle HideFolderCounters;
 extern Toggle HideHashtagSuggestions;
 extern Toggle HideStoriesTab;
 extern Toggle FreeChatTranslation;
+extern Toggle GoogleTranslation;
+[[nodiscard]] bool ExternalHttpAllowed();
+void SetExternalHttpAllowed(bool allowed);
 extern Toggle LocalPremium;
 extern Toggle LocalCustomEmoji;
 extern Toggle LocalNames;

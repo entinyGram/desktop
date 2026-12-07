@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 05:33:15 +0200
+Subject: expire archived records and edits after the selected retention period
+
+---
+ Telegram/Resources/langs/lang.strings | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9921,3 +9921,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_ai_task_transcribe" = "Transcription";
+ "lng_entiny_ai_profile_new" = "Add profile";
+ "lng_entiny_archive_global_search" = "Search all archived messages";
++"lng_entiny_archive_retention" = "Archive retention (days)";
++"lng_entiny_archive_no_limit" = "Unlimited";

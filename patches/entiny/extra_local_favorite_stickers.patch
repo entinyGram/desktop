@@ -1,0 +1,164 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 01:11:05 +0200
+Subject: keep favorite stickers above the server limit in the local vault.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +-
+ .../SourceFiles/api/api_toggling_media.cpp    |  3 ++-
+ Telegram/SourceFiles/apiwrap.cpp              |  1 +
+ .../chat_helpers/stickers_list_widget.cpp     | 26 ++++++++++++-------
+ .../data/stickers/data_stickers.cpp           |  3 +++
+ .../SourceFiles/data/stickers/data_stickers.h |  7 +++++
+ 6 files changed, 30 insertions(+), 12 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -696,7 +696,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_pinned_return" = "Return after jumping to a pinned message";
+ "lng_entiny_saved_media_date" = "Media date in saved file names";
+ "lng_entiny_sticker_pack_zip" = "Download pack as ZIP";
+-"lng_entiny_unlimited_favorite_stickers" = "Unlimited Favorite Stickers & GIFs";
++"lng_entiny_unlimited_favorite_stickers" = "Keep extra favorite stickers and GIFs on this device";
+ "lng_entiny_download_sticker_pack_zip" = "Download pack as ZIP";
+ "lng_entiny_sticker_pack_zip_failed" = "Failed to download the pack";
+ "lng_entiny_save_stickers" = "Save stickers from the sticker panel";
+diff --git a/Telegram/SourceFiles/api/api_toggling_media.cpp b/Telegram/SourceFiles/api/api_toggling_media.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_toggling_media.cpp
++++ b/Telegram/SourceFiles/api/api_toggling_media.cpp
+@@ -66,7 +66,8 @@ void ToggleFavedSticker(
+ 		not_null<DocumentData*> document,
+ 		Data::FileOrigin origin,
+ 		bool faved) {
+-	if (faved && !document->sticker()) {
++	if ((faved && !document->sticker())
++		|| ::Entiny::FavoriteStickers::TryToggle(document, faved)) {
+ 		return;
+ 	}
+ 	auto done = [=] {
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -3424,6 +3424,7 @@ void ApiWrap::requestFavedStickers(std::optional<TimeId> now) {
+ 	_favedStickersUpdateRequest = request(MTPmessages_GetFavedStickers(
+ 		MTP_long(now ? Api::CountFavedStickersHash(_session) : 0)
+ 	)).done([=](const MTPmessages_FavedStickers &result) {
++		_session->data().stickers().entinyMarkFavedCloudLoaded();
+ 		_session->data().stickers().setLastFavedUpdate(crl::now());
+ 		_favedStickersUpdateRequest = 0;
+ 
+diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
++++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
+@@ -6,6 +6,8 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "chat_helpers/stickers_list_widget.h"
++#include "entiny/stickers/entiny_saved_gifs.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "base/options.h"
+ #include "base/timer_rpl.h"
+@@ -384,7 +386,8 @@ StickersListWidget::StickersListWidget(
+ 	} else {
+ 		rpl::merge(
+ 			Data::AmPremiumValue(&session()) | rpl::to_empty,
+-			session().api().premium().cloudSetUpdated()
++			session().api().premium().cloudSetUpdated(),
++			::Entiny::Config::UnlimitedFavoriteStickers.changes()
+ 		) | rpl::on_next([=] {
+ 			refreshStickers();
+ 		}, lifetime());
+@@ -3433,7 +3436,9 @@ void StickersListWidget::removeFavedSticker(int section, int index) {
+ 	clearSelection();
+ 	const auto &sticker = _mySets[section].stickers[index];
+ 	const auto document = sticker.document;
+-	session().data().stickers().setFaved(_show, document, false);
++	if (!::Entiny::FavoriteStickers::Contains(document)) {
++		session().data().stickers().setFaved(_show, document, false);
++	}
+ 	Api::ToggleFavedSticker(
+ 		_show,
+ 		document,
+@@ -3919,14 +3924,13 @@ void StickersListWidget::refreshFavedStickers() {
+ 	clearSelection();
+ 	const auto &sets = session().data().stickers().sets();
+ 	const auto it = sets.find(Data::Stickers::FavedSetId);
+-	if (it == sets.cend()) {
+-		return;
+-	}
++	const auto set = (it == sets.cend()) ? nullptr : it->second.get();
++	const auto stickers = ::Entiny::FavoriteStickers::Displayed(
++		&session(), set ? set->stickers : Data::StickersPack());
+ 	const auto skipPremium = !session().premiumPossible();
+-	const auto set = it->second.get();
+ 	const auto externalLayout = false;
+ 	const auto shortName = QString();
+-	auto elements = PrepareStickers(set->stickers, skipPremium);
++	auto elements = PrepareStickers(stickers, skipPremium);
+ 	if (elements.empty()) {
+ 		return;
+ 	}
+@@ -3936,13 +3940,15 @@ void StickersListWidget::refreshFavedStickers() {
+ 		(SetFlag::Official | SetFlag::Special),
+ 		Lang::Hard::FavedSetTitle(),
+ 		shortName,
+-		set->count,
++		(set && !::Entiny::Config::UnlimitedFavoriteStickers.current())
++			? set->count
++			: int(stickers.size()),
+ 		externalLayout,
+ 		std::move(elements)
+ 	});
+ 	_favedStickersMap = base::flat_set<not_null<DocumentData*>> {
+-		set->stickers.begin(),
+-		set->stickers.end()
++		stickers.begin(),
++		stickers.end()
+ 	};
+ }
+ 
+diff --git a/Telegram/SourceFiles/data/stickers/data_stickers.cpp b/Telegram/SourceFiles/data/stickers/data_stickers.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/stickers/data_stickers.cpp
++++ b/Telegram/SourceFiles/data/stickers/data_stickers.cpp
+@@ -606,6 +606,9 @@ void Stickers::undoInstallLocally(uint64 setId) {
+ }
+ 
+ bool Stickers::isFaved(not_null<const DocumentData*> document) const {
++	if (::Entiny::FavoriteStickers::Contains(document)) {
++		return true;
++	}
+ 	const auto &sets = this->sets();
+ 	const auto it = sets.find(FavedSetId);
+ 	if (it == sets.cend()) {
+diff --git a/Telegram/SourceFiles/data/stickers/data_stickers.h b/Telegram/SourceFiles/data/stickers/data_stickers.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/stickers/data_stickers.h
++++ b/Telegram/SourceFiles/data/stickers/data_stickers.h
+@@ -121,6 +121,12 @@ public:
+ 		}
+ 		_lastRecentAttachedUpdate = update;
+ 	}
++	[[nodiscard]] bool entinyFavedCloudLoaded() const {
++		return _entinyFavedCloudLoaded;
++	}
++	void entinyMarkFavedCloudLoaded() {
++		_entinyFavedCloudLoaded = true;
++	}
+ 	[[nodiscard]] bool favedUpdateNeeded(crl::time now) const {
+ 		return updateNeeded(_lastFavedUpdate, now);
+ 	}
+@@ -314,6 +320,7 @@ private:
+ 	crl::time _lastUpdate = 0;
+ 	crl::time _lastRecentUpdate = 0;
+ 	crl::time _lastFavedUpdate = 0;
++	bool _entinyFavedCloudLoaded = false;
+ 	crl::time _lastFeaturedUpdate = 0;
+ 	crl::time _lastSavedGifsUpdate = 0;
+ 	crl::time _lastMasksUpdate = 0;

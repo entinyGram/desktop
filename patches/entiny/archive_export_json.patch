@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 05:35:06 +0200
+Subject: export archive records and edit history to a local json file
+
+---
+ Telegram/Resources/langs/lang.strings | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9924,3 +9924,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_archive_retention" = "Archive retention (days)";
+ "lng_entiny_archive_no_limit" = "Unlimited";
+ "lng_entiny_archive_media_limit" = "Archive attachment limit (GiB)";
++"lng_entiny_archive_export_json" = "Export archive as JSON";
++"lng_entiny_archive_export_done" = "Archive exported";
++"lng_entiny_archive_export_failed" = "Could not export the archive";

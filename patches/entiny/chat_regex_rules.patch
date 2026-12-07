@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:57:22 +0200
+Subject: allow regex cleanup rules for individual chats.
+
+---
+ Telegram/Resources/langs/lang.strings            | 1 +
+ Telegram/SourceFiles/window/window_peer_menu.cpp | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9880,3 +9880,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_resend_view_once_failed" = "The local media is unavailable or cannot be sent to this chat";
+ "lng_entiny_disable_round_mirror" = "Disable mirroring for round video messages";
+ "lng_entiny_match_composer_text_size" = "Match the input text size to messages in new chat views";
++"lng_entiny_chat_regex_rules" = "Chat text cleanup rules";
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/window_peer_menu.h"
++#include "entiny/chats/entiny_text_cleaner.h"
+ 
+ #include "base/call_delayed.h"
+ #include "entiny/chats/entiny_silent_broadcast.h"
+@@ -2013,6 +2014,7 @@ void Filler::fillHistoryActions() {
+ 	::Entiny::Ghost::AddOverridesAction(
+ 		_peer, collect(u"ghost_overrides"_q, group));
+ 	::Entiny::TypingSpoof::AddAction(_controller, _peer, _addAction);
++	::Entiny::TextCleaner::AddRulesAction(_controller, _peer, _addAction);
+ 	if (::Entiny::Config::HidePinnedForever.current()
+ 		&& _thread
+ 		&& _peer

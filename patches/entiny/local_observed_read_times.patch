@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:58:58 +0200
+Subject: remember locally observed outbox read updates in message details.
+
+---
+ Telegram/Resources/langs/lang.strings    | 2 ++
+ Telegram/SourceFiles/history/history.cpp | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9881,3 +9881,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_disable_round_mirror" = "Disable mirroring for round video messages";
+ "lng_entiny_match_composer_text_size" = "Match the input text size to messages in new chat views";
+ "lng_entiny_chat_regex_rules" = "Chat text cleanup rules";
++"lng_entiny_observe_read_times" = "Remember when this device observes outgoing messages being read";
++"lng_entiny_observed_read_at" = "Read observed on this device";
+diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history.cpp
++++ b/Telegram/SourceFiles/history/history.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history.h"
++#include "entiny/chats/entiny_message_details.h"
+ 
+ #include "history/view/history_view_element.h"
+ #include "history/view/history_view_item_preview.h"
+@@ -2317,6 +2318,7 @@ void History::inboxRead(not_null<const HistoryItem*> wasRead) {
+ }
+ 
+ void History::outboxRead(MsgId upTo) {
++	::Entiny::MessageDetails::RecordObservedRead(this, upTo);
+ 	setOutboxReadTill(upTo);
+ 	if (const auto last = chatListMessage()) {
+ 		if (last->out() && last->isRegular() && last->id <= upTo) {

@@ -1,12 +1,16 @@
 #include "entiny/chats/entiny_side_button.h"
+#include "mainwidget.h"
+#include "base/unixtime.h"
 
 #include "boxes/delete_messages_box.h"
 #include "boxes/moderate_messages_box.h"
 #include "boxes/share_box.h"
+#include "boxes/translate_box.h"
 #include "data/data_groups.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_types.h"
+#include "entiny/restrictions/entiny_restrictions.h"
 #include "entiny/chats/entiny_message_details.h"
 #include "entiny/vault/entiny_vault.h"
 #include "entiny/vault/entiny_vault_file.h"
@@ -29,8 +33,10 @@ enum class SideAction {
 	Save = 2,
 	NoQuote = 4,
 	Copy = 5,
+	Translate = 6,
 	Details = 7,
 	Delete = 8,
+	Edit = 9,
 };
 
 const auto kKey = u"side_button_action"_q;
@@ -63,7 +69,9 @@ void ChooseSideButtonAction(
 	add(SideAction::Save, tr::lng_saved_short(tr::now));
 	add(SideAction::NoQuote, tr::lng_entiny_forward_no_quote(tr::now));
 	add(SideAction::Copy, tr::lng_context_copy_text(tr::now));
+	add(SideAction::Translate, tr::lng_entiny_side_translate(tr::now));
 	add(SideAction::Details, tr::lng_entiny_message_details(tr::now));
+	add(SideAction::Edit, tr::lng_context_edit_msg(tr::now));
 	add(SideAction::Delete, tr::lng_context_delete_msg(tr::now));
 	box->addButton(tr::lng_settings_save(), [=] {
 		const auto action = group->current();
@@ -139,6 +147,23 @@ bool RunSideButtonAction(
 		TextUtilities::SetClipboardText(text);
 		return true;
 	}
+	case SideAction::Translate: {
+		const auto text = item->originalText();
+		if (!item->isRegular() || text.empty() || Ui::SkipTranslate(text)) {
+			return false;
+		}
+		controller->show(Box(
+			Ui::TranslateBox,
+			history->peer,
+			item->fullId().msg,
+			text,
+			::Entiny::Restrictions::ForbidsCopy(item),
+			::Entiny::Restrictions::IsCopyRestricted(item)));
+		return true;
+	}
+	case SideAction::Edit:
+		return item->allowsEdit(base::unixtime::now())
+			&& controller->content()->entinyEditCurrentMessage(item);
 	case SideAction::Details:
 		if (!item->isRegular()) {
 			return false;

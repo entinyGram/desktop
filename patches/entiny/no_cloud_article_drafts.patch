@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:26:09 +0200
+Subject: include article drafts in the local-only draft setting.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 ++
+ Telegram/SourceFiles/apiwrap.cpp              | 15 ++++----
+ Telegram/SourceFiles/apiwrap.h                |  6 ++--
+ .../iv/editor/iv_editor_session.cpp           | 36 +++++++++++++++++--
+ 4 files changed, 49 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -614,6 +614,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_streamer_about" = "Hides main windows, the media viewer and in-app notifications from screen capture. Calls, picture-in-picture and system notifications are not covered.";
+ "lng_entiny_instant_notifications" = "Notify without delay";
+ "lng_entiny_no_cloud_drafts" = "Do not upload drafts";
++"lng_entiny_save_article_to_cloud" = "Save this article draft to Telegram’s cloud?";
++"lng_entiny_close_article_without_save" = "Close without saving";
+ "lng_entiny_hide_bot_menu" = "Bot menu button";
+ "lng_entiny_disable_chat_themes" = "Chat themes and wallpapers";
+ "lng_entiny_hide_folder_counters" = "Folder unread counters";
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -2427,14 +2427,16 @@ mtpRequestId ApiWrap::saveDraftToCloud(
+ 		not_null<Data::Thread*> thread,
+ 		const Data::Draft &draft,
+ 		Fn<void()> done,
+-		Fn<void(const MTP::Error &)> fail) {
++		Fn<void(const MTP::Error &)> fail,
++		bool explicitlySaveArticle) {
+ 	const auto weak = base::make_weak(thread);
+ 	const auto requestId = savePreparedDraftToCloud(
+ 		thread,
+ 		draft,
+ 		false,
+ 		std::move(done),
+-		std::move(fail));
++		std::move(fail),
++		explicitlySaveArticle);
+ 	if (!requestId) {
+ 		return 0;
+ 	}
+@@ -2447,7 +2449,8 @@ mtpRequestId ApiWrap::savePreparedDraftToCloud(
+ 		const Data::Draft &draft,
+ 		bool clearOnFail,
+ 		Fn<void()> done,
+-		Fn<void(const MTP::Error &)> fail) {
++		Fn<void(const MTP::Error &)> fail,
++		bool explicitlySaveArticle) {
+ 	const auto weak = base::make_weak(thread);
+ 	const auto history = thread->owningHistory();
+ 	const auto topicRootId = thread->topicRootId();
+@@ -2464,9 +2467,9 @@ mtpRequestId ApiWrap::savePreparedDraftToCloud(
+ 		: std::shared_ptr<Callbacks>();
+ 
+ 	// entiny: empty drafts still upload so that clearing reaches the server.
+-	if (::Entiny::Config::NoCloudDrafts.current()
+-		&& !draft.hasRichMessage()
+-		&& !draft.textWithTags.text.isEmpty()) {
++	if (!explicitlySaveArticle
++		&& ::Entiny::Config::NoCloudDrafts.current()
++		&& (draft.hasRichMessage() || !draft.textWithTags.text.isEmpty())) {
+ 		return 0;
+ 	}
+ 
+diff --git a/Telegram/SourceFiles/apiwrap.h b/Telegram/SourceFiles/apiwrap.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.h
++++ b/Telegram/SourceFiles/apiwrap.h
+@@ -179,7 +179,8 @@ public:
+ 		not_null<Data::Thread*> thread,
+ 		const Data::Draft &draft,
+ 		Fn<void()> done = nullptr,
+-		Fn<void(const MTP::Error &)> fail = nullptr);
++		Fn<void(const MTP::Error &)> fail = nullptr,
++		bool explicitlySaveArticle = false);
+ 
+ 	void savePinnedOrder(Data::Folder *folder);
+ 	void savePinnedOrder(not_null<Data::Forum*> forum);
+@@ -548,7 +549,8 @@ private:
+ 		const Data::Draft &draft,
+ 		bool clearOnFail,
+ 		Fn<void()> done = nullptr,
+-		Fn<void(const MTP::Error &)> fail = nullptr);
++		Fn<void(const MTP::Error &)> fail = nullptr,
++		bool explicitlySaveArticle = false);
+ 
+ 	void resolveMessageDatas();
+ 	void finalizeMessageDataRequest(
+diff --git a/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp b/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
++++ b/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/premium_preview_box.h"
+ #include "chat_helpers/compose/compose_show.h"
+ #include "core/application.h"
++#include "entiny/config/entiny_config.h"
+ #include "core/core_settings.h"
+ #include "core/shortcuts.h"
+ #include "data/components/ephemeral_messages.h"
+@@ -1243,6 +1244,35 @@ private:
+ 		if (!_composeAction || !_composeThreadKey) {
+ 			return true;
+ 		}
++		if (::Entiny::Config::NoCloudDrafts.current()) {
++			const auto show = resolveShow();
++			if (!show) {
++				cancelRichDraftAutosave();
++				return true;
++			}
++			show->show(Box([weak = weak_from_this()](not_null<Ui::GenericBox*> box) {
++				box->setWidth(st::boxWideWidth);
++				box->addRow(object_ptr<Ui::FlatLabel>(
++					box, tr::lng_entiny_save_article_to_cloud(), st::boxLabel));
++				box->addButton(tr::lng_settings_save(), [=] {
++					box->closeBox();
++					if (const auto session = weak.lock()) {
++						session->startCloseWithDraftSave();
++					}
++				});
++				box->addButton(tr::lng_entiny_close_article_without_save(), [=] {
++					box->closeBox();
++					if (const auto session = weak.lock()) {
++						session->cancelRichDraftAutosave();
++						if (session->_windowHost) {
++							session->_windowHost->close();
++						}
++					}
++				});
++				box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
++			}));
++			return false;
++		}
+ 		startCloseWithDraftSave();
+ 		return false;
+ 	}
+@@ -4454,7 +4484,8 @@ void ArticleSession::saveRichDraftNow() {
+ 		|| !_windowHost
+ 		|| _submittedPage
+ 		|| _submitApiRequested
+-		|| _closeDraftSaveActive) {
++		|| _closeDraftSaveActive
++		|| ::Entiny::Config::NoCloudDrafts.current()) {
+ 		return;
+ 	}
+ 	const auto prepared = prepareRichDraftForAutosave();
+@@ -4546,7 +4577,8 @@ void ArticleSession::saveRichDraftForClose(uint64 generation) {
+ 			if (const auto session = weak.lock()) {
+ 				session->closeWithDraftSaveFailed(generation, error.type());
+ 			}
+-		});
++		},
++		true);
+ 	if (!_closeDraftSaveRequestId) {
+ 		closeWithDraftSaveFailed(generation);
+ 	}

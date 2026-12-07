@@ -1,0 +1,626 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 22:30:02 +0200
+Subject: allow choosing google translate for message translation.
+
+---
+ Telegram/Resources/langs/lang.strings         |   3 +
+ Telegram/SourceFiles/boxes/translate_box.cpp  |  42 +++-
+ .../view/history_view_translate_bar.cpp       |  22 +-
+ .../history/view/history_view_translate_bar.h |   1 +
+ .../view/history_view_translate_tracker.cpp   |  34 ++-
+ .../view/history_view_translate_tracker.h     |   1 +
+ .../SourceFiles/lang/translate_provider.cpp   |  19 +-
+ .../SourceFiles/lang/translate_provider.h     |   5 +-
+ .../lang/translate_url_provider.cpp           | 208 ++++++++++++++++--
+ .../SourceFiles/lang/translate_url_provider.h |   3 +
+ 10 files changed, 296 insertions(+), 42 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -615,6 +615,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_hashtags" = "Hashtag suggestions";
+ "lng_entiny_hide_stories_tab" = "Stories tab in profiles";
+ "lng_entiny_free_translation" = "Translate whole chats without Premium";
++"lng_entiny_translation_provider" = "Translation provider";
++"lng_entiny_translation_stock" = "Telegram / Cocoon (default)";
++"lng_entiny_translation_google" = "Google Translate (sends text to Google)";
+ "lng_entiny_show_sensitive" = "Show sensitive media";
+ "lng_entiny_message_details_toggle" = "Message details in the message menu";
+ "lng_entiny_message_details" = "Message details";
+diff --git a/Telegram/SourceFiles/boxes/translate_box.cpp b/Telegram/SourceFiles/boxes/translate_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/translate_box.cpp
++++ b/Telegram/SourceFiles/boxes/translate_box.cpp
+@@ -6,6 +6,8 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "boxes/translate_box.h"
++#include "lang/translate_mtproto_provider.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "boxes/translate_box_content.h"
+ #include "lang/translate_provider.h"
+ 
+@@ -453,14 +455,24 @@ void TranslateBox(
+ 		TextWithEntities text,
+ 		bool hasCopyRestriction) {
+ 	struct State {
+-		State(not_null<Main::Session*> session)
+-		: provider(CreateTranslateProvider(session)) {
++		State(not_null<Main::Session*> session, bool protectedSource)
++		: cloudOnly(protectedSource)
++		, provider(cloudOnly
++			? CreateMTProtoTranslateProvider(session)
++			: CreateTranslateProvider(session)) {
+ 		}
+ 
++		const bool cloudOnly;
+ 		std::unique_ptr<TranslateProvider> provider;
++		std::unique_ptr<TranslateProvider> restrictedProvider;
+ 		rpl::variable<LanguageId> to;
+ 	};
+-	const auto state = box->lifetime().make_state<State>(&peer->session());
++	const auto item = IsServerMsgId(msgId) ? peer->owner().message(peer->id, msgId) : nullptr;
++	const auto restricted = hasCopyRestriction
++		|| !Entiny::Restrictions::AllowsCopy(peer)
++		|| (item && Entiny::Restrictions::ForbidsCopy(item));
++	const auto state = box->lifetime().make_state<State>(
++		&peer->session(), restricted || (IsServerMsgId(msgId) && !item));
+ 	if (IsServerMsgId(msgId) && state->provider->supportsMessageId()) {
+ 		if (const auto item = peer->owner().message(peer->id, msgId)) {
+ 			if (const auto page = item->richPage()) {
+@@ -470,7 +482,7 @@ void TranslateBox(
+ 						msgId,
+ 						page,
+ 						text,
+-						hasCopyRestriction)) {
++						restricted)) {
+ 					return;
+ 				}
+ 			}
+@@ -486,7 +498,7 @@ void TranslateBox(
+ 
+ 	TranslateBoxContent(box, {
+ 		.text = request->text,
+-		.hasCopyRestriction = hasCopyRestriction,
++		.hasCopyRestriction = restricted,
+ 		.textContext = Core::TextContext({ .session = &peer->session() }),
+ 		.to = state->to.value(),
+ 		.chooseTo = [=] {
+@@ -497,8 +509,24 @@ void TranslateBox(
+ 		.request = [=](
+ 				LanguageId to,
+ 				Fn<void(TranslateBoxContentResult)> done) {
+-			state->provider->request(
+-				*request,
++			auto chosen = state->provider.get();
++			auto prepared = *request;
++			if (!state->cloudOnly) {
++				const auto item = IsServerMsgId(msgId)
++					? peer->owner().message(peer->id, msgId)
++					: nullptr;
++				if (!Entiny::Restrictions::AllowsCopy(peer)
++					|| (item && Entiny::Restrictions::ForbidsCopy(item))
++					|| (IsServerMsgId(msgId) && !item)) {
++					if (!state->restrictedProvider) {
++						state->restrictedProvider = CreateMTProtoTranslateProvider(&peer->session());
++					}
++					chosen = state->restrictedProvider.get();
++					prepared.msgId = IsServerMsgId(msgId) ? msgId.bare : 0;
++				}
++			}
++			chosen->request(
++				std::move(prepared),
+ 				to,
+ 				[done = std::move(done)](TranslateProviderResult result) {
+ 					using ProviderError = TranslateProviderError;
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp b/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_document.h"
+ #include "history/history.h"
+ #include "lang/lang_keys.h"
++#include "lang/translate_provider.h"
+ #include "main/main_session.h"
+ #include "settings/settings_credits_graphics.h" // CreditsEntryBoxStyleOverrides
+ #include "ui/widgets/labels.h"
+@@ -486,6 +487,24 @@ void TranslateBar::showMenu(base::unique_qptr<Ui::PopupMenu> menu) {
+ 		&st::menuIconCancel);
+ 	_menu->addSeparator();
+ 
++	if (Ui::UsesGoogleTranslate()) {
++		_menu->addAction(base::make_unique_q<Ui::Menu::MultilineAction>(
++			_menu->menu(),
++			st::defaultMenu,
++			st::historyTranslateCocoonLabel,
++			QPoint(
++				st::defaultMenu.itemPadding.left(),
++				st::defaultMenu.itemPadding.top()),
++			tr::lng_entiny_translation_google(tr::now, tr::rich),
++			Core::TextContext({ .session = &_history->session() })));
++	} else {
++		addCocoonInfo();
++	}
++	_menu->popup(_wrap.mapToGlobal(
++		QPoint(_wrap.width(), 0) + st::historyTranslateMenuPosition));
++}
++
++void TranslateBar::addCocoonInfo() {
+ 	const auto cocoon = ChatHelpers::GenerateLocalTgsSticker(
+ 		&_history->session(),
+ 		u"cocoon"_q,
+@@ -513,9 +532,6 @@ void TranslateBar::showMenu(base::unique_qptr<Ui::PopupMenu> menu) {
+ 		controller->show(Box(Ui::AboutCocoonBox));
+ 	}, item->lifetime());
+ 	_menu->addAction(std::move(item));
+-
+-	_menu->popup(_wrap.mapToGlobal(
+-		QPoint(_wrap.width(), 0) + st::historyTranslateMenuPosition));
+ }
+ 
+ void TranslateBar::showSettingsToast(
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_bar.h b/Telegram/SourceFiles/history/view/history_view_translate_bar.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_bar.h
++++ b/Telegram/SourceFiles/history/view/history_view_translate_bar.h
+@@ -57,6 +57,7 @@ private:
+ 	void showMenu(base::unique_qptr<Ui::PopupMenu> menu);
+ 
+ 	void showHiddenToast(not_null<PeerData*> peer);
++	void addCocoonInfo();
+ 	void showSettingsToast(not_null<PeerData*> peer, LanguageId ignored);
+ 	void showToast(
+ 		TextWithEntities text,
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+@@ -18,15 +18,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h" // Data::AmPremiumValue.
+ #include "data/data_session.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "history/history_item_components.h"
+ #include "history/view/history_view_element.h"
+ #include "iv/iv_rich_page.h"
+ #include "lang/translate_provider.h"
++#include "lang/translate_url_provider.h"
+ #include "main/main_session.h"
+ #include "spellcheck/platform/platform_language.h"
+ 
++#include <algorithm>
++
+ namespace HistoryView {
+ namespace {
+ 
+@@ -40,7 +44,7 @@ constexpr auto kRequestCountLimit = 20;
+ 
+ TranslateTracker::TranslateTracker(not_null<History*> history)
+ : _history(history)
+-, _provider(Ui::CreateTranslateProvider(&_history->session()))
++, _provider(Ui::CreateTranslateProvider(&_history->session(), false))
+ , _api(&_history->session().mtp())
+ , _limit(kEnoughForRecognition) {
+ 	setup();
+@@ -305,17 +309,37 @@ void TranslateTracker::requestSome() {
+ 		return;
+ 	}
+ 	const auto owner = &session->data();
++	const auto useGoogle = Ui::UsesGoogleTranslate()
++		&& _history->peer->allowsForwarding()
++		&& std::ranges::all_of(_requested, [&](FullMsgId id) {
++			const auto item = owner->message(id);
++			return !item || !::Entiny::Restrictions::IsCopyRestricted(item);
++		});
++	if (useGoogle && !_googleProvider) {
++		_googleProvider = Ui::CreateGoogleTranslateProvider(
++			[this](const Ui::TranslateProviderRequest &request) {
++				const auto item = _history->owner().message(FullMsgId(
++					PeerId(request.peerId), MsgId(request.msgId)));
++				return _history->peer->allowsForwarding()
++					&& item && !::Entiny::Restrictions::IsCopyRestricted(item);
++			});
++	}
++	const auto provider = useGoogle ? _googleProvider.get() : _provider.get();
+ 	auto requests = std::vector<Ui::TranslateProviderRequest>();
+ 	requests.reserve(_requested.size());
+ 	auto ids = std::vector<FullMsgId>();
+ 	ids.reserve(_requested.size());
+ 	for (const auto &id : _requested) {
+ 		if (const auto item = owner->message(id)) {
+-			requests.push_back(Ui::PrepareTranslateProviderRequest(
+-				_provider.get(),
++			auto request = Ui::PrepareTranslateProviderRequest(
++				provider,
+ 				session->data().peer(id.peer),
+ 				id.msg,
+-				item->originalText()));
++				item->originalText());
++			if (useGoogle) {
++				request.msgId = id.msg.bare;
++			}
++			requests.push_back(std::move(request));
+ 			ids.push_back(id);
+ 		}
+ 	}
+@@ -326,7 +350,7 @@ void TranslateTracker::requestSome() {
+ 	}
+ 	_requestInProcess = true;
+ 	const auto requestToken = ++_requestToken;
+-	_provider->requestBatch(
++	provider->requestBatch(
+ 		std::move(requests),
+ 		to,
+ 		[=](int index, Ui::TranslateProviderResult result) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_tracker.h b/Telegram/SourceFiles/history/view/history_view_translate_tracker.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_tracker.h
++++ b/Telegram/SourceFiles/history/view/history_view_translate_tracker.h
+@@ -62,6 +62,7 @@ private:
+ 
+ 	const not_null<History*> _history;
+ 	const std::unique_ptr<Ui::TranslateProvider> _provider;
++	std::unique_ptr<Ui::TranslateProvider> _googleProvider;
+ 	MTP::Sender _api;
+ 	rpl::variable<bool> _trackingLanguage = false;
+ 	base::flat_map<FullMsgId, ItemForRecognize> _itemsForRecognize;
+diff --git a/Telegram/SourceFiles/lang/translate_provider.cpp b/Telegram/SourceFiles/lang/translate_provider.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/translate_provider.cpp
++++ b/Telegram/SourceFiles/lang/translate_provider.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_msg_id.h"
+ #include "data/data_peer.h"
+ #include "data/data_session.h"
++#include "entiny/config/entiny_config.h"
+ #include "history/history_item.h"
+ #include "lang/translate_mtproto_provider.h"
+ #include "lang/translate_url_provider.h"
+@@ -27,17 +28,29 @@ base::options::option<QString> OptionTranslateUrlTemplate({
+ 		" Supports %q text, %f source language and %t target language.",
+ });
+ 
++[[nodiscard]] bool HasUrlTemplate(const QString &value) {
++	return !value.isEmpty() && value.contains(u"%q"_q);
++}
++
+ } // namespace
+ 
+ namespace Ui {
+ 
++bool UsesGoogleTranslate() {
++	return ::Entiny::Config::GoogleTranslation.current()
++		&& !HasUrlTemplate(OptionTranslateUrlTemplate.value());
++}
++
+ std::unique_ptr<TranslateProvider> CreateTranslateProvider(
+-		not_null<Main::Session*> session) {
++		not_null<Main::Session*> session,
++		bool allowGoogle) {
+ 	const auto urlTemplate = OptionTranslateUrlTemplate.value();
+-	if (!urlTemplate.isEmpty()
+-		&& urlTemplate.contains(u"%q"_q)) {
++	if (HasUrlTemplate(urlTemplate)) {
+ 		return CreateUrlTranslateProvider(urlTemplate);
+ 	}
++	if (allowGoogle && UsesGoogleTranslate()) {
++		return CreateGoogleTranslateProvider();
++	}
+ 	if (Core::App().settings().usePlatformTranslation()
+ 		&& Platform::IsTranslateProviderAvailable()) {
+ 		return Platform::CreateTranslateProvider();
+diff --git a/Telegram/SourceFiles/lang/translate_provider.h b/Telegram/SourceFiles/lang/translate_provider.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/translate_provider.h
++++ b/Telegram/SourceFiles/lang/translate_provider.h
+@@ -18,8 +18,11 @@ class Session;
+ 
+ namespace Ui {
+ 
++[[nodiscard]] bool UsesGoogleTranslate();
++
+ [[nodiscard]] std::unique_ptr<TranslateProvider> CreateTranslateProvider(
+-	not_null<Main::Session*> session);
++	not_null<Main::Session*> session,
++	bool allowGoogle = true);
+ 
+ [[nodiscard]] TranslateProviderRequest PrepareTranslateProviderRequest(
+ 	not_null<TranslateProvider*> provider,
+diff --git a/Telegram/SourceFiles/lang/translate_url_provider.cpp b/Telegram/SourceFiles/lang/translate_url_provider.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/translate_url_provider.cpp
++++ b/Telegram/SourceFiles/lang/translate_url_provider.cpp
+@@ -6,6 +6,10 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "lang/translate_url_provider.h"
++#include "lang/translate_provider.h"
++#include "core/application.h"
++#include "core/core_settings.h"
++#include "mtproto/mtproto_proxy_data.h"
+ 
+ #include "spellcheck/platform/platform_language.h"
+ #include "ui/text/text_html_tags.h"
+@@ -15,13 +19,37 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include <QtCore/QJsonObject>
+ #include <QtCore/QJsonParseError>
+ #include <QtCore/QUrl>
++#include <QtCore/QTimer>
++
++#include <algorithm>
++#include <deque>
+ #include <QtNetwork/QNetworkAccessManager>
+ #include <QtNetwork/QNetworkReply>
++#include <QtNetwork/QNetworkProxy>
+ #include <QtNetwork/QNetworkRequest>
+ 
+ namespace Ui {
+ namespace {
+ 
++constexpr auto kGoogleParallel = 3;
++// entiny: At most nine percent-encoded bytes per UTF-16 unit leaves room for the URL.
++constexpr auto kGoogleChunk = 750;
++
++[[nodiscard]] bool ConfigureGoogleProxy(QNetworkAccessManager &network) {
++	const auto &proxy = Core::App().settings().proxy();
++	if (!proxy.isEnabled()) {
++		network.setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
++		return true;
++	}
++	const auto selected = proxy.selected();
++	if (selected.type != MTP::ProxyData::Type::Socks5
++		&& selected.type != MTP::ProxyData::Type::Http) {
++		return false;
++	}
++	network.setProxy(MTP::ToNetworkProxy(MTP::ToDirectIpProxy(selected)));
++	return true;
++}
++
+ [[nodiscard]] bool SkipJsonKey(const QString &key) {
+ 	return (key.compare(u"code"_q, Qt::CaseInsensitive) == 0);
+ }
+@@ -177,8 +205,13 @@ void CollectJsonLines(
+ 
+ class UrlTranslateProvider final : public TranslateProvider {
+ public:
+-	explicit UrlTranslateProvider(QString urlTemplate)
+-	: _urlTemplate(std::move(urlTemplate)) {
++	explicit UrlTranslateProvider(
++			QString urlTemplate,
++			bool google = false,
++			Fn<bool(const TranslateProviderRequest&)> allowed = nullptr)
++	: _urlTemplate(std::move(urlTemplate))
++	, _google(google)
++	, _allowed(std::move(allowed)) {
+ 	}
+ 
+ 	[[nodiscard]] bool supportsMessageId() const override {
+@@ -189,58 +222,187 @@ public:
+ 			TranslateProviderRequest request,
+ 			LanguageId to,
+ 			Fn<void(TranslateProviderResult)> done) override {
+-		if (request.text.text.isEmpty()) {
++		if (!_google || request.text.text.isEmpty()) {
++			sendOne(std::move(request), to, std::move(done));
++			return;
++		}
++		struct Batch {
++			std::vector<QString> texts;
++			std::vector<bool> spaceBefore;
++			Fn<void(TranslateProviderResult)> done;
++			int remaining = 0;
++			bool failed = false;
++		};
++		const auto batch = std::make_shared<Batch>();
++		batch->done = std::move(done);
++		const auto &text = request.text.text;
++		for (auto offset = qsizetype(); offset < text.size();) {
++			auto size = std::min(qsizetype(kGoogleChunk), text.size() - offset);
++			if (offset + size < text.size()) {
++				if (text.at(offset + size - 1).isHighSurrogate()) {
++					--size;
++				}
++				for (auto split = size; split > size - 100; --split) {
++					if (text.at(offset + split - 1).isSpace()) {
++						size = split;
++						break;
++					}
++				}
++			}
++			const auto index = int(batch->texts.size());
++			batch->texts.emplace_back();
++			batch->spaceBefore.push_back(offset > 0 && text.at(offset - 1).isSpace());
++			auto part = text.mid(offset, size);
++			offset += size;
++			if (part.trimmed().isEmpty()) {
++				batch->texts[index] = std::move(part);
++				continue;
++			}
++			++batch->remaining;
++			_pending.push_back([=, part = TranslateProviderRequest{
++					.peerId = request.peerId,
++					.msgId = request.msgId,
++					.text = { std::move(part) },
++				}] {
++				sendOne(part, to, [=](TranslateProviderResult result) {
++					QTimer::singleShot(0, &_network, [=, result = std::move(result)] {
++						--_active;
++						launchPending();
++						if (result.text) {
++							batch->texts[index] = result.text->text;
++						} else {
++							batch->failed = true;
++						}
++						if (--batch->remaining == 0) {
++							if (batch->failed) {
++								batch->done({ .error = TranslateProviderError::Unknown });
++							} else {
++								auto joined = QString();
++								for (auto i = 0; i != int(batch->texts.size()); ++i) {
++									const auto &part = batch->texts[i];
++									if (batch->spaceBefore[i] && !joined.isEmpty() && !part.isEmpty()
++										&& !joined.at(joined.size() - 1).isSpace() && !part.front().isSpace()) {
++										joined += QChar(' ');
++									}
++									joined += part;
++								}
++								batch->done({ .text = TextWithEntities{ std::move(joined) } });
++							}
++						}
++					});
++				});
++			});
++		}
++		if (!batch->remaining) {
++			batch->done({ .error = TranslateProviderError::Unknown });
++			return;
++		}
++		launchPending();
++	}
++
++private:
++	void launchPending() {
++		while (_active < kGoogleParallel && !_pending.empty()) {
++			auto send = std::move(_pending.front());
++			_pending.pop_front();
++			++_active;
++			send();
++		}
++	}
++
++	void sendOne(
++			TranslateProviderRequest request,
++			LanguageId to,
++			Fn<void(TranslateProviderResult)> done) {
++		if (request.text.text.isEmpty()
++			|| (_allowed && !_allowed(request))
++			|| (_google && (!UsesGoogleTranslate() || !ConfigureGoogleProxy(_network)))) {
+ 			done(TranslateProviderResult{
+ 				.error = TranslateProviderError::Unknown,
+ 			});
+ 			return;
+ 		}
+ 		auto url = _urlTemplate;
+-		const auto from = DetectFromLanguage(request.text.text);
+ 		const auto toCode = to.twoLetterCode();
+-		url.replace(
+-			u"%q"_q,
+-			QString::fromLatin1(
+-				QUrl::toPercentEncoding(
+-					TextUtilities::EscapeForHtml(request.text.text))));
+-		url.replace(
+-			u"%f"_q,
+-			QString::fromLatin1(QUrl::toPercentEncoding(from)));
+-		url.replace(
+-			u"%t"_q,
+-			QString::fromLatin1(QUrl::toPercentEncoding(toCode)));
++		if (_google) {
++			url.replace(
++				u"%t"_q,
++				QString::fromLatin1(QUrl::toPercentEncoding(toCode)));
++			url.append(QString::fromLatin1(
++				QUrl::toPercentEncoding(request.text.text)));
++		} else {
++			const auto from = DetectFromLanguage(request.text.text);
++			url.replace(
++				u"%q"_q,
++				QString::fromLatin1(
++					QUrl::toPercentEncoding(
++						TextUtilities::EscapeForHtml(request.text.text))));
++			url.replace(
++				u"%f"_q,
++				QString::fromLatin1(QUrl::toPercentEncoding(from)));
++			url.replace(
++				u"%t"_q,
++				QString::fromLatin1(QUrl::toPercentEncoding(toCode)));
++		}
+ 		const auto requestUrl = QUrl(url);
+-		if (!requestUrl.isValid()) {
++		if (!requestUrl.isValid()
++			|| (_google && (toCode.isEmpty() || url.size() > 8192))) {
+ 			done(TranslateProviderResult{
+ 				.error = TranslateProviderError::Unknown,
+ 			});
+ 			return;
+ 		}
+ 		auto networkRequest = QNetworkRequest(requestUrl);
++		if (_google) {
++			networkRequest.setAttribute(
++				QNetworkRequest::RedirectPolicyAttribute,
++				QNetworkRequest::ManualRedirectPolicy);
++			networkRequest.setTransferTimeout(10000);
++		}
+ 		const auto reply = _network.get(networkRequest);
+-		QObject::connect(reply, &QNetworkReply::finished, [=] {
++		QObject::connect(reply, &QNetworkReply::finished, &_network, [=] {
+ 			auto result = TranslateProviderResult();
+-			if (reply->error() != QNetworkReply::NoError) {
++			if (reply->error() != QNetworkReply::NoError
++				|| (_google && reply->attribute(
++					QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200)) {
+ 				result.error = TranslateProviderError::Unknown;
+ 			} else {
+ 				const auto body = reply->readAll();
+-				const auto formatted = FormatJsonResponse(body).value_or(
+-					QString::fromUtf8(body));
+-				result.text = TextWithEntities{ formatted };
++				const auto formatted = _google
++					? ParseSegmentedArrayResponse(QJsonDocument::fromJson(body))
++					: std::optional<QString>(FormatJsonResponse(body).value_or(
++						QString::fromUtf8(body)));
++				if (formatted) {
++					result.text = TextWithEntities{ *formatted };
++				} else {
++					result.error = TranslateProviderError::Unknown;
++				}
+ 			}
+-			done(std::move(result));
+ 			reply->deleteLater();
++			done(std::move(result));
+ 		});
+ 	}
+ 
+-private:
+ 	const QString _urlTemplate;
++	const bool _google;
++	const Fn<bool(const TranslateProviderRequest&)> _allowed;
+ 	QNetworkAccessManager _network;
++	std::deque<Fn<void()>> _pending;
++	int _active = 0;
+ 
+ };
+ 
+ } // namespace
+ 
++std::unique_ptr<TranslateProvider> CreateGoogleTranslateProvider(
++		Fn<bool(const TranslateProviderRequest&)> allowed) {
++	return std::make_unique<UrlTranslateProvider>(
++		u"https://translate.googleapis.com/translate_a/single"
++		u"?client=gtx&sl=auto&dt=t&tl=%t&q="_q,
++		true,
++		std::move(allowed));
++}
++
+ std::unique_ptr<TranslateProvider> CreateUrlTranslateProvider(
+ 		QString urlTemplate) {
+ 	return std::make_unique<UrlTranslateProvider>(std::move(urlTemplate));
+diff --git a/Telegram/SourceFiles/lang/translate_url_provider.h b/Telegram/SourceFiles/lang/translate_url_provider.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/translate_url_provider.h
++++ b/Telegram/SourceFiles/lang/translate_url_provider.h
+@@ -11,6 +11,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ namespace Ui {
+ 
++[[nodiscard]] std::unique_ptr<TranslateProvider> CreateGoogleTranslateProvider(
++	Fn<bool(const TranslateProviderRequest&)> allowed = nullptr);
++
+ [[nodiscard]] std::unique_ptr<TranslateProvider> CreateUrlTranslateProvider(
+ 	QString urlTemplate);
+ 

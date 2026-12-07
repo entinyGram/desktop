@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:57:18 +0200
+Subject: add the edit action to the post side button.
+
+---
+ Telegram/SourceFiles/mainwidget.cpp | 8 ++++++++
+ Telegram/SourceFiles/mainwidget.h   | 1 +
+ 2 files changed, 9 insertions(+)
+
+diff --git a/Telegram/SourceFiles/mainwidget.cpp b/Telegram/SourceFiles/mainwidget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mainwidget.cpp
++++ b/Telegram/SourceFiles/mainwidget.cpp
+@@ -1823,6 +1823,14 @@ void MainWidget::showForum(
+ 	}
+ }
+ 
++bool MainWidget::entinyEditCurrentMessage(not_null<HistoryItem*> item) {
++	if (_mainSection || _history->history() != item->history()) {
++		return false;
++	}
++	_history->editMessage(item, {});
++	return true;
++}
++
+ PeerData *MainWidget::peer() const {
+ 	return _history->peer();
+ }
+diff --git a/Telegram/SourceFiles/mainwidget.h b/Telegram/SourceFiles/mainwidget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/mainwidget.h
++++ b/Telegram/SourceFiles/mainwidget.h
+@@ -136,6 +136,7 @@ public:
+ 	void checkActivation();
+ 
+ 	[[nodiscard]] PeerData *peer() const;
++	bool entinyEditCurrentMessage(not_null<HistoryItem*> item);
+ 	[[nodiscard]] Ui::ChatTheme *customChatTheme() const;
+ 
+ 	int backgroundFromY() const;

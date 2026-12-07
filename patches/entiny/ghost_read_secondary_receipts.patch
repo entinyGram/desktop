@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:57:20 +0200
+Subject: honor ghost read settings for delivery reports and read all actions.
+
+---
+ Telegram/SourceFiles/data/data_histories.cpp |  5 +++++
+ Telegram/SourceFiles/menu/menu_send.cpp      | 11 +++++++++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -692,6 +692,11 @@ void Histories::reportPendingDeliveries() {
+ 	auto &pending = _pendingDeliveryReport;
+ 	for (auto i = begin(pending); i != end(pending);) {
+ 		auto &[peer, ids] = *i;
++		if (::Entiny::Config::GhostMode.current()
++			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++			i = pending.erase(i);
++			continue;
++		}
+ 		auto list = QVector<MTPint>();
+ 		if (_deliveryReportSent.contains(peer)) {
+ 			++i;
+diff --git a/Telegram/SourceFiles/menu/menu_send.cpp b/Telegram/SourceFiles/menu/menu_send.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_send.cpp
++++ b/Telegram/SourceFiles/menu/menu_send.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "menu/menu_send.h"
++#include "entiny/ghost/entiny_ghost.h"
+ 
+ #include "entiny/config/entiny_config.h"
+ #include "menu/menu_checked_action.h"
+@@ -990,6 +991,11 @@ void SetupUnreadMentionsMenu(
+ 		const auto peer = thread->peer();
+ 		const auto topic = thread->asTopic();
+ 		const auto rootId = topic ? topic->rootId() : 0;
++		if (::Entiny::Config::GhostMode.current()
++			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++			done();
++			return;
++		}
+ 		using Flag = MTPmessages_ReadMentions::Flag;
+ 		peer->session().api().request(MTPmessages_ReadMentions(
+ 			MTP_flags(rootId ? Flag::f_top_msg_id : Flag()),
+@@ -1032,6 +1038,11 @@ void SetupUnreadReactionsMenu(
+ 		const auto sublist = thread->asSublist();
+ 		const auto peer = thread->peer();
+ 		const auto rootId = topic ? topic->rootId() : 0;
++		if (::Entiny::Config::GhostMode.current()
++			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++			done();
++			return;
++		}
+ 		using Flag = MTPmessages_ReadReactions::Flag;
+ 		peer->session().api().request(MTPmessages_ReadReactions(
+ 			MTP_flags((rootId ? Flag::f_top_msg_id : Flag(0))

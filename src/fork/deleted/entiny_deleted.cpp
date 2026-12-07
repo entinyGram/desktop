@@ -25,7 +25,9 @@ namespace {
 [[nodiscard]] bool CanKeep(not_null<HistoryItem*> item) {
 	const auto media = item->media();
 	return item->isRegular()
+		&& IsServerMsgId(item->id)
 		&& !item->isService()
+		&& !item->isEphemeral()
 		&& !item->ttlDestroyAt()
 		&& !(media && media->ttlSeconds())
 		&& !item->isEditingMedia()
@@ -98,6 +100,9 @@ void Keep(std::vector<not_null<HistoryItem*>> &items) {
 			session = &item->history()->session();
 			kept.push_back(item->fullId());
 		} else {
+			if (enabled) {
+				::Entiny::Archive::Forget(item);
+			}
 			destroy.push_back(item);
 		}
 	}
@@ -106,6 +111,25 @@ void Keep(std::vector<not_null<HistoryItem*>> &items) {
 		crl::on_main(session, [=] {
 			Refresh(session, kept);
 		});
+	}
+}
+
+void Remember(not_null<HistoryItem*> item) {
+	if (!Config::KeepDeletedMessages.current()) {
+		return;
+	}
+	if (!item->entinyDeleted && CanKeep(item)) {
+		::Entiny::Archive::Remember(item);
+	} else {
+		::Entiny::Archive::Forget(item);
+	}
+}
+
+void ArchiveBeforeLocalDelete(not_null<HistoryItem*> item) {
+	if (Config::KeepDeletedMessages.current()
+		&& !item->entinyDeleted
+		&& CanKeep(item)) {
+		::Entiny::Archive::Add(item);
 	}
 }
 

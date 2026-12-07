@@ -8,6 +8,8 @@ class SectionBuilder;
 } // namespace Builder
 
 [[nodiscard]] Type EntinyId();
+[[nodiscard]] Type EntinyWhatsNewId();
+[[nodiscard]] Type EntinyAboutId();
 [[nodiscard]] Type EntinySearchId();
 void BuildEntinyEntry(Builder::SectionBuilder &builder);
 

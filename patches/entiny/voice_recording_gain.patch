@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:24:46 +0200
+Subject: boost quiet voice recordings with a soft limiter.
+
+---
+ Telegram/CMakeLists.txt                       |  1 +
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../media/audio/media_audio_capture.cpp       | 22 ++++++++++++++++---
+ 3 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1112,6 +1112,7 @@ PRIVATE
+     entiny/fonts/entiny_fonts.qrc
+     entiny/links/entiny_tracking.cpp
+     entiny/links/entiny_tracking.h
++    entiny/media/entiny_voice_enhance.h
+     entiny/menu/entiny_menu_order.cpp
+     entiny/menu/entiny_menu_order.h
+     entiny/previews/entiny_previews.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9819,3 +9819,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_sleep_timer_minutes" = "Pause in {minutes} minutes";
+ "lng_entiny_sleep_timer_track" = "Stop at the end of this track";
+ "lng_entiny_sleep_timer_off" = "Turn off sleep timer";
++"lng_entiny_voice_enhance" = "Boost quiet voice recordings";
+diff --git a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
++++ b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
+@@ -6,6 +6,8 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "media/audio/media_audio_capture.h"
++#include "entiny/config/entiny_config.h"
++#include "entiny/media/entiny_voice_enhance.h"
+ 
+ #include "media/audio/media_audio_capture_common.h"
+ #include "media/audio/media_audio_ffmpeg_loader.h"
+@@ -89,7 +91,8 @@ public:
+ 		Webrtc::DeviceResolvedId id,
+ 		Fn<void(Update)> updated,
+ 		Fn<void()> error,
+-		Fn<void(Chunk)> externalProcessing);
++		Fn<void(Chunk)> externalProcessing,
++		bool enhanceVoice);
+ 	void stop(Fn<void(Result&&)> callback = nullptr);
+ 	void pause(bool value, Fn<void(Result&&)> callback);
+ 
+@@ -115,6 +118,8 @@ private:
+ 	base::Timer _timer;
+ 	QByteArray _captured;
+ 
++	bool _enhanceVoice = false;
++	double _voiceGain = 1.;
+ 	bool _paused = false;
+ 
+ };
+@@ -137,6 +142,7 @@ Instance::Instance() : _inner(std::make_unique<Inner>(&_thread)) {
+ void Instance::start(Fn<void(Chunk)> externalProcessing) {
+ 	_updates.fire_done();
+ 	const auto id = Audio::Current().captureDeviceId();
++	const auto enhance = ::Entiny::Config::VoiceEnhance.current();
+ 	InvokeQueued(_inner.get(), [=] {
+ 		_inner->start(id, [=](Update update) {
+ 			crl::on_main(this, [=] {
+@@ -146,7 +152,7 @@ void Instance::start(Fn<void(Chunk)> externalProcessing) {
+ 			crl::on_main(this, [=] {
+ 				_updates.fire_error(Error::Other);
+ 			});
+-		}, externalProcessing);
++		}, externalProcessing, enhance);
+ 		crl::on_main(this, [=] {
+ 			_started = true;
+ 		});
+@@ -312,7 +318,10 @@ void Instance::Inner::start(
+ 		Webrtc::DeviceResolvedId id,
+ 		Fn<void(Update)> updated,
+ 		Fn<void()> error,
+-		Fn<void(Chunk)> externalProcessing) {
++		Fn<void(Chunk)> externalProcessing,
++		bool enhanceVoice) {
++	_enhanceVoice = enhanceVoice;
++	_voiceGain = 1.;
+ 	_externalProcessing = std::move(externalProcessing);
+ 	_updated = std::move(updated);
+ 	_error = std::move(error);
+@@ -659,6 +668,13 @@ void Instance::Inner::process() {
+ 			return;
+ 		}
+ 
++		if (_enhanceVoice) {
++			::Entiny::Media::EnhanceVoice(
++				reinterpret_cast<short*>(_captured.data() + s),
++				samples,
++				_voiceGain);
++		}
++
+ 		// Count new recording level and update view
+ 		auto skipSamples = kCaptureSkipDuration * kCaptureFrequency / 1000;
+ 		auto fadeSamples = kCaptureFadeInDuration * kCaptureFrequency / 1000;

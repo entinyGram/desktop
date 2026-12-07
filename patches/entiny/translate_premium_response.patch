@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:03:40 +0200
+Subject: explain when telegram requires premium for chat translation.
+
+---
+ Telegram/Resources/langs/lang.strings              |  1 +
+ .../lang/translate_mtproto_provider.cpp            | 14 +++++++++++++-
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9891,3 +9891,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_menu_clear_cache_confirm" = "Clear cached media for this account?";
+ "lng_entiny_ghost_chat_indicators" = "Show Ghost Mode in the chat list and header";
+ "lng_entiny_hide_ghost_header_indicator" = "Hide the Ghost Mode indicator in chat headers";
++"lng_entiny_telegram_translate_requires_premium" = "Telegram requires Premium to translate this chat";
+diff --git a/Telegram/SourceFiles/lang/translate_mtproto_provider.cpp b/Telegram/SourceFiles/lang/translate_mtproto_provider.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/lang/translate_mtproto_provider.cpp
++++ b/Telegram/SourceFiles/lang/translate_mtproto_provider.cpp
+@@ -6,6 +6,9 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "lang/translate_mtproto_provider.h"
++#include "window/window_session_controller.h"
++#include "lang/lang_keys.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "api/api_text_entities.h"
+ #include "data/data_peer.h"
+@@ -107,7 +110,15 @@ public:
+ 				MTPstring() // tone
+ 			)).done([=](const MTPmessages_TranslatedText &result) {
+ 				doneFromList(result.data().vresult().v);
+-			}).fail([=](const MTP::Error &) {
++			}).fail([=](const MTP::Error &error) {
++				if (!_notifiedPremium
++					&& ::Entiny::Config::FreeChatTranslation.current()
++					&& error.type() == u"PREMIUM_ACCOUNT_REQUIRED"_q) {
++					if (const auto window = _session->tryResolveWindow(peer)) {
++						_notifiedPremium = true;
++						window->showToast(tr::lng_entiny_telegram_translate_requires_premium(tr::now));
++					}
++				}
+ 				failAll();
+ 			}).send();
+ 			return;
+@@ -154,6 +165,7 @@ public:
+ private:
+ 	const not_null<Main::Session*> _session;
+ 	MTP::Sender _api;
++	bool _notifiedPremium = false;
+ 
+ };
+ 

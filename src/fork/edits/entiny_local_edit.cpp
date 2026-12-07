@@ -266,7 +266,7 @@ TextWithEntities Apply(
 	return found->edited;
 }
 
-TextWithEntities ServerText(not_null<const HistoryItem*> item) {
+const TextWithEntities &ServerText(not_null<const HistoryItem*> item) {
 	if (Config::LocalMessageEdit.current() && item->isRegular()) {
 		if (const auto found = For(item).find(item->fullId())) {
 			return found->original;

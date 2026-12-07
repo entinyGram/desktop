@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:29:19 +0200
+Subject: hide messages from blocked users in group histories.
+
+---
+ Telegram/Resources/langs/lang.strings         |  1 +
+ Telegram/SourceFiles/data/data_session.cpp    | 25 +++++++++++++++++++
+ .../history/view/history_view_element.cpp     |  4 ++-
+ 3 files changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9830,3 +9830,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_rounded_stickers" = "Rounded sticker corners";
+ "lng_entiny_sticker_size" = "Sticker size (restart required)";
+ "lng_entiny_side_translate" = "Translate message";
++"lng_entiny_hide_blocked_messages" = "Hide messages from blocked users in groups";
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ 
+ #include "entiny/config/entiny_config.h"
++#include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/deleted/entiny_deleted.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+@@ -467,6 +468,30 @@ Session::Session(not_null<Main::Session*> session)
+ 		}
+ 	}, _lifetime);
+ 
++	const auto refreshBlocked = [=](PeerData *peer) {
++		auto refresh = std::vector<not_null<const HistoryItem*>>();
++		for (const auto &[item, views] : _views) {
++			if (::Entiny::LocalHide::IsFromUserInGroup(item)
++				&& (!peer || item->from() == peer)) {
++				refresh.push_back(item);
++			}
++		}
++		for (const auto &item : refresh) {
++			requestItemViewRefresh(item);
++		}
++		sendHistoryChangeNotifications();
++	};
++	::Entiny::Config::HideBlockedMessages.changes() | rpl::on_next([=] {
++		refreshBlocked(nullptr);
++	}, _lifetime);
++	session->changes().peerUpdates(
++		PeerUpdate::Flag::IsBlocked
++	) | rpl::on_next([=](const PeerUpdate &update) {
++		if (::Entiny::Config::HideBlockedMessages.current()) {
++			refreshBlocked(update.peer);
++		}
++	}, _lifetime);
++
+ 	::Entiny::Config::HideReactions.changes(
+ 	) | rpl::on_next([=] {
+ 		auto refresh = std::vector<not_null<const HistoryItem*>>();
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -1647,7 +1647,9 @@ bool Element::isHiddenByGroup() const {
+ }
+ 
+ bool Element::isHidden() const {
+-	return isHiddenByGroup() || ::Entiny::LocalHide::IsHidden(data());
++	return isHiddenByGroup()
++		|| ::Entiny::LocalHide::IsHidden(data())
++		|| ::Entiny::LocalHide::IsBlockedInGroup(data());
+ }
+ 
+ void Element::overrideMedia(std::unique_ptr<Media> media) {

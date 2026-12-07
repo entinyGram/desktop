@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:29:12 +0200
+Subject: limit animated gif dimensions in chats when enabled.
+
+---
+ Telegram/Resources/langs/lang.strings                        | 1 +
+ Telegram/SourceFiles/core/application.cpp                    | 1 +
+ Telegram/SourceFiles/history/view/media/history_view_gif.cpp | 4 +++-
+ 3 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9825,3 +9825,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_fast_file_upload" = "Faster file uploads";
+ "lng_entiny_custom_chat_menu_order" = "Use a custom order in the entinyGram chat submenu";
+ "lng_entiny_chat_menu_order" = "Reorder chat actions";
++"lng_entiny_small_gifs" = "Smaller GIFs in chats (restart required)";
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -339,6 +339,7 @@ void Application::run() {
+ 	style::internal::StartFonts();
+ 
+ 	Test::ApplyStartupOverrides();
++	::Entiny::Config::ReadStartupSmallGifs();
+ 
+ 	ValidateScale();
+ 
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ #include "api/api_transcribes.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/spoilers/entiny_spoilers.h"
+ #include "lang/lang_keys.h"
+ #include "mainwindow.h"
+@@ -368,7 +369,8 @@ QSize Gif::countThumbSize(int &inOutWidthMax) const {
+ 		} else if (_data->isVideoMessage()) {
+ 			return st::maxVideoMessageSize;
+ 		}
+-		return st::maxGifSize;
++		const auto small = ::Entiny::Config::StartupSmallGifs();
++		return small ? std::min(st::maxGifSize, style::ConvertScale(120)) : st::maxGifSize;
+ 	}();
+ 	const auto size = style::ConvertScale(videoSize());
+ 	if (hostedInstantView) {

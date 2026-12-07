@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:26:12 +0200
+Subject: allow reordering actions in the entinygram chat submenu.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +
+ .../SourceFiles/window/window_peer_menu.cpp   | 89 ++++++++++++-------
+ 2 files changed, 58 insertions(+), 33 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9823,3 +9823,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_sleep_timer_off" = "Turn off sleep timer";
+ "lng_entiny_voice_enhance" = "Boost quiet voice recordings";
+ "lng_entiny_fast_file_upload" = "Faster file uploads";
++"lng_entiny_custom_chat_menu_order" = "Use a custom order in the entinyGram chat submenu";
++"lng_entiny_chat_menu_order" = "Reorder chat actions";
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -16,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/deleted/entiny_archive.h"
+ #include "entiny/ghost/entiny_ghost.h"
++#include "entiny/menu/entiny_menu_order.h"
++#include <algorithm>
+ #include "menu/menu_check_item.h"
+ #include "menu/menu_mark_as_read.h"
+ #include "boxes/about_box.h"
+@@ -323,7 +325,7 @@ private:
+ 	void addStoryArchive();
+ 	void addNewWindow(bool addSeparator = true);
+ 	void addUngroup();
+-	void addToggleFolder();
++	void addToggleFolder(const PeerMenuCallback *add = nullptr);
+ 	void addToggleUnreadMark();
+ 	void addToggleArchive();
+ 	void addClearHistory();
+@@ -710,7 +712,7 @@ void Filler::addStoryArchive() {
+ 	}, &st::menuIconStoriesArchiveSection);
+ }
+ 
+-void Filler::addToggleFolder() {
++void Filler::addToggleFolder(const PeerMenuCallback *add) {
+ 	const auto controller = _controller;
+ 	const auto history = _request.key.history();
+ 	if (_topic
+@@ -731,11 +733,11 @@ void Filler::addToggleFolder() {
+ 	} else if (InsideCollapsedCommunity(history)) {
+ 		return;
+ 	}
+-	_addAction(PeerMenuCallback::Args{
++	(add ? *add : _addAction)(PeerMenuCallback::Args{
+ 		.text = tr::lng_filters_menu_add(tr::now),
+ 		.handler = nullptr,
+ 		.icon = &st::menuIconAddToFolder,
+-		.fillSubmenu = [&](not_null<Ui::PopupMenu*> menu) {
++		.fillSubmenu = [=](not_null<Ui::PopupMenu*> menu) {
+ 			FillChooseFilterMenu(controller, menu, history);
+ 		},
+ 		.submenuSt = &st::foldersMenu,
+@@ -1978,13 +1980,15 @@ void Filler::fillContextMenuActions() {
+ 
+ void Filler::fillHistoryActions() {
+ 	const auto group = ::Entiny::Config::GroupEntinyChatActions.current();
+-	auto groupedActions = std::vector<PeerMenuCallback::Args>();
+-	const auto collect = PeerMenuCallback([&](
+-			PeerMenuCallback::Args &&args) -> QAction* {
+-		groupedActions.push_back(std::move(args));
+-		return nullptr;
+-	});
+-	const auto &addEntiny = group ? collect : _addAction;
++	const auto reorder = ::Entiny::Config::ChatMenuOrder.current();
++	auto groupedActions = std::vector<std::pair<QString, PeerMenuCallback::Args>>();
++	const auto collect = [&](QString key, bool) {
++		return (group || reorder) ? PeerMenuCallback([&, key = std::move(key)](
++				PeerMenuCallback::Args &&args) -> QAction* {
++			groupedActions.emplace_back(key, std::move(args));
++			return nullptr;
++		}) : _addAction;
++	};
+ 	if (::Entiny::Config::NoForwardLimit.current()
+ 		&& _thread
+ 		&& _peer
+@@ -1992,7 +1996,8 @@ void Filler::fillHistoryActions() {
+ 		const auto show = _controller->uiShow();
+ 		const auto peer = _peer;
+ 		const auto topicRootId = _thread->topicRootId();
+-		_addAction(tr::lng_entiny_forward_all(tr::now), [=] {
++		collect(u"forward_all"_q, reorder)(
++			tr::lng_entiny_forward_all(tr::now), [=] {
+ 			::Entiny::Chats::ForwardAll(show, peer, topicRootId);
+ 		}, &st::menuIconForward);
+ 	}
+@@ -2002,15 +2007,17 @@ void Filler::fillHistoryActions() {
+ 		addJoinChat();
+ 		addSendGift();
+ 	}
+-	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
+-	::Entiny::Ghost::AddOverridesAction(_peer, addEntiny);
++	::Entiny::Chats::AddSilentBroadcastAction(
++		_peer, collect(u"silent_bell"_q, reorder));
++	::Entiny::Ghost::AddOverridesAction(
++		_peer, collect(u"ghost_overrides"_q, group));
+ 	if (::Entiny::Config::HidePinnedForever.current()
+ 		&& _thread
+ 		&& _peer
+ 		&& _thread->hasPinnedMessages()) {
+ 		const auto peer = _peer;
+ 		const auto hidden = ::Entiny::Chats::PinnedBarHidden(peer);
+-		_addAction(
++		collect(u"hide_pinned"_q, reorder)(
+ 			(hidden ? tr::lng_entiny_show_pinned_bar : tr::lng_entiny_hide_pinned_bar)(tr::now),
+ 			[=] { ::Entiny::Chats::SetPinnedBarHidden(peer, !hidden); },
+ 			hidden ? &st::menuIconPin : &st::menuIconUnpin);
+@@ -2032,29 +2039,45 @@ void Filler::fillHistoryActions() {
+ 	addDirectMessages();
+ 	addExportChat();
+ 	if (::Entiny::Config::AddToFolderInChat.current()) {
+-		addToggleFolder();
++		const auto folder = collect(u"add_folder"_q, reorder);
++		addToggleFolder(&folder);
+ 	}
+ 	addTranslate();
+ 	addReport();
+-	::Entiny::Archive::AddAction(_controller, _peer, addEntiny);
+-	if (group) {
+-		::Entiny::LocalNames::AddAction(_controller, _peer, addEntiny);
++	::Entiny::Archive::AddAction(
++		_controller, _peer, collect(u"deleted_archive"_q, group));
++	if (group || reorder) {
++		::Entiny::LocalNames::AddAction(
++			_controller, _peer, collect(u"local_name"_q, true));
+ 	}
+ 	if (!groupedActions.empty()) {
+-		auto actions = std::make_unique<std::vector<PeerMenuCallback::Args>>(
+-			std::move(groupedActions));
+-		_addAction(PeerMenuCallback::Args{
+-			.text = u"entinyGram"_q,
+-			.handler = nullptr,
+-			.icon = &st::menuIconManage,
+-			.fillSubmenu = [actions = std::move(actions)](
+-					not_null<Ui::PopupMenu*> menu) {
+-				const auto add = Ui::Menu::CreateAddActionCallback(menu);
+-				for (auto &action : *actions) {
+-					add(std::move(action));
+-				}
+-			},
+-		});
++		if (reorder) {
++			const auto keys = ::Entiny::MenuOrder::ChatActionKeys();
++			std::stable_sort(groupedActions.begin(), groupedActions.end(),
++				[&](const auto &a, const auto &b) {
++					return keys.indexOf(a.first) < keys.indexOf(b.first);
++				});
++		}
++		if (!group) {
++			for (auto &[key, action] : groupedActions) {
++				_addAction(std::move(action));
++			}
++		} else {
++			auto actions = std::make_unique<decltype(groupedActions)>(
++				std::move(groupedActions));
++			_addAction(PeerMenuCallback::Args{
++				.text = u"entinyGram"_q,
++				.handler = nullptr,
++				.icon = &st::menuIconManage,
++				.fillSubmenu = [actions = std::move(actions)](
++						not_null<Ui::PopupMenu*> menu) {
++					const auto add = Ui::Menu::CreateAddActionCallback(menu);
++					for (auto &[key, action] : *actions) {
++						add(std::move(action));
++					}
++				},
++			});
++		}
+ 	}
+ 	addClearHistory();
+ 	addDeleteChat();

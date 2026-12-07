@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 05:35:08 +0200
+Subject: reuse the recorded downloads copy when view-once media leaves the cache
+
+---
+ Telegram/Resources/langs/lang.strings | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9875,7 +9875,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_device_info_model" = "Device model (empty for default)";
+ "lng_entiny_device_info_system" = "System version (empty for default)";
+ "lng_entiny_device_info_version" = "App version (empty for default)";
+-"lng_entiny_resend_view_once_enabled" = "Allow resending kept view-once media";
++"lng_entiny_resend_view_once_enabled" = "Allow resending view-once media from the cache or Downloads";
+ "lng_entiny_resend_view_once" = "Send a copy";
+ "lng_entiny_resend_view_once_failed" = "The local media is unavailable or cannot be sent to this chat";
+ "lng_entiny_disable_round_mirror" = "Disable mirroring for round video messages";

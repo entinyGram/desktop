@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 01:09:12 +0200
+Subject: resend locally available view-once media as a regular attachment.
+
+---
+ Telegram/Resources/langs/lang.strings                          | 3 +++
+ Telegram/SourceFiles/history/history_inner_widget.cpp          | 2 ++
+ .../SourceFiles/history/view/history_view_context_menu.cpp     | 2 ++
+ 3 files changed, 7 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9875,3 +9875,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_device_info_model" = "Device model (empty for default)";
+ "lng_entiny_device_info_system" = "System version (empty for default)";
+ "lng_entiny_device_info_version" = "App version (empty for default)";
++"lng_entiny_resend_view_once_enabled" = "Allow resending kept view-once media";
++"lng_entiny_resend_view_once" = "Send as regular media";
++"lng_entiny_resend_view_once_failed" = "The local media is unavailable or cannot be sent to this chat";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -3937,6 +3937,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 	if (isUponSelected != 2 && isUponSelected != -2) {
+ 		::Entiny::MediaResend::AddPreviewAction(
+ 			_menu.get(), _controller, _dragStateItem);
++		::Entiny::MediaResend::AddViewOnceAction(
++			_menu.get(), _controller, _dragStateItem);
+ 		::Entiny::Bookmarks::AddAction(_menu.get(), _controller, _dragStateItem);
+ 		::Entiny::ProtectedQuote::AddForwardAction(
+ 			_menu.get(), _controller, _dragStateItem);
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -1963,6 +1963,8 @@ void FillContextMenuItems(
+ 	if (request.selectedItems.empty()) {
+ 		::Entiny::MediaResend::AddPreviewAction(
+ 			result, list->controller(), request.item);
++		::Entiny::MediaResend::AddViewOnceAction(
++			result, list->controller(), request.item);
+ 		::Entiny::Bookmarks::AddAction(
+ 			result, list->controller(), request.item);
+ 		::Entiny::ProtectedQuote::AddForwardAction(

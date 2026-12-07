@@ -14,6 +14,7 @@ namespace Settings {
 [[nodiscard]] Type EntinyNetworkId();
 [[nodiscard]] Type EntinyProxyId();
 [[nodiscard]] Type EntinyAiId();
+[[nodiscard]] Type EntinyTranslatorId();
 [[nodiscard]] Type EntinyRegexId();
 [[nodiscard]] Type EntinyAntiDeletionId();
 [[nodiscard]] Type EntinyAppearanceId();

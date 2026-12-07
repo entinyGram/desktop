@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/basic_types.h"
+#include "QtCore/QStringList"
 
 #include <rpl/producer.h>
 
@@ -21,11 +22,13 @@ enum class Menu {
 	Main,
 	Settings,
 	Profile,
+	ChatActions,
 };
 
 inline constexpr auto kProperty = "entinyMenuKey";
 
 [[nodiscard]] bool Shown(Menu menu, const QString &key);
+[[nodiscard]] QStringList ChatActionKeys();
 [[nodiscard]] rpl::producer<bool> RowShown(
 	Menu menu,
 	const QString &key,

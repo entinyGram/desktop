@@ -4,6 +4,57 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 
 ## entinyGram additions
 
+- keep cached attachments with archived chats that the account lost access to
+- record observed presence updates for selected contacts and show them in an encrypted local log
+- send one unedited photo as a WebP sticker from the attachment menu
+- save AI provider profiles and task assignments in the encrypted account vault
+
+- edit an editable channel post from its side button
+- apply the message font size adjustment to the input field in new chats and threads
+- clear the current account’s media cache from the main menu after confirmation
+- remember when the device observes a read receipt and show it in outgoing message details
+- add regex cleanup rules for individual chats alongside account-wide rules
+- choose a temporary typing status in the active forum topic
+- show when Ghost Mode affects a chat in its row and header
+- translate the main caption in the attachment dialog, from its menu or when sending
+- review or revoke consent for external HTTP translation
+- disable mirroring for round video previews and recordings
+
+- choose a temporary typing, recording or upload status from the active chat menu
+- send photos or documents from a link preview to another chat
+- resend view-once media from the cache or a recorded copy in Downloads and preserve voice and round video formats
+- bookmark messages in an encrypted list for each account
+- override the device model, system version and app version sent at connection setup after restarting
+
+- open and copy message details as JSON
+- forward allowed text from protected messages from the main chat menu when protected forwarding is enabled
+- select all loaded messages in chats and replies when the selection limit is off
+- hide the message Send As button without changing the selected sender
+- show a no-quote forward button in message selection when there is room
+- find and replace draft text or toggle the link preview from the input menu
+- browse dated release notes and read Russian release notes when available
+- copy and open direct links to entinyGram settings
+- reorder or hide your personal channel, birthday, account ID and estimated registration date with the other profile rows
+- show optional developer badges on profiles listed in the bundled Android registry
+- add a restart action to the main menu
+- save a proxy from a link without connecting to it
+
+- remember playback positions for audio and video from ten seconds, off by default
+- pause playback after 15, 30 or 60 minutes or stop after the current track from the player’s right-click menu, off by default
+- boost quiet voice recordings with an adaptive gain setting, off by default
+- opt into faster file uploads with a larger upload window
+- reorder chat actions independently of whether they are grouped in the entinyGram submenu, off by default
+- use compact GIF previews in chats, applied after restart
+- hide the background fill and decorative pattern inside replies, off by default
+- round the corners of ordinary stickers, off by default
+- choose the stock sticker size from entinyGram settings, applied after restart
+- translate a message via the configurable side button
+- hide messages from blocked users in groups, off by default
+
+- choose the size of message text and media captions independently of interface scaling, applied after restart
+- hide the join and notification buttons at the bottom of broadcast channels and use the three-dot menu for those actions, off by default
+- choose Google Translate for messages, ordinary chat auto-translation and outgoing drafts. Telegram remains the default and handles protected chat auto-translation
+
 - grouped settings navigation, search scoped to entinyGram and an in-app What’s New page for desktop release notes when available
 
 - bundled Overused Grotesk and settings sections ordered like entinyGram for Android
@@ -17,14 +68,15 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - save a local contact change log and keep previously received country, registration and change dates, off by default
 
 - preserve downloaded attachments from deleted messages and save them again from the encrypted archive, off by default
+- search archived messages and edits across chats, set retention and attachment limits, and export permitted records to JSON
 
 - keep a readable copy of already loaded messages when access to a group or channel is revoked, off by default
 
 - keep additional reactions to regular messages on this device up to the Premium reaction count, off by default
 
-- set local display names and bios for people, groups and channels, off by default
+- set local display names, bios and profile emoji badges for people, groups and channels, off by default
 
-- keep favorite GIFs beyond the cloud limit on this device, off by default
+- keep additional favorite GIFs and stickers on this device, off by default
 
 - send a cached MP4 GIF as regular video when a group bans GIFs and allows video, off by default
 
@@ -46,13 +98,15 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 
 - choose whether global ghost mode applies to private chats, groups and channels
 
-- browse older entries and delete individual records in a chat’s deleted-message archive
+- search a chat’s deleted-message archive by text, sender or attachment name, browse older entries and delete individual records
 
 - override read receipts and typing per chat through the chat and profile menus, off by default
 - save a new proxy without connecting to it, off by default
 - hide a chat's pinned bar until you show it again, off by default
 - mark mutual contacts with a clickable icon in contacts and optionally in member lists, off by default
-- open a known user's profile from a numeric ID in a message, off by default
+- open a known user's profile from a numeric ID in a message or a `tg://user?id=` link, off by default
+- jump from a channel's comments to the original post in the discussion group, off by default
+- save selected photos, videos and files from shared media and media search, off by default
 - hide the Premium offer in the caption-limit dialog and Premium emoji-pack unlock buttons, off by default
 - use the message date in saved photo and file names, including files with an original name, off by default
 - choose a preset or custom mention separator and optionally apply it to bots, off by default
@@ -91,6 +145,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - hide online dots in the chat list, off by default
 - datacenter number next to the ID in profiles, taken from the profile photo, off by default and shown together with profile IDs
 - move the silent broadcast bell from the message field of channels to the chat menu, off by default
+- group ghost mode overrides, deleted messages and local names in the entinyGram chat submenu, off by default
 - disable setting reactions by double click, from the message menu, the hover button and reaction chips, off by default; clicking your own reaction chip still removes it, Saved Messages tags still work, and the paid reaction details box does not open
 - right click the reactions jump button to mark all reactions as read at once, without the confirmation menu, off by default
 - hide a message from the message menu until you leave the chat, off by default; nothing is deleted
@@ -107,7 +162,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - open kept view-once media without marking it as viewed, so the sender is not told, off by default and shown together with keeping view-once media; turn it off and open the media again to mark it
 - save any story from the story viewer, protected ones included and without Premium, off by default; live stories stay excluded
 - quote the text of a message from a protected chat in another chat, as the chat name in bold and the text in a blockquote placed in that chat's message field for you to send, off by default
-- keep messages deleted on the server, including from your other devices, marked with a wastebasket next to the time; their text and file names are also saved encrypted on this computer and listed under Deleted messages in the chat menu, media files are not saved, off by default
+- keep messages deleted on the server, including from your other devices, marked with a wastebasket next to the time; their text and file names are saved encrypted on this computer and listed under Deleted messages in the chat menu, off by default
 - remember previous text versions of edited messages, saved encrypted on this computer, and show them from the message menu, off by default
 - ask before opening an unread story while ghost mode is not hiding story views, off by default; stories the viewer moves to on its own are not asked about
 - ghost mode can mark a chat as read for the other side when you send a message there, off by default; forum topics, comment threads and forwarding through the share box are not covered
@@ -120,10 +175,11 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - hide the call button in the header of one-to-one chats, off by default
 - streamer mode, off by default: main windows, the media viewer and the app's own notifications are hidden from screen capture; calls, picture in picture and system notifications are not covered
 - show notifications without delay, off by default
-- keep message drafts from being uploaded to the cloud, off by default; clearing a draft is still synced, article editor drafts are still uploaded and drafts from your other devices still arrive
+- keep message drafts from being uploaded to the cloud, off by default; clearing a draft is still synced, article drafts require confirmation before saving to the cloud, and drafts from other devices still arrive
 - hide the bot menu button in the message field, off by default
 - disable per-chat themes and wallpapers, off by default
 - hide unread counters on chat folders, off by default
+- add a chat to an existing folder from its three-dot menu, off by default
 - hide hashtag suggestions in the message field, off by default
 - hide the stories tab in profiles, off by default
 - translate whole chats without Premium, off by default; the server may still limit it
@@ -140,6 +196,8 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - a button in the jump to date calendar that goes to the start of the chat, off by default
 - return to the reading position with the down button after clicking the pinned message bar, off by default; works when the pinned message is above, and an earlier reply return is kept
 - save stickers from the sticker panel menu, off by default
+- show all recent stickers available from telegram, off by default
+- allow wider text-only message bubbles after restarting the app, off by default
 - open profiles by clicking avatars in the chat list, off by default; wide chat list only; the archive, Saved Messages, forums, communities and direct messages of your channels are unchanged
 - a proxy settings menu item that deletes unavailable proxies except the selected one, off by default; they can be restored while the box stays open
 - ghost mode switch in the main menu, off by default

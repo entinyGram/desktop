@@ -4,6 +4,7 @@
 #include "base/flat_set.h"
 #include "data/data_groups.h"
 #include "data/data_session.h"
+#include "data/data_user.h"
 #include "entiny/config/entiny_config.h"
 #include "history/view/history_view_element.h"
 #include "history/history.h"
@@ -98,6 +99,19 @@ void Hide(
 }
 
 } // namespace
+
+bool IsFromUserInGroup(not_null<const HistoryItem*> item) {
+	const auto peer = item->history()->peer;
+	return item->isRegular() && !item->isService()
+		&& (peer->isChat() || peer->isMegagroup())
+		&& item->from()->isUser();
+}
+
+bool IsBlockedInGroup(not_null<const HistoryItem*> item) {
+	return Config::HideBlockedMessages.current()
+		&& IsFromUserInGroup(item)
+		&& item->from()->asUser()->isBlocked();
+}
 
 bool IsHidden(not_null<const HistoryItem*> item) {
 	return !Hidden.empty()

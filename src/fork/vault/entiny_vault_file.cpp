@@ -25,6 +25,10 @@ QByteArray File::read() const {
 	return Read(_local, _name);
 }
 
+std::optional<QByteArray> File::readChecked() const {
+	return ReadChecked(_local, _name);
+}
+
 void File::changed() {
 	_changed = true;
 	if (!_timer.isActive()) {
@@ -45,6 +49,16 @@ void File::save() {
 		_write(stream);
 	}
 	Write(_local, _name, bytes);
+}
+
+void File::clear(bool queued) {
+	_timer.cancel();
+	_changed = false;
+	if (queued) {
+		RemoveFilesLater(_local, { _name });
+	} else {
+		Remove(_local, _name);
+	}
 }
 
 void WriteText(QDataStream &stream, const TextWithEntities &text) {

@@ -1,4 +1,12 @@
 #include "entiny/chats/entiny_text_cleaner.h"
+#include "base/timer.h"
+#include "history/view/history_view_element.h"
+#include "data/data_session.h"
+#include "styles/style_menu_icons.h"
+#include "ui/widgets/menu/menu_add_action_callback.h"
+#include "window/window_session_controller.h"
+#include "data/data_peer.h"
+#include "base/flat_map.h"
 
 #include "entiny/config/entiny_config.h"
 #include "entiny/vault/entiny_vault.h"
@@ -13,6 +21,10 @@
 #include "ui/widgets/labels.h"
 
 #include <QtCore/QRegularExpression>
+#include <QtCore/QElapsedTimer>
+#include <deque>
+#include <map>
+#include <set>
 
 namespace Entiny::TextCleaner {
 namespace {
@@ -20,30 +32,116 @@ namespace {
 const auto kKey = u"regex_clean_patterns"_q;
 
 using Ranges = std::vector<std::pair<int, int>>;
-using Patterns = std::vector<QRegularExpression>;
+constexpr auto kMaxPatterns = 64;
+constexpr auto kMaxPatternLength = 4096;
+constexpr auto kMaxInputLength = 65'536;
+constexpr auto kBatchBudgetMs = 16;
+constexpr auto kRuleBudgetMs = 4;
+const auto kPeerPrefix = kKey + u"_"_q;
 
-Patterns Compile(const QString &lines) {
-	auto result = Patterns();
-	for (const auto &pattern : lines.split(u'\n')) {
-		if (!pattern.isEmpty()) {
-			result.emplace_back(pattern);
+struct Rule {
+	int number = 0;
+	QRegularExpression pattern;
+};
+
+struct Ruleset {
+	QString lines;
+	std::vector<Rule> rules;
+	std::set<int> inactive;
+	std::set<int> limited;
+};
+
+Ruleset Compile(QString lines) {
+	lines.replace(u"\r\n"_q, u"\n"_q);
+	auto result = Ruleset();
+	result.lines = std::move(lines);
+	const auto split = result.lines.split(u'\n');
+	const auto &prefix = []() -> const QRegularExpression& {
+		static const auto expression = QRegularExpression(uR"((?:\(\*(?:UTF|UCP|NOTEMPTY(?:_ATSTART)?|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=[0-9]+|CR|LF|CRLF|ANY|ANYCRLF|NUL|BSR_ANYCRLF|BSR_UNICODE)\))*)"_q);
+		return expression;
+	}();
+	for (auto i = 0; i != split.size(); ++i) {
+		const auto &line = split[i];
+		if (line.trimmed().isEmpty()) {
+			continue;
 		}
+		if (line.size() > kMaxPatternLength || result.rules.size() >= kMaxPatterns) {
+			result.inactive.insert(i + 1);
+			continue;
+		}
+		const auto startOptions = prefix.match(line).capturedLength();
+		auto guarded = line;
+		guarded.insert(startOptions, u"(*LIMIT_MATCH=20000)(*LIMIT_DEPTH=256)"_q);
+		auto pattern = QRegularExpression(std::move(guarded));
+		const auto empty = pattern.match(QString());
+		if (!pattern.isValid() || !empty.isValid() || empty.hasMatch()) {
+			result.inactive.insert(i + 1);
+			continue;
+		}
+		result.rules.push_back({ i + 1, std::move(pattern) });
 	}
 	return result;
 }
 
 struct Store {
 	explicit Store(not_null<Main::Session*> session)
-	: lines(QString::fromUtf8(Vault::Read(session->local(), kKey)))
-	, patterns(Compile(lines)) {
+	: session(session)
+	, refreshTimer([this] { refreshBatch(); }) {
+		const auto add = [&](PeerId peer, QByteArray bytes) {
+			if (bytes.isEmpty()) {
+				return;
+			}
+			entries.emplace(peer, Compile(QString::fromUtf8(bytes)));
+		};
+		add(PeerId(), Vault::Read(session->local(), kKey));
+		const auto files = Vault::PrepareReadPrefixed(session->local(), kPeerPrefix, 0)();
+		for (auto i = files.cbegin(); i != files.cend(); ++i) {
+			auto ok = false;
+			const auto id = i.key().mid(kPeerPrefix.size()).toULongLong(&ok, 16);
+			if (ok && id) {
+				add(PeerId(id), i.value());
+			}
+		}
 	}
 
 	void save() {
 	}
 
-	QString lines;
-	Patterns patterns;
+	void refreshBatch() {
+		for (auto i = 0; i != 8 && !refresh.empty(); ++i) {
+			const auto id = refresh.front();
+			refresh.pop_front();
+			if (const auto item = session->data().message(id)) {
+				session->data().requestItemTextRefresh(item);
+			}
+		}
+		if (!refresh.empty()) {
+			refreshTimer.callOnce(1);
+		}
+	}
+
+	const not_null<Main::Session*> session;
+	std::map<PeerId, Ruleset> entries;
+	std::deque<FullMsgId> refresh;
+	base::Timer refreshTimer;
 };
+
+void RefreshChat(not_null<Main::Session*> session, PeerId peer) {
+	const auto history = session->data().historyLoaded(peer);
+	if (!history) {
+		return;
+	}
+	auto &store = Vault::ForSession<Store>(session);
+	std::erase_if(store.refresh, [=](FullMsgId id) { return id.peer == peer; });
+	for (const auto &block : history->blocks) {
+		for (const auto &view : block->messages) {
+			store.refresh.push_back(view->data()->fullId());
+		}
+	}
+	if (!store.refreshTimer.isActive()) {
+		store.refreshTimer.callOnce(1);
+	}
+}
 
 std::pair<int, int> Widen(const QString &text, int start, int finish) {
 	const auto size = int(text.size());
@@ -122,22 +220,56 @@ TextWithEntities Clean(const HistoryItem &item, TextWithEntities text) {
 	}
 	auto cuts = Ranges();
 	if (regex) {
-		const auto &store = Vault::ForSession<Store>(&item.history()->session());
-		for (const auto &pattern : store.patterns) {
-			if (!pattern.isValid()) {
-				continue;
+		const auto history = item.history();
+		auto &entries = Vault::ForSession<Store>(&history->session()).entries;
+		const auto validInput = text.text.size() <= kMaxInputLength
+			&& QStringView(text.text).isValidUtf16();
+		auto timer = QElapsedTimer();
+		timer.start();
+		const auto collect = [&](PeerId id) {
+			const auto i = entries.find(id);
+			if (!validInput || i == entries.end()) {
+				return;
 			}
-			auto matches = pattern.globalMatch(text.text);
-			while (matches.hasNext()) {
-				const auto match = matches.next();
-				if (match.capturedLength() > 0) {
-					cuts.push_back(Widen(
+			auto &ruleset = i->second;
+			for (const auto &rule : ruleset.rules) {
+				const auto started = timer.elapsed();
+				if (started >= kBatchBudgetMs) {
+					return;
+				}
+				const auto initialSize = cuts.size();
+				auto limited = false;
+				for (auto offset = qsizetype(); offset < text.text.size();) {
+					const auto match = rule.pattern.match(
 						text.text,
-						int(match.capturedStart()),
-						int(match.capturedEnd())));
+						offset,
+						QRegularExpression::NormalMatch,
+						QRegularExpression::DontCheckSubjectStringMatchOption);
+					const auto finished = timer.elapsed();
+					if (!match.isValid() || finished - started >= kRuleBudgetMs) {
+						limited = true;
+						break;
+					} else if (!match.hasMatch()) {
+						break;
+					}
+					offset = match.capturedEnd();
+					if (match.capturedLength() > 0) {
+						cuts.push_back(Widen(text.text, int(match.capturedStart()), int(offset)));
+					} else if (offset < text.text.size()) {
+						offset += text.text.at(offset).isHighSurrogate() ? 2 : 1;
+					}
+					if (finished >= kBatchBudgetMs) {
+						return;
+					}
+				}
+				if (limited) {
+					cuts.resize(initialSize);
+					ruleset.limited.insert(rule.number);
 				}
 			}
-		}
+		};
+		collect(PeerId());
+		collect(history->peer->id);
 	}
 	if (zalgo) {
 		FindZalgo(text.text, cuts);
@@ -175,41 +307,77 @@ TextWithEntities Clean(const HistoryItem &item, TextWithEntities text) {
 	return result;
 }
 
-void PatternsBox(
+static void RulesBox(
 		not_null<Ui::GenericBox*> box,
-		not_null<Main::Session*> session) {
-	box->setTitle(tr::lng_entiny_regex_pattern());
+		not_null<Main::Session*> session,
+		PeerId peer) {
+	box->setTitle(peer ? tr::lng_entiny_chat_regex_rules() : tr::lng_entiny_regex_pattern());
 	box->setWidth(st::boxWideWidth);
 	box->addRow(object_ptr<Ui::FlatLabel>(
 		box, tr::lng_entiny_regex_clean_info(), st::boxLabel));
+	auto &entries = Vault::ForSession<Store>(session).entries;
+	const auto i = entries.find(peer);
 	const auto input = box->addRow(object_ptr<Ui::InputField>(
 		box,
 		st::defaultInputField,
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_entiny_regex_pattern_hint(),
-		Vault::ForSession<Store>(session).lines));
-	const auto error = box->addRow(object_ptr<Ui::FlatLabel>(
+		i != entries.end() ? i->second.lines : QString()));
+	const auto warning = box->addRow(object_ptr<Ui::FlatLabel>(
 		box, QString(), st::boxLabel));
-	box->addButton(tr::lng_settings_save(), [=] {
-		const auto lines = input->getLastText();
-		auto patterns = Compile(lines);
-		for (const auto &pattern : patterns) {
-			if (!pattern.isValid()) {
-				error->setText(tr::lng_entiny_regex_pattern_error(
-					tr::now, lt_error, pattern.errorString()));
-				return;
-			} else if (pattern.match(QString()).hasMatch()) {
-				error->setText(tr::lng_entiny_regex_pattern_empty_match(tr::now));
-				return;
-			}
+	const auto updateWarning = [=](const Ruleset &ruleset) {
+		auto skipped = ruleset.inactive;
+		skipped.insert(ruleset.limited.begin(), ruleset.limited.end());
+		auto numbers = QStringList();
+		for (const auto number : skipped) {
+			numbers.push_back(QString::number(number));
 		}
-		auto &store = Vault::ForSession<Store>(session);
-		store.lines = lines;
-		store.patterns = std::move(patterns);
-		Vault::Write(session->local(), kKey, lines.toUtf8());
+		warning->setText(numbers.isEmpty() ? QString() : tr::lng_entiny_regex_limits(
+			tr::now, lt_lines, numbers.join(u", "_q)));
+		warning->setVisible(!numbers.isEmpty());
+	};
+	if (i != entries.end()) {
+		updateWarning(i->second);
+	} else {
+		warning->hide();
+	}
+	input->changes() | rpl::on_next([=] {
+		updateWarning(Compile(input->getLastText()));
+	}, input->lifetime());
+	box->addButton(tr::lng_settings_save(), [=] {
+		auto ruleset = Compile(input->getLastText());
+		const auto key = peer ? kPeerPrefix + QString::number(peer.value, 16) : kKey;
+		auto &entries = Vault::ForSession<Store>(session).entries;
+		if (ruleset.lines.trimmed().isEmpty()) {
+			Vault::Remove(session->local(), key);
+			entries.erase(peer);
+		} else {
+			Vault::Write(session->local(), key, ruleset.lines.toUtf8());
+			entries.insert_or_assign(peer, std::move(ruleset));
+		}
+		if (peer) {
+			RefreshChat(session, peer);
+		}
 		box->closeBox();
 	});
 	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+}
+
+void PatternsBox(
+		not_null<Ui::GenericBox*> box,
+		not_null<Main::Session*> session) {
+	RulesBox(box, session, PeerId());
+}
+
+void AddRulesAction(
+		not_null<Window::SessionController*> controller,
+		PeerData *peer,
+		const Ui::Menu::MenuCallback &add) {
+	if (peer && Config::RegexClean.current()) {
+		add(tr::lng_entiny_chat_regex_rules(tr::now), [=] {
+			controller->show(Box(RulesBox, &controller->session(), peer->id));
+		}, &st::menuIconEdit);
+	}
 }
 
 }

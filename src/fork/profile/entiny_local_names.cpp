@@ -10,6 +10,7 @@
 #include "styles/style_menu_icons.h"
 #include "styles/style_widgets.h"
 #include "ui/layers/generic_box.h"
+#include "ui/emoji_config.h"
 #include "ui/widgets/fields/input_field.h"
 #include "window/window_session_controller.h"
 
@@ -23,21 +24,22 @@ struct Entry {
 	QString last;
 	QString full;
 	QString about;
+	QString badge;
 	bool hasName = false;
 	bool hasAbout = false;
 };
 
-constexpr auto kSchema = quint32(1);
+constexpr auto kSchema = quint32(2);
 
 struct Store final {
 	explicit Store(not_null<Main::Session*> session)
 	: file(session, u"local_names"_q, [this](QDataStream &stream) {
 		stream << kSchema;
 		for (const auto &[id, value] : entries) {
-			if (value.hasName || value.hasAbout) {
+			if (value.hasName || value.hasAbout || !value.badge.isEmpty()) {
 				stream << SerializePeerId(id)
 					<< value.hasName << value.hasAbout
-					<< value.first << value.last << value.about;
+					<< value.first << value.last << value.about << value.badge;
 			}
 		}
 	}) {
@@ -45,12 +47,15 @@ struct Store final {
 		stream.setVersion(QDataStream::Qt_5_1);
 		auto schema = quint32();
 		stream >> schema;
-		if (schema == kSchema) {
+		if (schema == 1 || schema == kSchema) {
 			while (!stream.atEnd()) {
 				auto id = quint64();
 				auto value = Entry();
 				stream >> id >> value.hasName >> value.hasAbout
 					>> value.first >> value.last >> value.about;
+				if (schema == kSchema) {
+					stream >> value.badge;
+				}
 				if (!id || stream.status() != QDataStream::Ok) {
 					break;
 				}
@@ -60,7 +65,7 @@ struct Store final {
 		}
 		Config::LocalNames.changes() | rpl::on_next([this, session] {
 			for (const auto &[id, value] : entries) {
-				if (value.hasName || value.hasAbout) {
+				if (value.hasName || value.hasAbout || !value.badge.isEmpty()) {
 					if (const auto peer = session->data().peerLoaded(id)) {
 						peer->entinyRefreshLocalName();
 					}
@@ -124,6 +129,12 @@ void Editor(
 		: nullptr;
 	const auto about = add(
 		tr::lng_entiny_local_name_about(), currentAbout, Mode::MultiLine);
+	const auto badge = add(
+		tr::lng_entiny_local_badge(),
+		previous ? previous->badge : QString(),
+		Mode::SingleLine);
+	badge->setMaxLength(32);
+	const auto hadBadge = previous && !previous->badge.isEmpty();
 	const auto hasName = previous && previous->hasName;
 	const auto hasAbout = previous && previous->hasAbout;
 
@@ -137,15 +148,25 @@ void Editor(
 		result.last = last ? last->getLastText().trimmed() : QString();
 		result.full = langFullName(result.first, result.last);
 		result.about = about->getLastText().trimmed();
+		result.badge = badge->getLastText().trimmed();
+		if (!result.badge.isEmpty()) {
+			auto length = 0;
+			if (!Ui::Emoji::Find(QStringView(result.badge), &length)
+				|| length != result.badge.size()) {
+				badge->showError();
+				return;
+			}
+		}
 		result.hasName = !result.full.isEmpty()
-			&& (hasName || result.first != firstOriginal || result.last != lastOriginal);
-		result.hasAbout = hasAbout || result.about != currentAbout;
+			&& (hasName || result.first != firstOriginal.trimmed()
+				|| result.last != lastOriginal.trimmed());
+		result.hasAbout = hasAbout || result.about != currentAbout.trimmed();
 		Apply(peer, std::move(result));
 		controller->showToast(tr::lng_entiny_local_name_saved(tr::now));
 		box->closeBox();
 	});
 	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
-	if (hasName || hasAbout) {
+	if (hasName || hasAbout || hadBadge) {
 		box->addLeftButton(tr::lng_entiny_order_reset(), [=] {
 			Apply(peer, {});
 			controller->showToast(tr::lng_entiny_local_name_removed(tr::now));
@@ -154,6 +175,11 @@ void Editor(
 	}
 }
 
+}
+
+QString Badge(const PeerData &peer) {
+	const auto entry = Find(peer);
+	return entry ? entry->badge : QString();
 }
 
 const QString *Name(const PeerData &peer) {

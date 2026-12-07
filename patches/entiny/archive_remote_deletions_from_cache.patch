@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:59:16 +0200
+Subject: recover remotely deleted messages from recent encrypted snapshots.
+
+---
+ Telegram/Resources/langs/lang.strings      |  1 +
+ Telegram/SourceFiles/data/data_session.cpp | 16 +++++++++++++---
+ Telegram/SourceFiles/main/main_session.cpp |  2 ++
+ 3 files changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9849,3 +9849,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_developer_badge_info" = "This user develops entinyGram";
+ "lng_entiny_menu_restart_shortcut" = "Restart shortcut in the main menu";
+ "lng_entiny_proxy_save_only" = "Save without connecting";
++"lng_entiny_deleted_archive_empty" = "No deleted messages have been saved in this chat";
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/deleted/entiny_deleted.h"
++#include "entiny/deleted/entiny_archive.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+ #include "main/main_app_config.h"
+@@ -2634,6 +2635,7 @@ rpl::producer<not_null<const History*>> Session::historyUnloaded() const {
+ }
+ 
+ void Session::notifyHistoryCleared(not_null<const History*> history) {
++	::Entiny::Archive::ForgetRecent(history->peer);
+ 	_historyCleared.fire_copy(history);
+ }
+ 
+@@ -3162,6 +3164,7 @@ bool Session::updateExistingMessage(const MTPDmessage &data) {
+ 		return false;
+ 	}
+ 	existing->applySentMessage(data);
++	::Entiny::Deleted::Remember(existing);
+ 	const auto result = (existing->mainView() != nullptr);
+ 	if (result) {
+ 		stickers().checkSavedGif(existing);
+@@ -3192,6 +3195,7 @@ void Session::updateEditedMessage(const MTPMessage &data) {
+ 	}, [&](const auto &data) {
+ 		existing->applyEdition(HistoryMessageEdition(_session, data));
+ 	});
++	::Entiny::Deleted::Remember(existing);
+ }
+ 
+ void Session::processMessages(
+@@ -3274,6 +3278,7 @@ void Session::registerMessage(not_null<HistoryItem*> item) {
+ 	if (!peerIsChannel(peerId) && IsServerMsgId(itemId)) {
+ 		_nonChannelMessages.emplace(itemId, item);
+ 	}
++	::Entiny::Deleted::Remember(item);
+ }
+ 
+ void Session::registerMessageTTL(TimeId when, not_null<HistoryItem*> item) {
+@@ -3459,7 +3464,7 @@ void Session::processMessagesDeleted(
+ 	Tgw::ClearMessagesStorage(_session, peerId, data);
+ 	const auto list = messagesList(peerId);
+ 	const auto affected = historyLoaded(peerId);
+-	if (!list && !affected) {
++	if (!list && !affected && !::Entiny::Config::KeepDeletedMessages.current()) {
+ 		return;
+ 	}
+ 
+@@ -3471,8 +3476,11 @@ void Session::processMessagesDeleted(
+ 			const auto history = i->second->history();
+ 			toDestroy.push_back(i->second);
+ 			historiesToCheck.emplace(history);
+-		} else if (affected) {
+-			affected->unknownMessageDeleted(messageId.v);
++		} else {
++			::Entiny::Archive::Recover(_session, FullMsgId(peerId, messageId.v));
++			if (affected) {
++				affected->unknownMessageDeleted(messageId.v);
++			}
+ 		}
+ 	}
+ 	::Entiny::Deleted::Keep(toDestroy);
+@@ -3498,6 +3506,8 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
+ 			const auto history = item->history();
+ 			toDestroy.push_back(item);
+ 			historiesToCheck.emplace(history);
++		} else {
++			::Entiny::Archive::Recover(_session, FullMsgId(PeerId(), messageId.v));
+ 		}
+ 	}
+ 	::Entiny::Deleted::Keep(toDestroy);
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "main/main_session.h"
++#include "entiny/deleted/entiny_archive.h"
+ 
+ #include "apiwrap.h"
+ #include "api/api_peer_colors.h"
+@@ -191,6 +192,7 @@ Session::Session(
+ , _fastButtonsBots(std::make_unique<Support::FastButtonsBots>(this))
+ , _saveSettingsTimer([=] { saveSettings(); }) {
+ 	Expects(_settings != nullptr);
++	::Entiny::Archive::WatchRecent(this);
+ 
+ 	_api->requestTermsUpdate();
+ 	_api->requestFullPeer(_user);

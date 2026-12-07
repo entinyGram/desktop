@@ -7,6 +7,11 @@
 #include <vector>
 
 class HistoryItem;
+struct FullMsgId;
+
+namespace Main {
+class Session;
+} // namespace Main
 
 namespace Ui {
 class PopupMenu;
@@ -31,6 +36,15 @@ struct Versions {
 	not_null<const HistoryItem*> item);
 void Remember(not_null<HistoryItem*> item, std::optional<Version> &&was);
 void Restored(not_null<HistoryItem*> item);
+void PruneArchive(
+	not_null<Main::Session*> session,
+	TimeId cutoff,
+	Fn<bool()> current,
+	Fn<void()> done);
+void VisitArchive(
+	not_null<Main::Session*> session,
+	Fn<void(FullMsgId, const Version&)> visit,
+	Fn<void()> done);
 
 void AddAction(
 	not_null<::Ui::PopupMenu*> menu,

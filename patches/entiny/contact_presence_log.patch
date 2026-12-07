@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:51:23 +0200
+Subject: record explicit presence updates for selected contacts.
+
+---
+ Telegram/CMakeLists.txt                          | 2 ++
+ Telegram/Resources/langs/lang.strings            | 8 ++++++++
+ Telegram/SourceFiles/api/api_updates.cpp         | 6 ++++++
+ Telegram/SourceFiles/main/main_session.cpp       | 2 ++
+ Telegram/SourceFiles/window/window_peer_menu.cpp | 2 ++
+ 5 files changed, 20 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1072,6 +1072,8 @@ PRIVATE
+     entiny/profile/entiny_local_names.h
+     entiny/profile/entiny_contact_changes.cpp
+     entiny/profile/entiny_contact_changes.h
++    entiny/profile/entiny_contact_presence.cpp
++    entiny/profile/entiny_contact_presence.h
+     entiny/reactions/entiny_local_reactions.cpp
+     entiny/reactions/entiny_local_reactions.h
+     entiny/deleted/entiny_archive_media.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9895,3 +9895,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_regex_limits" = "Use up to 8 rules of at most 256 characters each.";
+ "lng_entiny_translation_in_progress" = "A translation is already in progress";
+ "lng_entiny_keep_removed_chat_media" = "Keep cached attachments from removed chats";
++"lng_entiny_contact_presence_enabled" = "Enable the presence log for selected contacts";
++"lng_entiny_contact_presence" = "Contact presence log";
++"lng_entiny_presence_online" = "Online observed";
++"lng_entiny_presence_offline" = "Offline observed";
++"lng_entiny_presence_empty" = "No presence updates recorded yet";
++"lng_entiny_presence_start" = "Start recording";
++"lng_entiny_presence_stop" = "Stop and erase this log";
++"lng_entiny_presence_limit" = "You can record presence for up to 32 contacts";
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "api/api_updates.h"
++#include "entiny/profile/entiny_contact_presence.h"
+ #include "entiny/chats/entiny_message_details.h"
+ 
+ #include "api/api_authorizations.h"
+@@ -2229,6 +2230,11 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+ 	case mtpc_updateUserStatus: {
+ 		const auto &d = update.c_updateUserStatus();
+ 		if (const auto user = session().data().userLoaded(d.vuser_id())) {
++			if (!requestingDifference()
++				&& (d.vstatus().type() == mtpc_userStatusOnline
++					|| d.vstatus().type() == mtpc_userStatusOffline)) {
++				::Entiny::ContactPresence::RecordStatus(user, d.vstatus().type() == mtpc_userStatusOnline);
++			}
+ 			const auto now = LastseenFromMTP(d.vstatus(), user->lastseen());
+ 			if (user->updateLastseen(now)) {
+ 				session().changes().peerUpdated(
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "main/main_session.h"
+ #include "entiny/chats/entiny_message_details.h"
++#include "entiny/profile/entiny_contact_presence.h"
+ #include "entiny/deleted/entiny_archive.h"
+ 
+ #include "apiwrap.h"
+@@ -195,6 +196,7 @@ Session::Session(
+ 	Expects(_settings != nullptr);
+ 	::Entiny::Archive::WatchRecent(this);
+ 	::Entiny::MessageDetails::WatchObservedReads(this);
++	::Entiny::ContactPresence::WatchSetting(this);
+ 
+ 	_api->requestTermsUpdate();
+ 	_api->requestFullPeer(_user);
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/window_peer_menu.h"
++#include "entiny/profile/entiny_contact_presence.h"
+ #include "entiny/chats/entiny_text_cleaner.h"
+ 
+ #include "base/call_delayed.h"
+@@ -2091,6 +2092,7 @@ void Filler::fillHistoryActions() {
+ void Filler::fillProfileActions() {
+ 	::Entiny::LocalNames::AddAction(_controller, _peer, _addAction);
+ 	::Entiny::ContactChanges::AddAction(_controller, _peer, _addAction);
++	::Entiny::ContactPresence::AddAction(_controller, _peer, _addAction);
+ 	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);
+ 	addTTLSubmenu(true);
+ 	addSupportInfo();

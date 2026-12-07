@@ -20,15 +20,48 @@
 namespace Entiny::Ghost {
 namespace {
 
+rpl::event_stream<> GhostOverridesChanged;
+
 enum class Choice : char {
 	Default,
 	Always,
 	Never,
 };
 
+const auto kPrefix = u"ghost_overrides_"_q;
+
 struct Overrides {
 	explicit Overrides(not_null<Main::Session*>) {
 	}
+
+	void preload(not_null<Main::Session*> session) {
+		if (loading || loaded) {
+			return;
+		}
+		loading = true;
+		auto read = Vault::PrepareReadPrefixed(session->local(), kPrefix);
+		crl::async([weak = base::make_weak(session), read = std::move(read)] {
+			const auto files = read();
+			crl::on_main([weak, files] {
+				if (const auto session = weak.get()) {
+					auto &store = Vault::ForSession<Overrides>(session);
+					for (auto i = files.cbegin(); i != files.cend(); ++i) {
+						auto ok = false;
+						const auto id = i.key().mid(kPrefix.size()).toULongLong(&ok, 16);
+						if (ok && id && i.value().size() == 2 && !store.entries.contains(PeerId(id))) {
+							store.entries.emplace(PeerId(id), i.value());
+						}
+					}
+					store.loaded = true;
+					store.loading = false;
+					GhostOverridesChanged.fire({});
+				}
+			});
+		});
+	}
+
+	bool loading = false;
+	bool loaded = false;
 
 	void save() {
 	}
@@ -37,7 +70,7 @@ struct Overrides {
 };
 
 [[nodiscard]] QString Key(PeerId peer) {
-	return u"ghost_overrides_"_q + QString::number(quint64(peer.value), 16);
+	return kPrefix + QString::number(quint64(peer.value), 16);
 }
 
 [[nodiscard]] QByteArray &Choices(const PeerData *peer) {
@@ -114,6 +147,56 @@ rpl::producer<> OnlineChanges() {
 		Config::GhostHideOnline.changes());
 }
 
+rpl::producer<> TypingChanges() {
+	return rpl::merge(
+		Config::GhostMode.changes(),
+		Config::GhostHideTyping.changes(),
+		Config::GhostChatOverrides.changes(),
+		Config::GhostExcludeUsers.changes(),
+		Config::GhostExcludeGroups.changes(),
+		Config::GhostExcludeChannels.changes(),
+		GhostOverridesChanged.events());
+}
+
+bool ShowsIndicator(const PeerData *peer) {
+	if (!Config::GhostChatIndicators.current() || !peer || peer->isSelf()) {
+		return false;
+	}
+	auto reads = Choice::Default;
+	auto typing = Choice::Default;
+	if (CanOverride(peer)) {
+		auto &store = Vault::ForSession<Overrides>(&peer->session());
+		store.preload(&peer->session());
+		if (const auto i = store.entries.find(peer->id); i != store.entries.end()) {
+			reads = Choice(i->second.at(0));
+			typing = Choice(i->second.at(1));
+		} else if (!store.loaded) {
+			return false;
+		}
+	}
+	const auto global = Config::GhostMode.current() && !ExcludedFromGlobalScope(peer);
+	return (reads == Choice::Always)
+		|| (typing == Choice::Always)
+		|| (global && ((reads == Choice::Default
+			&& (Config::GhostHideReads.current() || Config::GhostHidePlayed.current()))
+			|| (typing == Choice::Default && Config::GhostHideTyping.current())
+			|| (peer->isUser() && Config::GhostHideStoryViews.current())
+			|| (peer->isBroadcast() && Config::GhostHidePostViews.current())));
+}
+
+rpl::producer<> IndicatorChanges() {
+	return rpl::merge(
+		TypingChanges(),
+		Config::GhostChatIndicators.changes(),
+		Config::HideGhostHeaderIndicator.changes(),
+		Config::GhostHideReads.changes(),
+		Config::GhostHidePlayed.changes(),
+		Config::GhostHideStoryViews.changes(),
+		Config::GhostHidePostViews.changes(),
+		Config::GhostHideOnline.changes(),
+		Config::GhostSilentSend.changes());
+}
+
 void AddOverridesAction(
 		PeerData *peer,
 		const Ui::Menu::MenuCallback &addAction) {
@@ -126,6 +209,7 @@ void AddOverridesAction(
 			const auto action = menu->addAction(title(tr::now), [=] {
 				auto &bytes = Choices(peer);
 				bytes[index] = char(choice);
+				GhostOverridesChanged.fire({});
 				const auto &local = peer->session().local();
 				const auto key = Key(peer->id);
 				if (bytes.at(0) == 0 && bytes.at(1) == 0) {

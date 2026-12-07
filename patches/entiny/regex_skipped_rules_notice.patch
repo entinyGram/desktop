@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 04:38:17 +0200
+Subject: tell the user which regex lines were skipped.
+
+---
+ Telegram/Resources/langs/lang.strings | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9892,7 +9892,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_ghost_chat_indicators" = "Show Ghost Mode in the chat list and header";
+ "lng_entiny_hide_ghost_header_indicator" = "Hide the Ghost Mode indicator in chat headers";
+ "lng_entiny_telegram_translate_requires_premium" = "Telegram requires Premium to translate this chat";
+-"lng_entiny_regex_limits" = "Use up to 8 rules of at most 256 characters each.";
++"lng_entiny_regex_limits" = "Rules skipped on lines {lines} (invalid, empty-matching, or over the processing limit).";
+ "lng_entiny_translation_in_progress" = "A translation is already in progress";
+ "lng_entiny_keep_removed_chat_media" = "Keep cached attachments from removed chats";
+ "lng_entiny_contact_presence_enabled" = "Enable the presence log for selected contacts";

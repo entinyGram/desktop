@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:55:55 +0200
+Subject: store ai provider profiles and task assignments in the encrypted account vault.
+
+---
+ Telegram/CMakeLists.txt               |  2 ++
+ Telegram/Resources/langs/lang.strings | 14 ++++++++++++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1080,6 +1080,8 @@ PRIVATE
+     entiny/deleted/entiny_archive_media.h
+     entiny/chats/entiny_text_cleaner.cpp
+     entiny/chats/entiny_text_cleaner.h
++    entiny/translate/entiny_ai_profiles.cpp
++    entiny/translate/entiny_ai_profiles.h
+     entiny/translate/entiny_draft_translation.cpp
+     entiny/translate/entiny_draft_translation.h
+     entiny/chats/entiny_bookmarks.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9906,3 +9906,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_send_photo_as_sticker_enabled" = "Allow sending a single photo as a sticker";
+ "lng_entiny_send_photo_as_sticker" = "Send photo as sticker";
+ "lng_entiny_photo_as_sticker_failed" = "Could not encode this photo as a sticker";
++"lng_entiny_ai_profiles" = "AI provider profiles";
++"lng_entiny_ai_profile_name" = "Profile name";
++"lng_entiny_ai_profile_url" = "HTTPS API address";
++"lng_entiny_ai_profile_model" = "Model";
++"lng_entiny_ai_profile_key" = "API key (leave empty to keep the current key)";
++"lng_entiny_ai_profile_remove_key" = "Remove the saved API key";
++"lng_entiny_ai_profile_invalid" = "Set a name and model and check the key length";
++"lng_entiny_ai_profile_delete" = "Remove profile and key";
++"lng_entiny_ai_profile_none" = "No saved profile";
++"lng_entiny_ai_profile_setup_only" = "Save profiles and choose them for each task. This page does not send requests.";
++"lng_entiny_ai_task_translate" = "Translation";
++"lng_entiny_ai_task_compose" = "Writing assistant";
++"lng_entiny_ai_task_transcribe" = "Transcription";
++"lng_entiny_ai_profile_new" = "Add profile";

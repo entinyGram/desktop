@@ -1,0 +1,321 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:20:41 +0200
+Subject: port chat menu actions, saving selected media, wider messages, recent stickers and archive search from android.
+
+---
+ Telegram/Resources/langs/lang.strings         | 10 ++++
+ .../SourceFiles/core/local_url_handlers.cpp   | 21 ++++++++
+ Telegram/SourceFiles/dialogs/dialogs_key.h    |  1 +
+ .../view/history_view_chat_section.cpp        |  1 +
+ .../info/media/info_media_list_widget.cpp     | 11 +++++
+ .../menu/menu_item_download_files.cpp         | 25 ++++++----
+ .../menu/menu_item_download_files.h           |  7 +++
+ .../SourceFiles/window/window_peer_menu.cpp   | 48 +++++++++++++++++--
+ 8 files changed, 113 insertions(+), 11 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -560,6 +560,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_online_dots" = "Online dots in the chat list";
+ "lng_entiny_show_datacenter" = "Datacenter next to the profile ID";
+ "lng_entiny_bell_in_chat_menu" = "Move the silent broadcast bell to the chat menu";
++"lng_entiny_add_to_folder_in_chat" = "Show Add to Folder in the chat menu";
++"lng_entiny_group_chat_actions" = "Group chat actions under entinyGram";
++"lng_entiny_jump_to_discussion_setting" = "Show Open in Discussion Group in comments";
++"lng_entiny_jump_to_discussion" = "Open in Discussion Group";
++"lng_entiny_save_selected_media" = "Save selected files from shared media and search";
+ "lng_entiny_post_silently" = "Post without notifications";
+ "lng_entiny_post_notify" = "Notify subscribers about posts";
+ "lng_entiny_disable_set_reactions" = "Disable setting reactions";
+@@ -637,6 +642,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_details_media_id" = "Media ID";
+ "lng_entiny_hide_reaction_animation" = "Reaction animations";
+ "lng_entiny_compact_edited" = "Compact edit indicator";
++"lng_entiny_unlimited_message_width" = "Wider text messages (requires restart)";
+ "lng_entiny_show_media_size" = "Show media size";
+ "lng_entiny_many_accounts_warning" = "Warn when adding more than 8 accounts";
+ "lng_entiny_multi_account" = "Allow up to 16 accounts";
+@@ -678,6 +684,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_title_phone" = "Phone numbers in the chat header";
+ "lng_entiny_linked_channel" = "Linked channel in group profiles";
+ "lng_entiny_open_by_id" = "Find chats by numeric ID";
++"lng_entiny_user_id_not_loaded" = "This user is unknown to this account.";
+ "lng_entiny_create_supergroup" = "Create new groups as supergroups";
+ "lng_entiny_jump_to_beginning" = "Calendar button to jump to the start";
+ "lng_entiny_calendar_beginning" = "To the start";
+@@ -691,6 +698,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_download_sticker_pack_zip" = "Download pack as ZIP";
+ "lng_entiny_sticker_pack_zip_failed" = "Failed to download the pack";
+ "lng_entiny_save_stickers" = "Save stickers from the sticker panel";
++"lng_entiny_unlimited_recent_stickers" = "Show all recent stickers";
+ "lng_entiny_avatar_profile" = "Avatars in the chat list open profiles";
+ "lng_entiny_proxy_aggressive_rotation" = "Aggressive rotation";
+ "lng_entiny_proxy_connect_choice" = "Connect or just save";
+@@ -733,6 +741,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_keep_archived_media" = "Save attachments";
+ "lng_entiny_keep_removed_chats_opened" = "You were removed from this chat. Showing what is saved on this device.";
+ "lng_entiny_deleted_archive" = "Deleted messages";
++"lng_entiny_deleted_search" = "Search archive";
++"lng_entiny_deleted_search_empty" = "No matches found.";
+ "lng_entiny_deleted_clear" = "Clear";
+ "lng_entiny_deleted_clear_sure" = "Remove all saved deleted messages of this chat?";
+ "lng_start_msgs" = "Start Messaging";
+diff --git a/Telegram/SourceFiles/core/local_url_handlers.cpp b/Telegram/SourceFiles/core/local_url_handlers.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/local_url_handlers.cpp
++++ b/Telegram/SourceFiles/core/local_url_handlers.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "core/local_url_handlers.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "core/deep_links/deep_links_router.h"
+ #include "api/api_confirm_phone.h"
+ #include "api/api_chat_filters.h"
+@@ -1907,6 +1908,26 @@ const std::vector<LocalUrlHandler> &LocalUrlHandlers() {
+ 			u"^resolve/?\\?(.+)(#|$)"_q,
+ 			ResolveUsernameOrPhone
+ 		},
++		{
++			u"^user/?\\?id=([0-9]{1,15})(?:[&#]|$)"_q,
++			[](Window::SessionController *controller, const Match &match,
++					const QVariant &) {
++				if (!controller || !::Entiny::Config::OpenById.current()) {
++					return false;
++				}
++				const auto id = match->capturedView(1).toULongLong();
++				if (!id || id > PeerId::kChatTypeMask) {
++					return false;
++				}
++				if (const auto user = controller->session().data().userLoaded(
++						UserId(id))) {
++					controller->showPeerInfo(user);
++				} else {
++					controller->showToast(tr::lng_entiny_user_id_not_loaded(tr::now));
++				}
++				return true;
++			}
++		},
+ 		{
+ 			u"^contact/?(?:\\?([^#]*))?(?:#.*)?$"_q,
+ 			ResolveContactToken
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_key.h b/Telegram/SourceFiles/dialogs/dialogs_key.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_key.h
++++ b/Telegram/SourceFiles/dialogs/dialogs_key.h
+@@ -124,6 +124,7 @@ struct EntryState {
+ 	FilterId filterId = 0;
+ 	FullReplyTo currentReplyTo;
+ 	SuggestOptions currentSuggest;
++	MsgId entinyRepliesRootId;
+ 
+ 	friend inline auto operator<=>(
+ 		const EntryState&,
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -3817,6 +3817,7 @@ void ChatWidget::refreshTopBarActiveChat() {
+ 	case Mode::Replies:
+ 		state.key = _topic ? Key{ _topic } : Key{ _history };
+ 		state.section = EntryState::Section::Replies;
++		state.entinyRepliesRootId = _repliesRootId;
+ 		painter = _sendAction.get();
+ 		break;
+ 	case Mode::History:
+diff --git a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
++#include "menu/menu_item_download_files.h"
+ 
+ #include <limits>
+ #include "info/global_media/info_global_media_provider.h"
+@@ -1666,6 +1667,16 @@ void ListWidget::showContextMenu(
+ 				}),
+ 				&st::menuIconForward);
+ 		}
++		const auto section = _controller->section().type();
++		if (::Entiny::Config::SaveSelectedMedia.current()
++			&& (section == Info::Section::Type::Media
++				|| section == Info::Section::Type::GlobalMedia)) {
++			Menu::AddDownloadFilesAction(
++				_contextMenu.get(),
++				_controller->parentController(),
++				collectSelectedIds(),
++				crl::guard(this, [=] { clearSelected(); }));
++		}
+ 		if (canDeleteAll()) {
+ 			_contextMenu->addAction(
+ 				(_controller->isDownloads()
+diff --git a/Telegram/SourceFiles/menu/menu_item_download_files.cpp b/Telegram/SourceFiles/menu/menu_item_download_files.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_item_download_files.cpp
++++ b/Telegram/SourceFiles/menu/menu_item_download_files.cpp
+@@ -294,15 +294,11 @@ void AddAction(
+ void AddDownloadFilesAction(
+ 		not_null<Ui::PopupMenu*> menu,
+ 		not_null<Window::SessionController*> window,
+-		const std::vector<HistoryView::SelectedItem> &selectedItems,
+-		not_null<HistoryView::ListWidget*> list) {
+-	if (selectedItems.empty()) {
+-		return;
+-	}
++		const std::vector<FullMsgId> &ids,
++		Fn<void()> done) {
+ 	auto docs = Documents();
+ 	auto photos = Photos();
+-	for (const auto &selectedItem : selectedItems) {
+-		const auto &id = selectedItem.msgId;
++	for (const auto &id : ids) {
+ 		const auto item = window->session().data().message(id);
+ 
+ 		if (!Collected(item, docs, photos)) {
+@@ -312,12 +308,25 @@ void AddDownloadFilesAction(
+ 	if (docs.empty() && photos.empty()) {
+ 		return;
+ 	}
++	AddAction(menu, window, std::move(docs), std::move(photos), std::move(done));
++}
++
++void AddDownloadFilesAction(
++		not_null<Ui::PopupMenu*> menu,
++		not_null<Window::SessionController*> window,
++		const std::vector<HistoryView::SelectedItem> &selectedItems,
++		not_null<HistoryView::ListWidget*> list) {
++	auto ids = std::vector<FullMsgId>();
++	ids.reserve(selectedItems.size());
++	for (const auto &item : selectedItems) {
++		ids.push_back(item.msgId);
++	}
+ 	const auto done = [weak = base::make_weak(list)] {
+ 		if (const auto strong = weak.get()) {
+ 			strong->cancelSelection();
+ 		}
+ 	};
+-	AddAction(menu, window, std::move(docs), std::move(photos), done);
++	AddDownloadFilesAction(menu, window, ids, done);
+ }
+ 
+ void AddDownloadFilesAction(
+diff --git a/Telegram/SourceFiles/menu/menu_item_download_files.h b/Telegram/SourceFiles/menu/menu_item_download_files.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_item_download_files.h
++++ b/Telegram/SourceFiles/menu/menu_item_download_files.h
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ class HistoryInner;
+ class HistoryItem;
++struct FullMsgId;
+ 
+ namespace Ui {
+ class PopupMenu;
+@@ -25,6 +26,12 @@ class SessionController;
+ 
+ namespace Menu {
+ 
++void AddDownloadFilesAction(
++	not_null<Ui::PopupMenu*> menu,
++	not_null<Window::SessionController*> window,
++	const std::vector<FullMsgId> &ids,
++	Fn<void()> done);
++
+ void AddDownloadFilesAction(
+ 	not_null<Ui::PopupMenu*> menu,
+ 	not_null<Window::SessionController*> window,
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -716,7 +716,7 @@ void Filler::addToggleFolder() {
+ 	if (_topic
+ 		|| !history
+ 		|| !history->owner().chatsFilters().has()
+-		|| !history->inChatList()) {
++		|| (!history->inChatList() && _request.section != Section::History)) {
+ 		return;
+ 	} else if (_request.section == Section::SubsectionTabsMenu
+ 		&& !_sublist
+@@ -1977,6 +1977,14 @@ void Filler::fillContextMenuActions() {
+ }
+ 
+ void Filler::fillHistoryActions() {
++	const auto group = ::Entiny::Config::GroupEntinyChatActions.current();
++	auto groupedActions = std::vector<PeerMenuCallback::Args>();
++	const auto collect = PeerMenuCallback([&](
++			PeerMenuCallback::Args &&args) -> QAction* {
++		groupedActions.push_back(std::move(args));
++		return nullptr;
++	});
++	const auto &addEntiny = group ? collect : _addAction;
+ 	if (::Entiny::Config::NoForwardLimit.current()
+ 		&& _thread
+ 		&& _peer
+@@ -1995,7 +2003,7 @@ void Filler::fillHistoryActions() {
+ 		addSendGift();
+ 	}
+ 	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
+-	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);
++	::Entiny::Ghost::AddOverridesAction(_peer, addEntiny);
+ 	if (::Entiny::Config::HidePinnedForever.current()
+ 		&& _thread
+ 		&& _peer
+@@ -2023,9 +2031,31 @@ void Filler::fillHistoryActions() {
+ 	addViewDiscussion();
+ 	addDirectMessages();
+ 	addExportChat();
++	if (::Entiny::Config::AddToFolderInChat.current()) {
++		addToggleFolder();
++	}
+ 	addTranslate();
+ 	addReport();
+-	::Entiny::Archive::AddAction(_controller, _peer, _addAction);
++	::Entiny::Archive::AddAction(_controller, _peer, addEntiny);
++	if (group) {
++		::Entiny::LocalNames::AddAction(_controller, _peer, addEntiny);
++	}
++	if (!groupedActions.empty()) {
++		auto actions = std::make_unique<std::vector<PeerMenuCallback::Args>>(
++			std::move(groupedActions));
++		_addAction(PeerMenuCallback::Args{
++			.text = u"entinyGram"_q,
++			.handler = nullptr,
++			.icon = &st::menuIconManage,
++			.fillSubmenu = [actions = std::move(actions)](
++					not_null<Ui::PopupMenu*> menu) {
++				const auto add = Ui::Menu::CreateAddActionCallback(menu);
++				for (auto &action : *actions) {
++					add(std::move(action));
++				}
++			},
++		});
++	}
+ 	addClearHistory();
+ 	addDeleteChat();
+ 	addLeaveChat();
+@@ -2070,6 +2100,18 @@ void Filler::fillRepliesActions() {
+ 	if (_topic) {
+ 		addInfo();
+ 		addManageTopic();
++	} else if (::Entiny::Config::JumpToDiscussion.current()
++		&& _peer
++		&& _request.entinyRepliesRootId) {
++		const auto rootId = _request.entinyRepliesRootId;
++		const auto peer = _peer;
++		const auto root = peer->owner().message(FullMsgId(peer->id, rootId));
++		if (root && root->isDiscussionPost()) {
++			const auto controller = _controller;
++			_addAction(tr::lng_entiny_jump_to_discussion(tr::now), [=] {
++				controller->showPeerHistory(peer, SectionShow::Way::Forward, rootId);
++			}, &st::menuIconDiscussion);
++		}
+ 	}
+ 	addBoostChat();
+ 	addCreatePoll();

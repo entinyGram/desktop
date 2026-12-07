@@ -1,0 +1,158 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:13:59 +0200
+Subject: add find and replace and link preview actions to message input menus.
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/lang.strings         |  7 ++++++
+ .../SourceFiles/history/history_widget.cpp    |  5 ++++
+ .../history_view_compose_controls.cpp         |  5 ++++
+ .../history_view_webpage_processor.cpp        | 24 +++++++++++++++++++
+ .../controls/history_view_webpage_processor.h |  3 +++
+ 6 files changed, 46 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1070,6 +1070,8 @@ PRIVATE
+     entiny/chats/entiny_text_cleaner.h
+     entiny/translate/entiny_draft_translation.cpp
+     entiny/translate/entiny_draft_translation.h
++    entiny/chats/entiny_input_actions.cpp
++    entiny/chats/entiny_input_actions.h
+     entiny/chats/entiny_message_details.cpp
+     entiny/chats/entiny_message_details.h
+     entiny/chats/entiny_mutual_contact.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9835,3 +9835,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_select_loaded" = "Select all loaded messages";
+ "lng_entiny_hide_send_as" = "Send as button in the message field";
+ "lng_entiny_selection_no_quote_button" = "No-quote forward button in message selection";
++"lng_entiny_input_actions" = "Find and replace and link previews in the input menu";
++"lng_entiny_find_replace" = "Find and replace";
++"lng_entiny_find_text" = "Find text";
++"lng_entiny_replace_with" = "Replace with";
++"lng_entiny_replace_all" = "Replace all";
++"lng_entiny_enable_link_preview" = "Show link preview";
++"lng_entiny_disable_link_preview" = "Hide link preview";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "entiny/restrictions/entiny_gif_as_video.h"
+ #include "entiny/translate/entiny_draft_translation.h"
++#include "entiny/chats/entiny_input_actions.h"
+ 
+ #include "entiny/premium/entiny_local_premium.h"
+ 
+@@ -598,6 +599,10 @@ HistoryWidget::HistoryWidget(
+ 	});
+ 	::Entiny::DraftTranslation::AddInputAction(
+ 		controller, _field, [=] { return _peer; });
++	::Entiny::Chats::AddInputActions(
++		controller, _field,
++		[=] { return _preview.get(); },
++		[=] { saveDraftWithTextNow(); });
+ 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+ 
+ 	setupFastButtonMode();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/controls/history_view_compose_controls.h"
+ 
+ #include "entiny/translate/entiny_draft_translation.h"
++#include "entiny/chats/entiny_input_actions.h"
+ 
+ #include "entiny/confirm/entiny_confirm.h"
+ #include "history/view/controls/history_view_bot_menu_button.h"
+@@ -3262,6 +3263,10 @@ void ComposeControls::initField() {
+ 	if (_regularWindow) {
+ 		::Entiny::DraftTranslation::AddInputAction(
+ 			_regularWindow, _field, [=] { return _history ? _history->peer.get() : nullptr; });
++		::Entiny::Chats::AddInputActions(
++			_regularWindow, _field,
++			[=] { return _preview.get(); },
++			[=] { saveDraftWithTextNow(); });
+ 	}
+ 	_field->setMaxHeight(st::historyComposeFieldMaxHeight);
+ 	updateSubmitSettings();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
+@@ -218,6 +218,10 @@ WebpageProcessor::WebpageProcessor(
+ 
+ 	_parser.list().changes(
+ 	) | rpl::on_next([=](QStringList &&parsed) {
++		if (_parsedLinks != parsed) {
++			_entinyPreviewLinks.clear();
++			_entinyHiddenManual = {};
++		}
+ 		_parsedLinks = std::move(parsed);
+ 		checkPreview();
+ 	}, _lifetime);
+@@ -342,6 +346,25 @@ void WebpageProcessor::setDisabled(bool disabled) {
+ 	}
+ }
+ 
++void WebpageProcessor::entinySetPreviewVisible(bool visible) {
++	if (_parser.disabled()) {
++		return;
++	}
++	if (!visible) {
++		_entinyHiddenManual = _draft.manual ? _draft : Data::WebPageDraft();
++		_entinyPreviewLinks.clear();
++		apply({ .removed = true });
++		return;
++	}
++	if (_entinyHiddenManual.manual) {
++		apply(base::take(_entinyHiddenManual));
++	} else {
++		_entinyPreviewLinks = _parsedLinks;
++		_draft = {};
++		checkNow(true);
++	}
++}
++
+ void WebpageProcessor::checkNow(bool force) {
+ 	_parser.parseNow();
+ 	if (force) {
+@@ -372,6 +395,7 @@ void WebpageProcessor::checkPreview() {
+ 		return;
+ 	} else if (!_draft.id
+ 		&& !_parsedLinks.empty()
++		&& _entinyPreviewLinks != _parsedLinks
+ 		&& ::Entiny::Chats::DisablesLinkPreviews()) {
+ 		apply({ .removed = true });
+ 		return;
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.h b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.h
++++ b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.h
+@@ -83,6 +83,7 @@ public:
+ 		not_null<Ui::InputField*> field);
+ 
+ 	void setDisabled(bool disabled);
++	void entinySetPreviewVisible(bool visible);
+ 	void checkNow(bool force);
+ 
+ 	// If editing a message without a preview we don't want to show
+@@ -117,6 +118,8 @@ private:
+ 	QString _link;
+ 	WebPageData *_data = nullptr;
+ 	Data::WebPageDraft _draft;
++	Data::WebPageDraft _entinyHiddenManual;
++	QStringList _entinyPreviewLinks;
+ 
+ 	rpl::event_stream<> _repaintRequests;
+ 	rpl::variable<WebpageParsed> _parsed;

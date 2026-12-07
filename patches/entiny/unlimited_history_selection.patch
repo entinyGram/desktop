@@ -1,0 +1,271 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:10:43 +0200
+Subject: lift chat history selection limits and select all loaded messages.
+
+---
+ Telegram/Resources/langs/lang.strings         |  3 +-
+ .../history/history_inner_widget.cpp          | 42 ++++++++++++++++---
+ .../history/history_inner_widget.h            |  1 +
+ .../view/history_view_context_menu.cpp        |  5 +++
+ .../history/view/history_view_list_widget.cpp | 35 ++++++++++++++--
+ .../history/view/history_view_list_widget.h   |  3 ++
+ 6 files changed, 79 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -667,7 +667,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+ "lng_entiny_forward_no_quote" = "No-Quote forward";
+ "lng_entiny_select_all" = "Select all";
+-"lng_entiny_no_forward_selection_cap" = "Remove the message selection limit in shared media";
++"lng_entiny_no_forward_selection_cap" = "Remove the message selection limit in chats and shared media";
+ "lng_entiny_many_accounts_title" = "Many accounts";
+ "lng_entiny_many_accounts_message" = "More than 8 accounts can slow the app down and drain the battery. Add another one anyway?";
+ "lng_entiny_many_accounts_continue" = "Continue";
+@@ -9832,3 +9832,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_side_translate" = "Translate message";
+ "lng_entiny_hide_blocked_messages" = "Hide messages from blocked users in groups";
+ "lng_entiny_message_json" = "Message JSON";
++"lng_entiny_select_loaded" = "Select all loaded messages";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history_inner_widget.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "api/api_polls.h"
+ #include "chat_helpers/stickers_emoji_pack.h"
+@@ -3282,7 +3283,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 					int max) -> HistoryItemsList {
+ 				auto current = from;
+ 				auto collected = HistoryItemsList();
+-				collected.reserve(max);
++				collected.reserve(std::clamp(max, 0, int(MaxSelectedItems)));
+ 				collected.push_back(from);
+ 				collected.push_back(to);
+ 				const auto toId = to->fullId();
+@@ -3306,6 +3307,30 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 				}
+ 			};
+ 
++			if (selectionLimit() != MaxSelectedItems) {
++				_menu->addAction(tr::lng_entiny_select_loaded(tr::now), [=] {
++					if (hasSelectRestriction() || selectionLimit() == MaxSelectedItems) {
++						return;
++					}
++					clearTextSelection();
++					for (const auto history : { _migrated, _history.get() }) {
++						if (history) {
++							for (const auto &block : history->blocks) {
++								for (const auto &view : block->messages) {
++									if (!view->isHidden()) {
++										changeSelectionAsGroup(
++											&_selected, view->data(), SelectAction::Select);
++									}
++								}
++							}
++						}
++					}
++					_accessibilitySelectionAnchor = nullptr;
++					update();
++					_widget->updateTopBarSelection();
++				}, &st::menuIconSelect);
++			}
++
+ 			[&] { // Select up to this message.
+ 				if (selectedState.count <= 0) {
+ 					return;
+@@ -3330,7 +3355,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 				}
+ 				const auto start = (topToBottom ? nearestItem : toItem);
+ 				const auto end = (topToBottom ? toItem : nearestItem);
+-				const auto left = MaxSelectedItems
++				const auto left = selectionLimit()
+ 					- selectedState.count
+ 					+ (topToBottom ? 0 : 1);
+ 				if (collectBetween(start, end, left).empty()) {
+@@ -6143,6 +6168,13 @@ bool HistoryInner::isSelectedAsGroup(
+ 	return isSelected(toItems, item);
+ }
+ 
++int HistoryInner::selectionLimit() const {
++	return !_chooseForReportReason
++		&& ::Entiny::Config::NoForwardSelectionCap.current()
++		? std::numeric_limits<int>::max()
++		: MaxSelectedItems;
++}
++
+ bool HistoryInner::goodForSelection(
+ 		not_null<SelectedItems*> toItems,
+ 		not_null<HistoryItem*> item,
+@@ -6180,7 +6212,7 @@ void HistoryInner::changeSelection(
+ 	const auto add = (action == SelectAction::Select);
+ 	if (add
+ 		&& goodForSelection(toItems, item, total)
+-		&& total <= MaxSelectedItems) {
++		&& total <= selectionLimit()) {
+ 		addToSelection(toItems, item);
+ 	} else {
+ 		removeFromSelection(toItems, item);
+@@ -6207,7 +6239,7 @@ void HistoryInner::changeSelectionAsGroup(
+ 				return false;
+ 			}
+ 		}
+-		return (total <= MaxSelectedItems);
++		return (total <= selectionLimit());
+ 	}();
+ 	if (action == SelectAction::Select && canSelect) {
+ 		for (const auto &other : group->items) {
+@@ -6475,7 +6507,7 @@ void HistoryInner::addSelectionRange(
+ 				auto item = block->messages[fromitem]->data();
+ 				changeSelectionAsGroup(toItems, item, SelectAction::Select);
+ 			}
+-			if (toItems->size() >= MaxSelectedItems) break;
++			if (toItems->size() >= selectionLimit()) break;
+ 			fromitem = 0;
+ 		}
+ 	}
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.h b/Telegram/SourceFiles/history/history_inner_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.h
++++ b/Telegram/SourceFiles/history/history_inner_widget.h
+@@ -525,6 +525,7 @@ private:
+ 	bool isSelectedAsGroup(
+ 		not_null<SelectedItems*> toItems,
+ 		not_null<HistoryItem*> item) const;
++	[[nodiscard]] int selectionLimit() const;
+ 	bool goodForSelection(
+ 		not_null<SelectedItems*> toItems,
+ 		not_null<HistoryItem*> item,
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -1346,6 +1346,11 @@ bool AddSelectMessageAction(
+ 			}
+ 		}
+ 	}, &st::menuIconSelect);
++	if (list->canSelectLoadedItems()) {
++		menu->addAction(tr::lng_entiny_select_loaded(tr::now), [=] {
++			list->selectLoadedItems();
++		}, &st::menuIconSelect);
++	}
+ 	if (!request.selectedItems.empty() && list->canSelectItemsUpTo(item)) {
+ 		menu->addAction(tr::lng_context_select_msg_bulk(tr::now), [=] {
+ 			if (const auto item = owner->message(itemId)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_list_widget.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_about_view.h"
+@@ -1999,6 +2000,13 @@ bool ListWidget::isSelectedAsGroup(
+ 	return applyTo.contains(item->fullId());
+ }
+ 
++int ListWidget::selectionLimit() const {
++	return !_chooseForReportReason && (_context == Context::History || _context == Context::Replies)
++		&& ::Entiny::Config::NoForwardSelectionCap.current()
++		? std::numeric_limits<int>::max()
++		: MaxSelectedItems;
++}
++
+ bool ListWidget::isGoodForSelection(
+ 		SelectedMap &applyTo,
+ 		not_null<HistoryItem*> item,
+@@ -2009,7 +2017,7 @@ bool ListWidget::isGoodForSelection(
+ 	if (!applyTo.contains(item->fullId())) {
+ 		++totalCount;
+ 	}
+-	return (totalCount <= MaxSelectedItems);
++	return (totalCount <= selectionLimit());
+ }
+ 
+ bool ListWidget::addToSelection(
+@@ -2209,7 +2217,7 @@ std::vector<not_null<HistoryItem*>> ListWidget::collectBetween(
+ 		return {};
+ 	}
+ 	auto result = std::vector<not_null<HistoryItem*>>();
+-	result.reserve(max);
++	result.reserve(std::clamp(max, 0, int(MaxSelectedItems)));
+ 	result.push_back(from);
+ 	result.push_back(to);
+ 	for (auto i = fromIt + 1; i != toIt; ++i) {
+@@ -2254,7 +2262,7 @@ std::vector<not_null<HistoryItem*>> ListWidget::selectionUpTo(
+ 	}
+ 	const auto startItem = topToBottom ? nearestItem : toItem.get();
+ 	const auto endItem = topToBottom ? toItem.get() : nearestItem;
+-	const auto left = MaxSelectedItems
++	const auto left = selectionLimit()
+ 		- int(_selected.size())
+ 		+ (topToBottom ? 0 : 1);
+ 	return collectBetween(startItem, endItem, left);
+@@ -2264,6 +2272,25 @@ bool ListWidget::canSelectItemsUpTo(not_null<HistoryItem*> item) const {
+ 	return !hasSelectRestriction() && !selectionUpTo(item).empty();
+ }
+ 
++bool ListWidget::canSelectLoadedItems() const {
++	return !hasSelectRestriction() && selectionLimit() != MaxSelectedItems;
++}
++
++void ListWidget::selectLoadedItems() {
++	if (!canSelectLoadedItems()) {
++		return;
++	}
++	clearTextSelection();
++	for (const auto &view : _items) {
++		if (!view->isHidden()) {
++			changeSelectionAsGroup(_selected, view->data(), SelectAction::Select);
++		}
++	}
++	_accessibilitySelectionAnchor = nullptr;
++	pushSelectedItems();
++	update();
++}
++
+ void ListWidget::selectItemsUpTo(not_null<HistoryItem*> item) {
+ 	if (hasSelectRestriction()) {
+ 		return;
+@@ -3903,7 +3930,7 @@ void ListWidget::applyDragSelection(SelectedMap &applyTo) const {
+ 	if (_dragSelectAction == DragSelectAction::Selecting) {
+ 		auto already = int(applyTo.size());
+ 		for (const auto &itemId : _dragSelected) {
+-			if (applyTo.size() >= MaxSelectedItems) {
++			if (applyTo.size() >= selectionLimit()) {
+ 				break;
+ 			} else if (!applyTo.contains(itemId)) {
+ 				if (const auto item = session().data().message(itemId)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.h b/Telegram/SourceFiles/history/view/history_view_list_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.h
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.h
+@@ -407,6 +407,8 @@ public:
+ 	[[nodiscard]] bool wasSelectedText() const;
+ 	void selectItem(not_null<HistoryItem*> item);
+ 	void selectItemAsGroup(not_null<HistoryItem*> item);
++	void selectLoadedItems();
++	[[nodiscard]] bool canSelectLoadedItems() const;
+ 	void selectItemsUpTo(not_null<HistoryItem*> item);
+ 	[[nodiscard]] bool canSelectItemsUpTo(
+ 		not_null<HistoryItem*> item) const;
+@@ -843,6 +845,7 @@ private:
+ 		MessageSelection selection);
+ 	int itemMinimalHeight() const;
+ 
++	[[nodiscard]] int selectionLimit() const;
+ 	bool isGoodForSelection(
+ 		SelectedMap &applyTo,
+ 		not_null<HistoryItem*> item,

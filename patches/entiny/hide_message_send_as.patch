@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:12:33 +0200
+Subject: allow hiding the send-as-message button in chat composers.
+
+---
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../SourceFiles/history/history_widget.cpp    | 18 +++++++++++------
+ .../history_view_compose_controls.cpp         | 20 ++++++++++++-------
+ 3 files changed, 26 insertions(+), 13 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9833,3 +9833,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_blocked_messages" = "Hide messages from blocked users in groups";
+ "lng_entiny_message_json" = "Message JSON";
+ "lng_entiny_select_loaded" = "Select all loaded messages";
++"lng_entiny_hide_send_as" = "Send as button in the message field";
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -4304,11 +4304,15 @@ void HistoryWidget::refreshSuggestPostToggle() {
+ }
+ 
+ void HistoryWidget::setupSendAsToggle() {
+-	session().sendAsPeers().updated(
+-	) | rpl::filter([=](Main::SendAsKey key) {
+-		return (key.peer == _peer)
+-			&& (key.type == Main::SendAsType::Message);
+-	}) | rpl::on_next([=] {
++	rpl::merge(
++		session().sendAsPeers().updated() | rpl::filter([=](Main::SendAsKey key) {
++			return (key.peer == _peer) && (key.type == Main::SendAsType::Message);
++		}) | rpl::to_empty,
++		::Entiny::Config::HideSendAs.changes()
++	) | rpl::on_next([=] {
++		if (!_peer) {
++			return;
++		}
+ 		refreshSendAsToggle();
+ 		updateControlsVisibility();
+ 		updateControlsGeometry();
+@@ -4320,7 +4324,9 @@ void HistoryWidget::refreshSendAsToggle() {
+ 	Expects(_peer != nullptr);
+ 
+ 	const auto key = Main::SendAsKey{ _peer, Main::SendAsType::Message };
+-	if (_editMsgId || !session().sendAsPeers().shouldChoose(key)) {
++	if (_editMsgId
++		|| ::Entiny::Config::HideSendAs.current()
++		|| !session().sendAsPeers().shouldChoose(key)) {
+ 		_sendAs.destroy();
+ 		return;
+ 	} else if (_sendAs) {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -4270,6 +4270,13 @@ void ComposeControls::initSendAsButton(
+ 		peer,
+ 		videoStream ? SendAsType::VideoStream : SendAsType::Message,
+ 	};
++	const auto refresh = [=] {
++		if (updateSendAsButton(videoStream)) {
++			updateControlsVisibility();
++			updateControlsGeometry(_wrap->size());
++			orderControls();
++		}
++	};
+ 	rpl::combine(
+ 		rpl::single(key) | rpl::then(
+ 			session().sendAsPeers().updated() | rpl::filter(_1 == key)
+@@ -4277,13 +4284,11 @@ void ComposeControls::initSendAsButton(
+ 		(videoStream
+ 			? rpl::single(true)
+ 			: Data::CanSendAnythingValue(key.peer, false))
+-	) | rpl::skip(1) | rpl::on_next([=] {
+-		if (updateSendAsButton(videoStream)) {
+-			updateControlsVisibility();
+-			updateControlsGeometry(_wrap->size());
+-			orderControls();
+-		}
+-	}, _historyLifetime);
++	) | rpl::skip(1) | rpl::on_next(refresh, _historyLifetime);
++	if (!videoStream) {
++		::Entiny::Config::HideSendAs.changes(
++		) | rpl::on_next(refresh, _historyLifetime);
++	}
+ 
+ 	updateSendAsButton(videoStream);
+ }
+@@ -5797,6 +5802,7 @@ bool ComposeControls::updateSendAsButton(
+ 		: Main::SendAsType::Message;
+ 	if (!_features.sendAs
+ 		|| !peer
++		|| (!videoStream && ::Entiny::Config::HideSendAs.current())
+ 		|| isEditingMessage()
+ 		|| !session().sendAsPeers().shouldChoose({ peer, type })) {
+ 		if (!_sendAs) {

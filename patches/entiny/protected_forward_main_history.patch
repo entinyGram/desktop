@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:10:42 +0200
+Subject: offer protected text forwarding in the main history menu.
+
+---
+ Telegram/SourceFiles/history/history_inner_widget.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -3908,6 +3908,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 	}
+ 
+ 	if (isUponSelected != 2 && isUponSelected != -2) {
++		::Entiny::ProtectedQuote::AddForwardAction(
++			_menu.get(), _controller, _dragStateItem);
+ 		::Entiny::ProtectedQuote::AddAction(
+ 			_menu.get(),
+ 			_controller,

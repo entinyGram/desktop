@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:45:57 +0200
+Subject: load indicator overrides in the background and reflect the chat privacy scope.
+
+---
+ Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+@@ -576,9 +576,6 @@ void PaintRow(
+ 	const auto ghost = history && !fakeRow && !context.search
+ 		&& ::Entiny::Ghost::ShowsIndicator(history->peer);
+ 	if (context.narrow) {
+-		if (ghost) {
+-			st::menuIconStealth.paint(p, context.st->padding.left(), context.st->padding.top(), context.width);
+-		}
+ 		if (!draft && item && !item->isEmpty()) {
+ 			PaintNarrowCounter(p, context, badgesState);
+ 		}
+@@ -636,7 +633,8 @@ void PaintRow(
+ 	}
+ 	if (ghost && rectForName.width() > st::menuIconStealth.width()) {
+ 		st::menuIconStealth.paint(
+-			p, rectForName.left(), rectForName.top() + (rectForName.height() - st::menuIconStealth.height()) / 2, context.width);
++			p, rectForName.left(), rectForName.top() + (rectForName.height() - st::menuIconStealth.height()) / 2,
++			context.width, (context.active ? st::dialogsNameFgActive : st::dialogsNameFg)->c);
+ 		rectForName.setLeft(rectForName.left() + st::menuIconStealth.width() + st::dialogsChatTypeSkip);
+ 	}
+ 	auto texttop = context.st->textTop;

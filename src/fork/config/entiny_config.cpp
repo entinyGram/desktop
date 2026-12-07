@@ -1,4 +1,5 @@
 #include "entiny/config/entiny_config.h"
+#include "base/options.h"
 
 #include "logs.h"
 #include "settings.h"
@@ -83,6 +84,29 @@ void Toggle::load() const {
 	}
 }
 
+DeviceInfo StoredDeviceInfo() {
+	const auto values = Stored().value(u"device_info"_q).toObject();
+	return {
+		.model = values.value(u"model"_q).toString().trimmed().left(64),
+		.system = values.value(u"system"_q).toString().trimmed().left(64),
+		.version = values.value(u"version"_q).toString().trimmed().left(32),
+	};
+}
+
+void StoreDeviceInfo(const DeviceInfo &info) {
+	const auto key = u"device_info"_q;
+	if (info.model.isEmpty() && info.system.isEmpty() && info.version.isEmpty()) {
+		Stored().remove(key);
+	} else {
+		Stored().insert(key, QJsonObject{
+			{ u"model"_q, info.model },
+			{ u"system"_q, info.system },
+			{ u"version"_q, info.version },
+		});
+	}
+	Write();
+}
+
 QJsonArray StoredList(const QString &key) {
 	return Stored().value(key).toArray();
 }
@@ -97,6 +121,91 @@ void StoreList(const QString &key, const QJsonArray &list) {
 }
 
 namespace Config {
+
+Toggle SendPhotoAsSticker("send_photo_as_sticker");
+
+Toggle ContactPresenceLog("contact_presence_log");
+
+Toggle KeepRemovedChatMedia("keep_removed_chat_media");
+
+Toggle HideGhostHeaderIndicator("hide_ghost_header_indicator");
+
+Toggle GhostChatIndicators("ghost_chat_indicators");
+
+Toggle MenuClearCache("menu_clear_cache");
+
+Toggle ObserveReadTimes("observe_read_times");
+
+Toggle MatchComposerTextSize("match_composer_text_size");
+
+Toggle DisableRoundMirror("disable_round_mirror");
+namespace {
+
+int StartChatTextSize = 0;
+bool StartSmallGifs = false;
+int StartStickerSize = 0;
+
+} // namespace
+
+void ReadStartupChatTextSize() {
+	StartChatTextSize = MessageTextSizeOffset();
+}
+
+void ReadStartupSmallGifs() {
+	StartSmallGifs = SmallGifs.current();
+}
+
+void ReadStartupStickerSize() {
+	StartStickerSize = base::options::value<int>("sticker-size");
+}
+
+int StartupChatTextSize() {
+	return StartChatTextSize;
+}
+
+bool StartupSmallGifs() {
+	return StartSmallGifs;
+}
+
+int StartupStickerSize() {
+	return StartStickerSize;
+}
+
+Toggle ResendViewOnce("resend_view_once");
+
+Toggle DeviceInfoEnabled("device_info_enabled");
+
+Toggle BookmarksEnabled("bookmarks_enabled");
+
+Toggle SendLinkPreviewMedia("send_link_preview_media");
+
+Toggle TypingStatusSpoof("typing_status_spoof");
+
+Toggle MenuRestartShortcut("menu_restart_shortcut");
+
+Toggle DeveloperBadges("developer_badges");
+
+Toggle InputActions("input_actions");
+
+Toggle SelectionNoQuoteButton("selection_no_quote_button");
+
+Toggle HideSendAs("hide_send_as");
+
+Toggle HideBlockedMessages("hide_blocked_messages");
+
+Toggle RoundedStickers("rounded_stickers");
+
+Toggle HideReplyBackground("hide_reply_background");
+
+Toggle SmallGifs("small_gifs");
+
+Toggle FastFileUpload("fast_file_upload");
+
+Toggle VoiceEnhance("voice_enhance");
+
+Toggle MusicSleepTimer("music_sleep_timer");
+
+Toggle ShortMediaPosition("short_media_position");
 
 Toggle HideAds("hide_ads");
 Toggle HideSimilarChannels("hide_similar_channels");
@@ -121,12 +230,30 @@ Toggle AllowProtectedCopy("allow_protected_copy");
 Toggle AllowProtectedForward("allow_protected_forward");
 Toggle BypassGifRestrictions("bypass_gif_restrictions");
 Toggle AllowScreenshots("allow_screenshots");
+int MessageTextSizeOffset() {
+	const auto offset = Stored().value(u"message_text_size_offset"_q).toInt();
+	return (offset >= -4 && offset <= 4 && offset % 2 == 0) ? offset : 0;
+}
+
+void SetMessageTextSizeOffset(int offset) {
+	if (offset == MessageTextSizeOffset()) {
+		return;
+	}
+	if (offset) {
+		Stored().insert(u"message_text_size_offset"_q, offset);
+	} else {
+		Stored().remove(u"message_text_size_offset"_q);
+	}
+	Write();
+}
+
 Toggle ShowSeconds("show_seconds");
 Toggle ExactCounts("exact_counts");
 Toggle SkipLinkConfirm("skip_link_confirm");
 Toggle HideGreetingSticker("hide_greeting_sticker");
 Toggle NoLinkPreviews("no_link_previews");
 Toggle HideShareButton("hide_share_button");
+Toggle HideChannelBottomBar("hide_channel_bottom_bar");
 Toggle HideReactions("hide_reactions");
 Toggle HideReactionBadges("hide_reaction_badges");
 Toggle ShowSpoilers("show_spoilers");
@@ -150,6 +277,11 @@ Toggle HideProfileIcons("hide_profile_icons");
 Toggle HideOnlineDots("hide_online_dots");
 Toggle ShowDatacenter("show_profile_dc");
 Toggle BellInChatMenu("bell_in_chat_menu");
+Toggle AddToFolderInChat("add_to_folder_in_chat");
+Toggle GroupEntinyChatActions("group_entiny_chat_actions");
+Toggle ChatMenuOrder("chat_menu_order");
+Toggle JumpToDiscussion("jump_to_discussion");
+Toggle SaveSelectedMedia("save_selected_media");
 Toggle DisableSetReactions("disable_set_reactions");
 Toggle InstantReadReactions("instant_read_reactions");
 Toggle LocalHideMessage("local_hide_message");
@@ -193,6 +325,16 @@ Toggle HideFolderCounters("hide_folder_counters");
 Toggle HideHashtagSuggestions("hide_hashtag_suggestions");
 Toggle HideStoriesTab("hide_profile_stories_tab");
 Toggle FreeChatTranslation("free_chat_translation");
+Toggle GoogleTranslation("google_translation");
+
+bool ExternalHttpAllowed() {
+	return Stored().value(u"external_http_allowed"_q).toBool(GoogleTranslation.current());
+}
+
+void SetExternalHttpAllowed(bool allowed) {
+	Stored().insert(u"external_http_allowed"_q, allowed);
+	Write();
+}
 Toggle LocalPremium("local_premium");
 Toggle LocalCustomEmoji("local_custom_emoji");
 Toggle LocalNames("local_names");

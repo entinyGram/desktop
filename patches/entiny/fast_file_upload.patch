@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sun, 6 Dec 2026 23:24:48 +0200
+Subject: offer a larger upload window and shorter scheduling interval.
+
+---
+ Telegram/Resources/langs/lang.strings        |  1 +
+ Telegram/SourceFiles/storage/file_upload.cpp | 14 +++++++++++---
+ 2 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9820,3 +9820,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_sleep_timer_track" = "Stop at the end of this track";
+ "lng_entiny_sleep_timer_off" = "Turn off sleep timer";
+ "lng_entiny_voice_enhance" = "Boost quiet voice recordings";
++"lng_entiny_fast_file_upload" = "Faster file uploads";
+diff --git a/Telegram/SourceFiles/storage/file_upload.cpp b/Telegram/SourceFiles/storage/file_upload.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/storage/file_upload.cpp
++++ b/Telegram/SourceFiles/storage/file_upload.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "storage/file_upload.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "api/api_editing.h"
+ #include "api/api_send_progress.h"
+@@ -40,6 +41,11 @@ namespace {
+ // max 1mb uploaded at the same time in each session
+ constexpr auto kMaxUploadPerSession = 1024 * 1024;
+ 
++[[nodiscard]] int MaxUploadPerSession() {
++	return kMaxUploadPerSession
++		* (::Entiny::Config::FastFileUpload.current() ? 2 : 1);
++}
++
+ constexpr auto kDocumentMaxPartsCountDefault = 4000;
+ 
+ // 32kb for tiny document ( < 1mb )
+@@ -820,7 +826,7 @@ auto Uploader::sendDocPart(not_null<Entry*> entry, uchar dcIndex)
+ 	const auto itemId = entry->itemId;
+ 	const auto alreadySent = _sentPerDcIndex[dcIndex];
+ 	const auto willProbablyBeSent = entry->docPartSize;
+-	if (alreadySent + willProbablyBeSent > kMaxUploadPerSession) {
++	if (alreadySent + willProbablyBeSent > MaxUploadPerSession()) {
+ 		return SendResult::DcIndexFull;
+ 	}
+ 
+@@ -866,7 +872,7 @@ auto Uploader::sendSlicedPart(not_null<Entry*> entry, uchar dcIndex)
+ 	const auto itemId = entry->itemId;
+ 	const auto alreadySent = _sentPerDcIndex[dcIndex];
+ 	const auto willBeSent = entry->parts->at(entry->partsSent).size();
+-	if (alreadySent + willBeSent >= kMaxUploadPerSession) {
++	if (alreadySent + willBeSent >= MaxUploadPerSession()) {
+ 		return SendResult::DcIndexFull;
+ 	}
+ 
+@@ -927,7 +933,9 @@ void Uploader::maybeSend() {
+ 	if (usedDcIndices.empty()) {
+ 		_nextTimer.cancel();
+ 	} else {
+-		_nextTimer.callOnce(kUploadRequestInterval);
++		_nextTimer.callOnce(::Entiny::Config::FastFileUpload.current()
++			? (kUploadRequestInterval / 2)
++			: kUploadRequestInterval);
+ 	}
+ }
+ 

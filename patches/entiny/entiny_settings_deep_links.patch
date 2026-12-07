@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:16:57 +0200
+Subject: register routes for copyable entinygram settings links.
+
+---
+ .../core/deep_links/deep_links_settings.cpp   | 35 +++++++++++++++++++
+ 1 file changed, 35 insertions(+)
+
+diff --git a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
++++ b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
+@@ -6,6 +6,11 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "core/deep_links/deep_links_router.h"
++#include "entiny/settings/entiny_settings.h"
++#include "entiny/settings/entiny_chats_settings.h"
++#include "entiny/settings/entiny_hide_clutter.h"
++#include "entiny/settings/entiny_protected_content.h"
++#include "entiny/settings/entiny_ghost_mode.h"
+ 
+ #include "apiwrap.h"
+ #include "base/binary_guard.h"
+@@ -360,6 +365,36 @@ Result ShowPrivacyBox(
+ } // namespace
+ 
+ void RegisterSettingsHandlers(Router &router) {
++	using namespace ::Settings;
++	const auto entinySections = {
++		std::pair{ u"entiny/chats/regex"_q, EntinyRegexId() },
++		std::pair{ u"entiny/privacy/anti-deletion"_q, EntinyAntiDeletionId() },
++		std::pair{ u"entiny/privacy/ghost-mode"_q, EntinyGhostModeId() },
++		std::pair{ u"entiny/ai/translator"_q, EntinyTranslatorId() },
++		std::pair{ u"entiny/appearance"_q, EntinyAppearanceId() },
++		std::pair{ u"entiny/home"_q, EntinyHomeId() },
++		std::pair{ u"entiny/dialogs"_q, EntinyDialogsId() },
++		std::pair{ u"entiny/chats"_q, EntinyChatsId() },
++		std::pair{ u"entiny/media"_q, EntinyMediaId() },
++		std::pair{ u"entiny/profile"_q, EntinyProfileId() },
++		std::pair{ u"entiny/privacy"_q, EntinyPrivacyId() },
++		std::pair{ u"entiny/protected-content"_q, EntinyProtectedContentId() },
++		std::pair{ u"entiny/hide-clutter"_q, EntinyHideClutterId() },
++		std::pair{ u"entiny/network"_q, EntinyNetworkId() },
++		std::pair{ u"entiny/proxy"_q, EntinyProxyId() },
++		std::pair{ u"entiny/ai"_q, EntinyAiId() },
++		std::pair{ u"entiny/whats-new"_q, EntinyWhatsNewId() },
++		std::pair{ u"entiny/about"_q, EntinyAboutId() },
++		std::pair{ u"entiny/system"_q, EntinySystemId() },
++		std::pair{ u"entiny"_q, EntinyId() },
++	};
++	for (const auto &[path, section] : entinySections) {
++		router.add(u"settings"_q, {
++			.path = path,
++			.action = SettingsSection{ section },
++		});
++	}
++
+ 	router.add(u"settings"_q, {
+ 		.path = QString(),
+ 		.action = SettingsSection{ ::Settings::MainId() },

@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 01:05:29 +0200
+Subject: save message bookmarks in the encrypted account vault.
+
+---
+ Telegram/CMakeLists.txt                                     | 2 ++
+ Telegram/Resources/langs/lang.strings                       | 6 ++++++
+ Telegram/SourceFiles/history/history_inner_widget.cpp       | 2 ++
+ .../SourceFiles/history/view/history_view_context_menu.cpp  | 3 +++
+ 4 files changed, 13 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1080,6 +1080,8 @@ PRIVATE
+     entiny/chats/entiny_text_cleaner.h
+     entiny/translate/entiny_draft_translation.cpp
+     entiny/translate/entiny_draft_translation.h
++    entiny/chats/entiny_bookmarks.cpp
++    entiny/chats/entiny_bookmarks.h
+     entiny/chats/entiny_input_actions.cpp
+     entiny/chats/entiny_input_actions.h
+     entiny/chats/entiny_message_details.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9863,3 +9863,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_send_link_preview_media" = "Allow sending media from link previews";
+ "lng_entiny_send_preview_media" = "Send preview media";
+ "lng_entiny_send_preview_failed" = "This chat cannot receive the preview media through this action";
++"lng_entiny_bookmarks_enabled" = "Enable message bookmarks";
++"lng_entiny_bookmarks" = "Message bookmarks";
++"lng_entiny_bookmarks_empty" = "No bookmarked messages";
++"lng_entiny_bookmark_add" = "Bookmark message";
++"lng_entiny_bookmark_remove" = "Remove bookmark";
++"lng_entiny_bookmark_unavailable" = "The bookmarked message is unavailable. Open the chat and try again.";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_media_resend.h"
++#include "entiny/chats/entiny_bookmarks.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/saving/entiny_saving.h"
+ #include "history/history_item_helpers.h"
+@@ -3936,6 +3937,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 	if (isUponSelected != 2 && isUponSelected != -2) {
+ 		::Entiny::MediaResend::AddPreviewAction(
+ 			_menu.get(), _controller, _dragStateItem);
++		::Entiny::Bookmarks::AddAction(_menu.get(), _controller, _dragStateItem);
+ 		::Entiny::ProtectedQuote::AddForwardAction(
+ 			_menu.get(), _controller, _dragStateItem);
+ 		::Entiny::ProtectedQuote::AddAction(
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_media_resend.h"
++#include "entiny/chats/entiny_bookmarks.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/saving/entiny_saving.h"
+ #include "history/view/history_view_list_widget.h"
+@@ -1962,6 +1963,8 @@ void FillContextMenuItems(
+ 	if (request.selectedItems.empty()) {
+ 		::Entiny::MediaResend::AddPreviewAction(
+ 			result, list->controller(), request.item);
++		::Entiny::Bookmarks::AddAction(
++			result, list->controller(), request.item);
+ 		::Entiny::ProtectedQuote::AddForwardAction(
+ 			result,
+ 			list->controller(),

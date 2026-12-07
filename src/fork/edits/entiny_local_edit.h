@@ -19,7 +19,7 @@ namespace Entiny::LocalEdit {
 	not_null<HistoryItem*> item,
 	TextWithEntities text);
 
-[[nodiscard]] TextWithEntities ServerText(not_null<const HistoryItem*> item);
+[[nodiscard]] const TextWithEntities &ServerText(not_null<const HistoryItem*> item);
 
 void AddAction(
 	not_null<::Ui::PopupMenu*> menu,

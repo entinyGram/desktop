@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:45:56 +0200
+Subject: respect chat overrides when suppressing additional read receipts.
+
+---
+ Telegram/SourceFiles/data/data_histories.cpp |  3 +--
+ Telegram/SourceFiles/menu/menu_send.cpp      | 10 ++++++----
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -692,8 +692,7 @@ void Histories::reportPendingDeliveries() {
+ 	auto &pending = _pendingDeliveryReport;
+ 	for (auto i = begin(pending); i != end(pending);) {
+ 		auto &[peer, ids] = *i;
+-		if (::Entiny::Config::GhostMode.current()
+-			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++		if (::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
+ 			i = pending.erase(i);
+ 			continue;
+ 		}
+diff --git a/Telegram/SourceFiles/menu/menu_send.cpp b/Telegram/SourceFiles/menu/menu_send.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/menu/menu_send.cpp
++++ b/Telegram/SourceFiles/menu/menu_send.cpp
+@@ -991,8 +991,7 @@ void SetupUnreadMentionsMenu(
+ 		const auto peer = thread->peer();
+ 		const auto topic = thread->asTopic();
+ 		const auto rootId = topic ? topic->rootId() : 0;
+-		if (::Entiny::Config::GhostMode.current()
+-			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++		if (::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
+ 			done();
+ 			return;
+ 		}
+@@ -1038,8 +1037,7 @@ void SetupUnreadReactionsMenu(
+ 		const auto sublist = thread->asSublist();
+ 		const auto peer = thread->peer();
+ 		const auto rootId = topic ? topic->rootId() : 0;
+-		if (::Entiny::Config::GhostMode.current()
+-			&& ::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++		if (::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
+ 			done();
+ 			return;
+ 		}
+@@ -1093,6 +1091,10 @@ void SetupUnreadPollVotesMenu(
+ 		const auto topic = thread->asTopic();
+ 		const auto peer = thread->peer();
+ 		const auto rootId = topic ? topic->rootId() : 0;
++		if (::Entiny::Ghost::Hides(::Entiny::Ghost::Kind::Reads, peer)) {
++			done();
++			return;
++		}
+ 		using Flag = MTPmessages_ReadPollVotes::Flag;
+ 		peer->session().api().request(MTPmessages_ReadPollVotes(
+ 			MTP_flags(rootId ? Flag::f_top_msg_id : Flag(0)),

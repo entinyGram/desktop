@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:48:34 +0200
+Subject: record live read receipts and persist the log off the ui thread.
+
+---
+ Telegram/SourceFiles/api/api_updates.cpp   | 7 +++++++
+ Telegram/SourceFiles/data/data_session.cpp | 2 ++
+ Telegram/SourceFiles/history/history.cpp   | 2 --
+ Telegram/SourceFiles/main/main_session.cpp | 2 ++
+ 4 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "api/api_updates.h"
++#include "entiny/chats/entiny_message_details.h"
+ 
+ #include "api/api_authorizations.h"
+ #include "api/api_user_names.h"
+@@ -1479,6 +1480,9 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
+ 		const auto &d = update.c_updateReadHistoryOutbox();
+ 		const auto peer = peerFromMTP(d.vpeer());
+ 		if (const auto history = _session->data().historyLoaded(peer)) {
++			if (!requestingDifference()) {
++				::Entiny::MessageDetails::RecordObservedRead(history, d.vmax_id().v);
++			}
+ 			history->outboxRead(d.vmax_id().v);
+ 			if (!requestingDifference()) {
+ 				if (const auto user = history->peer->asUser()) {
+@@ -1980,6 +1984,9 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+ 		const auto &d = update.c_updateReadChannelOutbox();
+ 		const auto peer = peerFromChannel(d.vchannel_id().v);
+ 		if (const auto history = session().data().historyLoaded(peer)) {
++			if (!requestingDifference() && !_handlingChannelDifference) {
++				::Entiny::MessageDetails::RecordObservedRead(history, d.vmax_id().v);
++			}
+ 			history->outboxRead(d.vmax_id().v);
+ 			if (!requestingDifference()) {
+ 				if (const auto user = history->peer->asUser()) {
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_session.h"
++#include "entiny/chats/entiny_message_details.h"
+ 
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/chats/entiny_local_hide.h"
+@@ -2636,6 +2637,7 @@ rpl::producer<not_null<const History*>> Session::historyUnloaded() const {
+ 
+ void Session::notifyHistoryCleared(not_null<const History*> history) {
+ 	::Entiny::Archive::ForgetRecent(history->peer);
++	::Entiny::MessageDetails::ForgetObservedReads(history);
+ 	_historyCleared.fire_copy(history);
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history.cpp
++++ b/Telegram/SourceFiles/history/history.cpp
+@@ -6,7 +6,6 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history.h"
+-#include "entiny/chats/entiny_message_details.h"
+ 
+ #include "history/view/history_view_element.h"
+ #include "history/view/history_view_item_preview.h"
+@@ -2318,7 +2317,6 @@ void History::inboxRead(not_null<const HistoryItem*> wasRead) {
+ }
+ 
+ void History::outboxRead(MsgId upTo) {
+-	::Entiny::MessageDetails::RecordObservedRead(this, upTo);
+ 	setOutboxReadTill(upTo);
+ 	if (const auto last = chatListMessage()) {
+ 		if (last->out() && last->isRegular() && last->id <= upTo) {
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "main/main_session.h"
++#include "entiny/chats/entiny_message_details.h"
+ #include "entiny/deleted/entiny_archive.h"
+ 
+ #include "apiwrap.h"
+@@ -193,6 +194,7 @@ Session::Session(
+ , _saveSettingsTimer([=] { saveSettings(); }) {
+ 	Expects(_settings != nullptr);
+ 	::Entiny::Archive::WatchRecent(this);
++	::Entiny::MessageDetails::WatchObservedReads(this);
+ 
+ 	_api->requestTermsUpdate();
+ 	_api->requestFullPeer(_user);

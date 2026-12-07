@@ -14,6 +14,8 @@ class SessionController;
 
 namespace Entiny::LocalHide {
 
+[[nodiscard]] bool IsFromUserInGroup(not_null<const HistoryItem*> item);
+[[nodiscard]] bool IsBlockedInGroup(not_null<const HistoryItem*> item);
 [[nodiscard]] bool IsHidden(not_null<const HistoryItem*> item);
 
 void AddAction(

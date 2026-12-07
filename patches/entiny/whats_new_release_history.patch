@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:15:46 +0200
+Subject: include dated release notes and support russian with english fallback.
+
+---
+ Telegram/CMakeLists.txt | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -130,7 +130,17 @@ endif()
+ target_precompile_headers(Telegram PRIVATE $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:${src_loc}/stdafx.h>)
+ 
+ get_filename_component(entiny_changelogs "${CMAKE_CURRENT_SOURCE_DIR}/../../changelogs" ABSOLUTE)
+-if (EXISTS "${entiny_changelogs}/unreleased.md")
++file(GLOB entiny_release_files CONFIGURE_DEPENDS "${entiny_changelogs}/*.md")
++set(entiny_release_entries "")
++foreach (entiny_release_file IN LISTS entiny_release_files)
++    get_filename_component(entiny_release_name "${entiny_release_file}" NAME)
++    if (entiny_release_name STREQUAL "unreleased.md"
++        OR entiny_release_name MATCHES "^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][.]md$")
++        string(APPEND entiny_release_entries
++            "    <file alias=\"${entiny_release_name}\">${entiny_release_file}</file>\n")
++    endif()
++endforeach()
++if (entiny_release_entries)
+     configure_file(
+         "${src_loc}/entiny/settings/entiny_release_notes.qrc.in"
+         "${CMAKE_CURRENT_BINARY_DIR}/entiny_release_notes.qrc"

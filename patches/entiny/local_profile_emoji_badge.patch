@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 01:07:49 +0200
+Subject: add a locally stored emoji badge to profile details.
+
+---
+ Telegram/Resources/langs/lang.strings              |  1 +
+ .../info/profile/info_profile_actions.cpp          | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9869,3 +9869,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_bookmark_add" = "Bookmark message";
+ "lng_entiny_bookmark_remove" = "Remove bookmark";
+ "lng_entiny_bookmark_unavailable" = "The bookmarked message is unavailable. Open the chat and try again.";
++"lng_entiny_local_badge" = "Local badge (one emoji)";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/profile/info_profile_actions.h"
++#include "entiny/profile/entiny_local_names.h"
+ 
+ #include "api/api_blocked_peers.h"
+ #include "api/api_chat_participants.h"
+@@ -1979,6 +1980,19 @@ BlockPart DetailsFiller::makeInfo() {
+ 			SetupAboutPeerIdDrag(about.text, _peer);
+ 		}
+ 	}
++	if (!_sublist && !_topic) {
++		addInfoLine(
++			tr::lng_entiny_local_badge(),
++			rpl::combine(
++				::Entiny::Config::LocalNames.value(),
++				_peer->session().changes().peerFlagsValue(
++					_peer, Data::PeerUpdate::Flag::About)
++			) | rpl::map([peer = _peer](bool enabled, auto) {
++				return TextWithEntities{ enabled
++					? ::Entiny::LocalNames::Badge(*peer)
++					: QString() };
++			}));
++	}
+ 	if (_peer->isSelf()) {
+ 		::Entiny::MenuOrder::ApplyOwnProfileOrder(result, &_peer->session());
+ 	}

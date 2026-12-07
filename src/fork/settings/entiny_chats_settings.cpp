@@ -1,29 +1,42 @@
 #include "entiny/settings/entiny_chats_settings.h"
+#include "entiny/translate/entiny_ai_profiles.h"
+#include "ui/boxes/confirm_box.h"
 
+#include "chat_helpers/stickers_list_widget.h"
+#include "base/options.h"
 #include "dialogs/dialogs_entry.h"
 #include "entiny/chats/entiny_mention_separator.h"
+#include "entiny/chats/entiny_bookmarks.h"
 #include "entiny/chats/entiny_side_button.h"
 #include "entiny/chats/entiny_text_cleaner.h"
 #include "entiny/config/entiny_config.h"
 #include "entiny/deleted/entiny_archive.h"
+#include "entiny/deleted/entiny_archive_media.h"
 #include "entiny/menu/entiny_menu_order.h"
 #include "entiny/settings/entiny_settings.h"
 #include "entiny/settings/entiny_protected_content.h"
 #include "entiny/settings/entiny_hide_clutter.h"
 #include "entiny/settings/entiny_toggle_row.h"
 #include "entiny/translate/entiny_draft_translation.h"
+#include "history/view/history_view_message.h"
 #include "info/profile/info_profile_actions.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "media/player/media_player_instance.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
+#include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
+#include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_entiny_settings.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
+#include "styles/style_widgets.h"
+
+#include <algorithm>
+#include <array>
 
 namespace Settings {
 namespace {
@@ -32,10 +45,48 @@ using namespace Builder;
 
 namespace Config = ::Entiny::Config;
 
+void BuildMessageTextSize(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.addButton({
+		.id = u"entiny/message-text-size"_q,
+		.title = tr::lng_entiny_message_text_size(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([](not_null<Ui::GenericBox*> box) {
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_message_text_size(),
+					.options = {
+						u"−4"_q,
+						u"−2"_q,
+						tr::lng_entiny_message_text_default(tr::now),
+						u"+2"_q,
+						u"+4"_q,
+					},
+					.initialSelection = (Config::MessageTextSizeOffset() + 4) / 2,
+					.callback = [](int index) {
+						Config::SetMessageTextSizeOffset(2 * index - 4);
+					},
+				});
+			}));
+		},
+	});
+}
+
 void BuildChats(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/hide-blocked-messages"_q,
+		tr::lng_entiny_hide_blocked_messages(),
+		Config::HideBlockedMessages);
+	AddEntinyToggle(
+		builder,
+		u"entiny/hide-reply-background"_q,
+		tr::lng_entiny_hide_reply_background(),
+		Config::HideReplyBackground);
 	const auto controller = builder.controller();
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_formatting());
+	BuildMessageTextSize(builder);
 	AddEntinyToggle(
 		builder,
 		u"entiny/chats-seconds"_q,
@@ -51,6 +102,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/compact-edited"_q,
 		tr::lng_entiny_compact_edited(),
 		Config::CompactEdited);
+	AddEntinyOption(
+		builder,
+		u"entiny/unlimited-message-width"_q,
+		tr::lng_entiny_unlimited_message_width(),
+		HistoryView::kOptionUnlimitedMessageWidth);
 	AddEntinyToggle(
 		builder,
 		u"entiny/show-edit-time"_q,
@@ -96,6 +152,16 @@ void BuildChats(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::lng_entiny_message_input());
 	AddEntinyToggle(
 		builder,
+		u"entiny/typing-status-spoof"_q,
+		tr::lng_entiny_typing_status_spoof(),
+		Config::TypingStatusSpoof);
+	AddEntinyToggle(
+		builder,
+		u"entiny/input-actions"_q,
+		tr::lng_entiny_input_actions(),
+		Config::InputActions);
+	AddEntinyToggle(
+		builder,
 		u"entiny/chats-no-previews"_q,
 		tr::lng_entiny_chats_no_previews(),
 		Config::NoLinkPreviews);
@@ -103,6 +169,16 @@ void BuildChats(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_forwarding());
+	AddEntinyToggle(
+		builder,
+		u"entiny/send-link-preview-media"_q,
+		tr::lng_entiny_send_link_preview_media(),
+		Config::SendLinkPreviewMedia);
+	AddEntinyToggle(
+		builder,
+		u"entiny/selection-no-quote-button"_q,
+		tr::lng_entiny_selection_no_quote_button(),
+		Config::SelectionNoQuoteButton);
 	AddEntinyToggle(
 		builder,
 		u"entiny/show-forward-time"_q,
@@ -133,6 +209,18 @@ void BuildChats(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_navigation());
+	AddEntinyToggle(
+		builder,
+		u"entiny/bookmarks-enabled"_q,
+		tr::lng_entiny_bookmarks_enabled(),
+		Config::BookmarksEnabled);
+	builder.addButton({
+		.id = u"entiny/open-bookmarks"_q,
+		.title = tr::lng_entiny_bookmarks(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] { controller->show(Box(::Entiny::Bookmarks::ShowBox, controller)); },
+		.shown = Config::BookmarksEnabled.value(),
+	});
 	AddEntinyToggle(
 		builder,
 		u"entiny/jump-to-beginning"_q,
@@ -225,6 +313,41 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/bell-in-chat-menu"_q,
 		tr::lng_entiny_bell_in_chat_menu(),
 		Config::BellInChatMenu);
+	AddEntinyToggle(
+		builder,
+		u"entiny/add-to-folder-in-chat"_q,
+		tr::lng_entiny_add_to_folder_in_chat(),
+		Config::AddToFolderInChat);
+	AddEntinyToggle(
+		builder,
+		u"entiny/group-chat-actions"_q,
+		tr::lng_entiny_group_chat_actions(),
+		Config::GroupEntinyChatActions);
+	AddEntinyToggle(
+		builder,
+		u"entiny/custom-chat-menu-order"_q,
+		tr::lng_entiny_custom_chat_menu_order(),
+		Config::ChatMenuOrder,
+		Config::GroupEntinyChatActions.value());
+	builder.addButton({
+		.id = u"entiny/chat-menu-order"_q,
+		.title = tr::lng_entiny_chat_menu_order(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box(
+				::Entiny::MenuOrder::OrderBox,
+				::Entiny::MenuOrder::Menu::ChatActions));
+		},
+		.shown = rpl::combine(
+			Config::GroupEntinyChatActions.value(),
+			Config::ChatMenuOrder.value(),
+			[](bool group, bool order) { return group && order; }),
+	});
+	AddEntinyToggle(
+		builder,
+		u"entiny/jump-to-discussion"_q,
+		tr::lng_entiny_jump_to_discussion_setting(),
+		Config::JumpToDiscussion);
 	builder.addSkip();
 }
 
@@ -359,6 +482,11 @@ void BuildHome(SectionBuilder &builder) {
 }
 
 void BuildProfile(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/developer-badges"_q,
+		tr::lng_entiny_developer_badges(),
+		Config::DeveloperBadges);
 	const auto controller = builder.controller();
 	const auto open = [=] {
 		controller->show(Box(::Entiny::MenuOrder::OrderBox, ::Entiny::MenuOrder::Menu::Settings));
@@ -452,6 +580,46 @@ void BuildProfile(SectionBuilder &builder) {
 }
 
 void BuildMedia(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/send-photo-as-sticker-enabled"_q,
+		tr::lng_entiny_send_photo_as_sticker_enabled(),
+		Config::SendPhotoAsSticker);
+	AddEntinyToggle(
+		builder,
+		u"entiny/disable-round-mirror"_q,
+		tr::lng_entiny_disable_round_mirror(),
+		Config::DisableRoundMirror);
+	AddEntinyToggle(
+		builder,
+		u"entiny/rounded-stickers"_q,
+		tr::lng_entiny_rounded_stickers(),
+		Config::RoundedStickers);
+	AddEntinyToggle(
+		builder,
+		u"entiny/small-gifs"_q,
+		tr::lng_entiny_small_gifs(),
+		Config::SmallGifs);
+	AddEntinyToggle(
+		builder,
+		u"entiny/fast-file-upload"_q,
+		tr::lng_entiny_fast_file_upload(),
+		Config::FastFileUpload);
+	AddEntinyToggle(
+		builder,
+		u"entiny/voice-enhance"_q,
+		tr::lng_entiny_voice_enhance(),
+		Config::VoiceEnhance);
+	AddEntinyToggle(
+		builder,
+		u"entiny/music-sleep-timer"_q,
+		tr::lng_entiny_music_sleep_timer(),
+		Config::MusicSleepTimer);
+	AddEntinyToggle(
+		builder,
+		u"entiny/short-media-position"_q,
+		tr::lng_entiny_short_media_position(),
+		Config::ShortMediaPosition);
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_autoplay());
 	AddEntinyOption(
@@ -465,6 +633,11 @@ void BuildMedia(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::lng_entiny_media_saving());
 	AddEntinyToggle(
 		builder,
+		u"entiny/save-selected-media"_q,
+		tr::lng_entiny_save_selected_media(),
+		Config::SaveSelectedMedia);
+	AddEntinyToggle(
+		builder,
 		u"entiny/saved-media-date"_q,
 		tr::lng_entiny_saved_media_date(),
 		Config::SavedMediaDate);
@@ -472,6 +645,34 @@ void BuildMedia(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_stickers());
+	const auto controller = builder.controller();
+	builder.addButton({
+		.id = u"entiny/sticker-size"_q,
+		.title = tr::lng_entiny_sticker_size(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([](not_null<Ui::GenericBox*> box) {
+				static const auto sizes = std::array{ 0, 80, 120, 160 };
+				auto &option = base::options::lookup<int>("sticker-size");
+				const auto index = std::ranges::find(sizes, option.value());
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_sticker_size(),
+					.options = {
+						tr::lng_entiny_message_text_default(tr::now),
+						u"80"_q,
+						u"120"_q,
+						u"160"_q,
+					},
+					.initialSelection = (index == sizes.end())
+						? -1
+						: int(index - sizes.begin()),
+					.callback = [](int value) {
+						base::options::lookup<int>("sticker-size").set(sizes[value]);
+					},
+				});
+			}));
+		},
+	});
 	AddEntinyToggle(
 		builder,
 		u"entiny/sticker-pack-zip"_q,
@@ -482,10 +683,35 @@ void BuildMedia(SectionBuilder &builder) {
 		u"entiny/save-stickers"_q,
 		tr::lng_entiny_save_stickers(),
 		Config::SaveStickers);
+	AddEntinyOption(
+		builder,
+		u"entiny/unlimited-recent-stickers"_q,
+		tr::lng_entiny_unlimited_recent_stickers(),
+		ChatHelpers::kOptionUnlimitedRecentStickers);
 	builder.addSkip();
 }
 
 void BuildPrivacy(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/contact-presence-enabled"_q,
+		tr::lng_entiny_contact_presence_enabled(),
+		Config::ContactPresenceLog);
+	AddEntinyToggle(
+		builder,
+		u"entiny/hide-ghost-header-indicator"_q,
+		tr::lng_entiny_hide_ghost_header_indicator(),
+		Config::HideGhostHeaderIndicator);
+	AddEntinyToggle(
+		builder,
+		u"entiny/ghost-chat-indicators"_q,
+		tr::lng_entiny_ghost_chat_indicators(),
+		Config::GhostChatIndicators);
+	AddEntinyToggle(
+		builder,
+		u"entiny/observe-read-times"_q,
+		tr::lng_entiny_observe_read_times(),
+		Config::ObserveReadTimes);
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_privacy_section());
 	AddEntinyToggle(
@@ -530,6 +756,12 @@ void BuildAntiDeletion(SectionBuilder &builder) {
 		tr::lng_entiny_auto_save_one_time(),
 		Config::AutoSaveOneTime,
 		Config::SaveViewOnce.value());
+	AddEntinyToggle(
+		builder,
+		u"entiny/resend-view-once"_q,
+		tr::lng_entiny_resend_view_once_enabled(),
+		Config::ResendViewOnce,
+		Config::SaveViewOnce.value());
 	builder.addSkip();
 	builder.addDivider();
 	builder.addSkip();
@@ -549,7 +781,67 @@ void BuildAntiDeletion(SectionBuilder &builder) {
 		u"entiny/keep-removed-chats"_q,
 		tr::lng_entiny_keep_removed_chats(),
 		Config::KeepRemovedChats);
+	AddEntinyToggle(
+		builder,
+		u"entiny/keep-removed-chat-media"_q,
+		tr::lng_entiny_keep_removed_chat_media(),
+		Config::KeepRemovedChatMedia,
+		Config::KeepRemovedChats.value());
 	const auto controller = builder.controller();
+	builder.addButton({
+		.id = u"entiny/archive-media-limit"_q,
+		.title = tr::lng_entiny_archive_media_limit(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([](not_null<Ui::GenericBox*> box) {
+				static constexpr auto sizes = std::array{ 0, 1, 2, 5 };
+				const auto chosen = std::ranges::find(sizes, ::Entiny::ArchiveMedia::LimitGiB());
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_archive_media_limit(),
+					.options = {
+						tr::lng_entiny_archive_no_limit(tr::now),
+						u"1"_q, u"2"_q, u"5"_q,
+					},
+					.initialSelection = int(chosen - sizes.begin()),
+					.callback = [](int index) { ::Entiny::ArchiveMedia::SetLimitGiB(sizes[index]); },
+				});
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"entiny/archive-retention-days"_q,
+		.title = tr::lng_entiny_archive_retention(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([](not_null<Ui::GenericBox*> box) {
+				static constexpr auto days = std::array{ 0, 7, 30, 90 };
+				const auto chosen = std::ranges::find(days, ::Entiny::Archive::RetentionDays());
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_archive_retention(),
+					.options = {
+						tr::lng_entiny_archive_no_limit(tr::now),
+						u"7"_q, u"30"_q, u"90"_q,
+					},
+					.initialSelection = int(chosen - days.begin()),
+					.callback = [](int index) { ::Entiny::Archive::SetRetentionDays(days[index]); },
+				});
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"entiny/archive-export-json"_q,
+		.title = tr::lng_entiny_archive_export_json(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] { ::Entiny::Archive::ExportJson(controller); },
+	});
+	builder.addButton({
+		.id = u"entiny/archive-global-search"_q,
+		.title = tr::lng_entiny_archive_global_search(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box(::Entiny::Archive::GlobalSearchBox, controller));
+		},
+	});
 	builder.addButton({
 		.id = u"entiny/open-removed-chats"_q,
 		.title = tr::lng_entiny_keep_removed_chats(),
@@ -613,13 +905,34 @@ void BuildProxy(SectionBuilder &builder) {
 Type TranslatorId();
 
 void BuildAi(SectionBuilder &builder) {
+	const auto controller = builder.controller();
 	builder.addSkip();
+	builder.addButton({
+		.id = u"entiny/ai-provider-profiles"_q,
+		.title = tr::lng_entiny_ai_profiles(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] { controller->show(Box(::Entiny::AiProfiles::Show, controller)); },
+	});
 	builder.addSectionButton({
 		.title = tr::lng_entiny_translator(),
 		.targetSection = TranslatorId(),
 		.icon = { &st::entinyIconTranslator },
 	});
 	builder.addSkip();
+}
+
+void RequestExternalHttpConsent(
+		not_null<Window::SessionController*> controller,
+		Fn<void()> enabled) {
+	controller->show(Ui::MakeConfirmBox({
+		.text = tr::lng_entiny_external_http_warning(),
+		.confirmed = [=](Fn<void()> close) {
+			close();
+			Config::SetExternalHttpAllowed(true);
+			enabled();
+		},
+		.confirmText = tr::lng_allow_bot(),
+	}));
 }
 
 void BuildTranslator(SectionBuilder &builder) {
@@ -630,6 +943,59 @@ void BuildTranslator(SectionBuilder &builder) {
 		u"entiny/free-translation"_q,
 		tr::lng_entiny_free_translation(),
 		Config::FreeChatTranslation);
+	builder.addButton({
+		.id = u"entiny/external-http-consent"_q,
+		.title = tr::lng_entiny_external_http(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_external_http(),
+					.options = {
+						tr::lng_entiny_external_http_off(tr::now),
+						tr::lng_allow_bot(tr::now),
+					},
+					.initialSelection = Config::ExternalHttpAllowed() ? 1 : 0,
+					.callback = [=](int index) {
+						if (index == 0) {
+							Config::SetExternalHttpAllowed(false);
+							Config::GoogleTranslation.set(false);
+						} else if (!Config::ExternalHttpAllowed()) {
+							RequestExternalHttpConsent(controller, [] {});
+						}
+					},
+				});
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"entiny/translation-provider"_q,
+		.title = tr::lng_entiny_translation_provider(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+				SingleChoiceBox(box, {
+					.title = tr::lng_entiny_translation_provider(),
+					.options = {
+						tr::lng_entiny_translation_stock(tr::now),
+						tr::lng_entiny_translation_google(tr::now),
+					},
+					.initialSelection = Config::GoogleTranslation.current() ? 1 : 0,
+					.callback = [=](int index) {
+						if (index == 0) {
+							Config::GoogleTranslation.set(false);
+						} else if (Config::ExternalHttpAllowed()) {
+							Config::GoogleTranslation.set(true);
+						} else {
+							RequestExternalHttpConsent(controller, [] {
+								Config::GoogleTranslation.set(true);
+							});
+						}
+					},
+				});
+			}));
+		},
+	});
 	AddEntinyToggle(
 		builder,
 		u"entiny/translate-on-send"_q,
@@ -656,6 +1022,11 @@ void BuildTranslator(SectionBuilder &builder) {
 }
 
 void BuildAppearance(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/match-composer-text-size"_q,
+		tr::lng_entiny_match_composer_text_size(),
+		Config::MatchComposerTextSize);
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_chat_background());
 	AddEntinyToggle(
@@ -666,7 +1037,53 @@ void BuildAppearance(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
+void DeviceInfoBox(not_null<Ui::GenericBox*> box) {
+	box->setTitle(tr::lng_entiny_edit_device_info());
+	const auto current = ::Entiny::StoredDeviceInfo();
+	const auto add = [&](rpl::producer<QString> label, const QString &value, int max) {
+		const auto field = box->addRow(object_ptr<Ui::InputField>(
+			box, st::defaultInputField, std::move(label), value));
+		field->setMaxLength(max);
+		return field;
+	};
+	const auto model = add(tr::lng_entiny_device_info_model(), current.model, 64);
+	const auto system = add(tr::lng_entiny_device_info_system(), current.system, 64);
+	const auto version = add(tr::lng_entiny_device_info_version(), current.version, 32);
+	box->addButton(tr::lng_settings_save(), [=] {
+		::Entiny::StoreDeviceInfo({
+			.model = model->getLastText().trimmed(),
+			.system = system->getLastText().trimmed(),
+			.version = version->getLastText().trimmed(),
+		});
+		box->closeBox();
+	});
+	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+}
+
 void BuildSystem(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/menu-clear-cache-enabled"_q,
+		tr::lng_entiny_menu_clear_cache_enabled(),
+		Config::MenuClearCache);
+	const auto window = builder.controller();
+	AddEntinyToggle(
+		builder,
+		u"entiny/device-info-enabled"_q,
+		tr::lng_entiny_device_info_enabled(),
+		Config::DeviceInfoEnabled);
+	builder.addButton({
+		.id = u"entiny/edit-device-info"_q,
+		.title = tr::lng_entiny_edit_device_info(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] { window->show(Box(DeviceInfoBox)); },
+		.shown = Config::DeviceInfoEnabled.value(),
+	});
+	AddEntinyToggle(
+		builder,
+		u"entiny/menu-restart-shortcut"_q,
+		tr::lng_entiny_menu_restart_shortcut(),
+		Config::MenuRestartShortcut);
 	builder.addSkip();
 	AddEntinyToggle(
 		builder,
@@ -872,6 +1289,10 @@ Type EntinyNetworkId() {
 
 Type EntinyProxyId() {
 	return ProxySettings::Id();
+}
+
+Type EntinyTranslatorId() {
+	return TranslatorId();
 }
 
 Type EntinyAiId() {

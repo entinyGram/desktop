@@ -34,6 +34,11 @@ void BuildChats(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::lng_entiny_hide_chats());
 	AddEntinyToggle(
 		builder,
+		u"entiny/hide-send-as"_q,
+		tr::lng_entiny_hide_send_as(),
+		Config::HideSendAs);
+	AddEntinyToggle(
+		builder,
 		u"entiny/chats-hide-greeting"_q,
 		tr::lng_entiny_chats_hide_greeting(),
 		Config::HideGreetingSticker);
@@ -57,6 +62,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/hide-share-button"_q,
 		tr::lng_entiny_hide_share_button(),
 		Config::HideShareButton);
+	AddEntinyToggle(
+		builder,
+		u"entiny/hide-channel-bottom-bar"_q,
+		tr::lng_entiny_hide_channel_bottom_bar(),
+		Config::HideChannelBottomBar);
 	AddEntinyToggle(
 		builder,
 		u"entiny/hide-reactions"_q,
@@ -112,6 +122,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/hide-rich-editor-button"_q,
 		tr::lng_entiny_hide_rich_editor_button(),
 		Config::HideRichEditorButton);
+	AddEntinyToggle(
+		builder,
+		u"entiny/hide-title-phone"_q,
+		tr::lng_entiny_hide_title_phone(),
+		Config::HideChatTitlePhone);
 	AddEntinyToggle(
 		builder,
 		u"entiny/hide-trending-emoji"_q,

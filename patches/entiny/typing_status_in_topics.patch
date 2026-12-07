@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 02:59:00 +0200
+Subject: scope the typing status selection to the active forum topic.
+
+---
+ Telegram/SourceFiles/api/api_send_progress.cpp   | 2 +-
+ Telegram/SourceFiles/window/window_peer_menu.cpp | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/api/api_send_progress.cpp b/Telegram/SourceFiles/api/api_send_progress.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_send_progress.cpp
++++ b/Telegram/SourceFiles/api/api_send_progress.cpp
+@@ -159,7 +159,7 @@ bool SendProgressManager::skipRequest(const Key &key) const {
+ 		&& (Entiny::Ghost::Hides(
+ 			Entiny::Ghost::Kind::Typing,
+ 			key.history->peer)
+-			|| Entiny::TypingSpoof::ActiveFor(key.history->peer))) {
++			|| Entiny::TypingSpoof::ActiveFor(key.history->peer, key.topMsgId))) {
+ 		return true;
+ 	} else if (!user) {
+ 		return false;
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -2125,6 +2125,7 @@ void Filler::fillProfileActions() {
+ 
+ void Filler::fillRepliesActions() {
+ 	if (_topic) {
++		::Entiny::TypingSpoof::AddAction(_controller, _peer, _addAction);
+ 		addInfo();
+ 		addManageTopic();
+ 	} else if (::Entiny::Config::JumpToDiscussion.current()

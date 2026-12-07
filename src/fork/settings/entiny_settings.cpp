@@ -24,6 +24,8 @@
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
+#include <QtCore/QDate>
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtGui/QPainterPath>
@@ -272,26 +274,36 @@ void BuildLinks(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
-QStringList ReleaseEntries() {
-	auto file = QFile(u":/entiny/changelogs/unreleased.md"_q);
+QStringList ReleaseEntries(const QString &name) {
+	auto file = QFile(u":/entiny/changelogs/"_q + name);
 	if (!file.open(QIODevice::ReadOnly)) {
 		return {};
 	}
 	const auto text = QString::fromUtf8(file.readAll());
 	const auto lang = Lang::GetInstance().id();
-	const auto wanted = lang == u"uk"_q ? u"## uk"_q : u"## en"_q;
+	const auto wanted = (lang == u"uk"_q)
+		? u"## uk"_q
+		: (lang == u"ru"_q)
+		? u"## ru"_q
+		: u"## en"_q;
 	const auto links = QRegularExpression(uR"(\[([^\]]+)\]\([^)]*\))"_q);
-	auto shown = false;
 	auto entries = QStringList();
+	auto english = QStringList();
+	auto section = QString();
 	for (auto line : text.split(u'\n')) {
 		line = line.trimmed();
 		if (line.startsWith(u"## "_q)) {
-			shown = (line == wanted);
-		} else if (shown && line.startsWith(u"- "_q)) {
-			entries.push_back(line.mid(2).replace(links, u"\\1"_q));
+			section = line;
+		} else if (line.startsWith(u"- "_q)) {
+			auto value = line.mid(2).replace(links, u"\\1"_q);
+			if (section == wanted) {
+				entries.push_back(std::move(value));
+			} else if (section == u"## en"_q) {
+				english.push_back(std::move(value));
+			}
 		}
 	}
-	return entries;
+	return entries.isEmpty() ? english : entries;
 }
 
 class WhatsNew final : public Section<WhatsNew> {
@@ -310,22 +322,33 @@ const auto kWhatsNewMeta = BuildHelper({
 	.icon = &st::entinyIconWhatsNew,
 }, [](SectionBuilder &builder) {
 	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_entiny_unreleased());
-	builder.add([](const WidgetContext &ctx) {
-		const auto entries = ReleaseEntries();
-		const auto content = ctx.container;
-		const auto text = entries.isEmpty()
-			? tr::lng_entiny_release_notes_empty(tr::now)
-			: (QString(QChar(0x2022)) + u" "_q
-				+ entries.join(u"\n\u2022 "_q));
-		const auto label = content->add(object_ptr<Ui::FlatLabel>(
-			content,
-			text,
-			st::boxLabel),
-			st::entinySettingsNotesMargins);
-		label->setSelectable(true);
-		return SectionBuilder::WidgetToAdd{};
-	});
+	const auto addNotes = [&](rpl::producer<QString> title, const QString &file) {
+		builder.addSubsectionTitle(std::move(title));
+		builder.add([entries = ReleaseEntries(file)](const WidgetContext &ctx) {
+			const auto content = ctx.container;
+			const auto text = entries.isEmpty()
+				? tr::lng_entiny_release_notes_empty(tr::now)
+				: (QString(QChar(0x2022)) + u" "_q
+					+ entries.join(u"\n\u2022 "_q));
+			const auto label = content->add(object_ptr<Ui::FlatLabel>(
+				content,
+				text,
+				st::boxLabel),
+				st::entinySettingsNotesMargins);
+			label->setSelectable(true);
+			return SectionBuilder::WidgetToAdd{};
+		});
+	};
+	addNotes(tr::lng_entiny_unreleased(), u"unreleased.md"_q);
+	const auto released = QDir(u":/entiny/changelogs"_q).entryList(
+		{ u"????????.md"_q }, QDir::Files, QDir::Name | QDir::Reversed);
+	for (const auto &file : released) {
+		const auto date = QDate::fromString(file.left(8), u"yyyyMMdd"_q);
+		if (date.isValid()) {
+			builder.addSkip();
+			addNotes(rpl::single(date.toString(Qt::ISODate)), file);
+		}
+	}
 });
 
 WhatsNew::WhatsNew(
@@ -415,6 +438,14 @@ void EntinyMain::setupContent() {
 }
 
 } // namespace
+
+Type EntinyWhatsNewId() {
+	return WhatsNewId();
+}
+
+Type EntinyAboutId() {
+	return AboutId();
+}
 
 Type EntinyId() {
 	return EntinyMain::Id();

@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 03:47:26 +0200
+Subject: preserve the original caption when translation cannot be sent.
+
+---
+ Telegram/Resources/langs/lang.strings         | 1 +
+ Telegram/SourceFiles/boxes/send_files_box.cpp | 6 ++++--
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9893,3 +9893,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_ghost_header_indicator" = "Hide the Ghost Mode indicator in chat headers";
+ "lng_entiny_telegram_translate_requires_premium" = "Telegram requires Premium to translate this chat";
+ "lng_entiny_regex_limits" = "Use up to 8 rules of at most 256 characters each.";
++"lng_entiny_translation_in_progress" = "A translation is already in progress";
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -2886,7 +2886,7 @@ void SendFilesBox::send(
+ 			const auto caption = fieldText();
+ 			if (::Entiny::DraftTranslation::InterceptSend(
+ 					controller, _toPeer, caption, crl::guard(this, [=](TextWithTags result) {
+-						if (fieldText() != caption) {
++						if (fieldText() != caption || !validateLength(result.text)) {
+ 							return;
+ 						}
+ 						_caption->setTextWithTags(result);
+@@ -2916,7 +2916,6 @@ void SendFilesBox::send(
+ 		return;
+ 	}
+ 
+-	_confirmed = true;
+ 	if (_confirmedCallback) {
+ 		auto caption = fieldText();
+ 		if (!validateLength(caption.text)) {
+@@ -2978,7 +2977,10 @@ void SendFilesBox::send(
+ 			}
+ 		}
+ 
++		_confirmed = true;
+ 		_confirmedCallback(std::move(bundle), options, _replyTo);
++	} else {
++		_confirmed = true;
+ 	}
+ 	closeBox();
+ }

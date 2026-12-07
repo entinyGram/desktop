@@ -16,6 +16,7 @@
 #include "ui/widgets/popup_menu.h"
 #include "styles/style_menu_icons.h"
 
+#include <algorithm>
 #include <QtGui/QTextCursor>
 #include "window/window_session_controller.h"
 
@@ -86,25 +87,36 @@ void ProgressBox(
 	const auto session = &controller->session();
 	auto &state = Vault::ForSession<State>(session);
 	state.pending = true;
-	box->boxClosing() | rpl::on_next([&state] {
-		state.pending = false;
+	box->boxClosing() | rpl::on_next([weak = base::make_weak(session)] {
+		if (const auto session = weak.get()) {
+			Vault::ForSession<State>(session).pending = false;
+		}
 	}, box->lifetime());
+	const auto entities = TextUtilities::ConvertTextTagsToEntities(text.tags);
+	const auto hasQuote = std::ranges::any_of(entities, [](const EntityInText &entity) {
+		return entity.type() == EntityType::Blockquote;
+	});
 	const auto holder = box->lifetime().make_state<
-		std::unique_ptr<Ui::TranslateProvider>>(Ui::CreateTranslateProvider(session));
+		std::unique_ptr<Ui::TranslateProvider>>(Ui::CreateTranslateProvider(session, peer->allowsForwarding() && !hasQuote));
 	auto request = Ui::PrepareTranslateProviderRequest(
 		holder->get(),
 		peer,
 		MsgId(),
 		{
 			text.text,
-			TextUtilities::ConvertTextTagsToEntities(text.tags),
+			entities,
 		});
 	const auto weak = base::make_weak(box.get());
+	const auto weakController = base::make_weak(controller);
 	(*holder)->request(std::move(request), to, [=](
 			Ui::TranslateProviderResult result) {
 		if (const auto strong = weak.get()) {
 			crl::on_main(strong, [=, result = std::move(result)] {
 				strong->closeBox();
+				const auto controller = weakController.get();
+				if (!controller) {
+					return;
+				}
 				if (preview ? !Config::InputTranslate.current()
 						: !Config::TranslateOnSend.current()) {
 					return;
@@ -240,10 +252,12 @@ bool InterceptSend(
 		return false;
 	}
 #endif
-	if (!Vault::ForSession<State>(session).pending) {
-		controller->show(Box(
-			ProgressBox, controller, peer, text, to, std::move(send), false));
+	if (Vault::ForSession<State>(session).pending) {
+		controller->showToast(tr::lng_entiny_translation_in_progress(tr::now));
+		return true;
 	}
+	controller->show(Box(
+		ProgressBox, controller, peer, text, to, std::move(send), false));
 	return true;
 }
 

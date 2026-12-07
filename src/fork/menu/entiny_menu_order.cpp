@@ -47,6 +47,8 @@ struct Entry {
 		{ u"wallet"_q, tr::lng_wallet_menu },
 		{ u"settings"_q, tr::lng_menu_settings, false },
 		{ u"ghost"_q, tr::lng_entiny_ghost, false },
+		{ u"restart"_q, tr::lng_restart_button },
+		{ u"clear_cache"_q, tr::lng_entiny_menu_clear_cache },
 		{ u"night"_q, tr::lng_menu_night_mode },
 	};
 	static const auto settings = std::vector<Item>{
@@ -69,15 +71,36 @@ struct Entry {
 		{ u"ask"_q, tr::lng_settings_ask_question },
 	};
 	static const auto profile = std::vector<Item>{
+		{ u"personal_channel"_q, tr::lng_info_personal_channel_label },
 		{ u"phone"_q, tr::lng_info_mobile_label },
 		{ u"bio"_q, tr::lng_info_bio_label },
 		{ u"username"_q, tr::lng_info_username_label },
+		{ u"id"_q, tr::lng_entiny_profile_numeric_id },
+		{ u"registration"_q, tr::lng_entiny_profile_estimated_registration },
+		{ u"birthday"_q, tr::lng_info_birthday_label },
 	};
-	return (menu == Menu::Profile) ? profile : (menu == Menu::Main) ? main : settings;
+	static const auto chat = std::vector<Item>{
+		{ u"forward_all"_q, tr::lng_entiny_forward_all, false },
+		{ u"silent_bell"_q, tr::lng_entiny_bell_in_chat_menu, false },
+		{ u"ghost_overrides"_q, tr::lng_entiny_ghost_chat_overrides, false },
+		{ u"hide_pinned"_q, tr::lng_entiny_hide_pinned_bar, false },
+		{ u"add_folder"_q, tr::lng_filters_menu_add, false },
+		{ u"deleted_archive"_q, tr::lng_entiny_deleted_archive, false },
+		{ u"local_name"_q, tr::lng_entiny_local_name, false },
+	};
+	switch (menu) {
+	case Menu::Main: return main;
+	case Menu::Settings: return settings;
+	case Menu::Profile: return profile;
+	case Menu::ChatActions: return chat;
+	}
+	Unexpected("Menu order kind.");
 }
 
 [[nodiscard]] QString StorageKey(Menu menu) {
-	return (menu == Menu::Main)
+	return (menu == Menu::ChatActions)
+		? u"chat_menu_actions_order"_q
+		: (menu == Menu::Main)
 		? u"main_menu_order"_q
 		: u"settings_rows_order"_q;
 }
@@ -170,6 +193,14 @@ void Save(Menu menu, const std::vector<Entry> &entries, ::Main::Session *session
 
 } // namespace
 
+QStringList ChatActionKeys() {
+	auto result = QStringList();
+	for (const auto &entry : Current(Menu::ChatActions)) {
+		result.push_back(entry.key);
+	}
+	return result;
+}
+
 bool Shown(Menu menu, const QString &key) {
 	for (const auto &entry : Current(menu)) {
 		if (entry.key == key) {
@@ -232,6 +263,8 @@ static void OrderBoxFor(
 		? tr::lng_entiny_profile_info_rows_order()
 		: (menu == Menu::Main)
 		? tr::lng_entiny_order_main_menu()
+		: (menu == Menu::ChatActions)
+		? tr::lng_entiny_chat_menu_order()
 		: tr::lng_entiny_order_settings_rows());
 	box->addRow(object_ptr<::Ui::FlatLabel>(
 		box,

@@ -6,6 +6,7 @@
 #include "entiny/config/entiny_config.h"
 #include "entiny/edits/entiny_local_edit.h"
 #include "entiny/vault/entiny_vault_file.h"
+#include "entiny/vault/entiny_vault.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
@@ -20,6 +21,8 @@
 
 #include <QtCore/QRegularExpression>
 
+#include <set>
+
 #include <range/v3/view/reverse.hpp>
 
 namespace Entiny::Edits {
@@ -31,21 +34,29 @@ constexpr auto kStoreVersion = quint32(1);
 
 class Chat final {
 public:
-	Chat(not_null<::Main::Session*> session, PeerId peer);
+	using Messages = base::flat_map<MsgId, std::vector<Version>>;
+	Chat(not_null<::Main::Session*> session, PeerId peer,
+		Fn<std::optional<Messages>()> read = nullptr);
+	static std::optional<Messages> Decode(const std::optional<QByteArray> &bytes);
 
 	[[nodiscard]] const std::vector<Version> *find(MsgId id) const;
 	void set(MsgId id, const std::vector<Version> &list);
+	const auto &messages() const { return _messages; }
+	void prune(TimeId cutoff, Fn<void(MsgId, const std::vector<Version>&)> changed);
 	void save();
 
 private:
-	void load();
+	bool _valid = false;
 
-	base::flat_map<MsgId, std::vector<Version>> _messages;
+	Messages _messages;
 	::Entiny::Vault::File _file;
 
 };
 
-Chat::Chat(not_null<::Main::Session*> session, PeerId peer)
+Chat::Chat(
+		not_null<::Main::Session*> session,
+		PeerId peer,
+		Fn<std::optional<Messages>()> read)
 : _file(
 	session,
 	u"edits_"_q + QString::number(quint64(peer.value), 16),
@@ -59,7 +70,11 @@ Chat::Chat(not_null<::Main::Session*> session, PeerId peer)
 			}
 		}
 	}) {
-	load();
+	auto parsed = read ? read() : Decode(_file.readChecked());
+	_valid = parsed.has_value();
+	if (parsed) {
+		_messages = std::move(*parsed);
+	}
 }
 
 const std::vector<Version> *Chat::find(MsgId id) const {
@@ -68,6 +83,9 @@ const std::vector<Version> *Chat::find(MsgId id) const {
 }
 
 void Chat::set(MsgId id, const std::vector<Version> &list) {
+	if (!_valid) {
+		return;
+	}
 	if (list.empty()) {
 		_messages.remove(id);
 	} else {
@@ -79,42 +97,76 @@ void Chat::set(MsgId id, const std::vector<Version> &list) {
 	_file.changed();
 }
 
+void Chat::prune(TimeId cutoff, Fn<void(MsgId, const std::vector<Version>&)> changed) {
+	if (!_valid) {
+		return;
+	}
+	auto modified = false;
+	for (auto i = _messages.begin(); i != _messages.end();) {
+		auto &versions = i->second;
+		if (std::erase_if(versions, [=](const Version &version) { return version.date < cutoff; })) {
+			modified = true;
+			changed(i->first, versions);
+		}
+		if (versions.empty()) {
+			i = _messages.erase(i);
+		} else {
+			++i;
+		}
+	}
+	if (modified) {
+		if (_messages.empty()) {
+			_file.clear(true);
+		} else {
+			_file.changed();
+			_file.save();
+		}
+	}
+}
+
 void Chat::save() {
 	_file.save();
 }
 
-void Chat::load() {
-	const auto bytes = _file.read();
-	if (bytes.isEmpty()) {
-		return;
+std::optional<Chat::Messages> Chat::Decode(const std::optional<QByteArray> &bytes) {
+	if (!bytes) {
+		return std::nullopt;
+	} else if (bytes->isEmpty()) {
+		return Messages();
 	}
-	auto stream = QDataStream(bytes);
+	auto stream = QDataStream(*bytes);
 	stream.setVersion(QDataStream::Qt_5_1);
 	auto version = quint32();
 	auto count = quint32();
 	stream >> version >> count;
-	if (version != kStoreVersion) {
-		return;
+	if (version != kStoreVersion || count > kMaxMessages) {
+		return std::nullopt;
 	}
+	auto messages = Messages();
 	for (auto i = quint32(); i != count; ++i) {
 		auto id = qint64();
 		auto versions = quint32();
 		stream >> id >> versions;
-		if (stream.status() != QDataStream::Ok || versions > kMaxVersions) {
-			return;
+		if (stream.status() != QDataStream::Ok || !id
+			|| !versions || versions > kMaxVersions || messages.contains(MsgId(id))) {
+			return std::nullopt;
 		}
 		auto list = std::vector<Version>();
 		for (auto j = quint32(); j != versions; ++j) {
 			auto date = qint32();
 			stream >> date;
-			auto text = ::Entiny::Vault::ReadText(stream);
+			auto text = Vault::ReadText(stream);
 			if (stream.status() != QDataStream::Ok) {
-				return;
+				return std::nullopt;
 			}
 			list.push_back({ .date = date, .text = std::move(text) });
 		}
-		_messages.emplace(MsgId(id), std::move(list));
+		messages.emplace(MsgId(id), std::move(list));
 	}
+	if (!stream.atEnd() || stream.status() != QDataStream::Ok) {
+		return std::nullopt;
+	}
+	return messages;
 }
 
 class Store final {
@@ -122,6 +174,7 @@ public:
 	explicit Store(not_null<::Main::Session*> session);
 
 	[[nodiscard]] Chat &chat(PeerId peer);
+	void visit(Fn<void(PeerId, Chat&)> callback, Fn<void()> done);
 	void save();
 
 private:
@@ -142,6 +195,24 @@ Chat &Store::chat(PeerId peer) {
 			std::make_unique<Chat>(_session, peer)).first;
 	}
 	return *i->second;
+}
+
+void Store::visit(Fn<void(PeerId, Chat&)> callback, Fn<void()> done) {
+	auto cached = std::vector<PeerId>();
+	for (const auto &[peer, chat] : _chats) {
+		cached.push_back(peer);
+	}
+	Vault::WalkPeerFiles(_session, u"edits_"_q, std::move(cached),
+		[this, callback = std::move(callback)](PeerId peer, std::optional<QByteArray> bytes) -> Fn<void()> {
+			return [this, callback, peer, parsed = Chat::Decode(bytes)]() mutable {
+				if (const auto i = _chats.find(peer); i != _chats.end()) {
+					callback(peer, *i->second);
+				} else if (parsed && !parsed->empty()) {
+					auto archived = Chat(_session, peer, [&] { return std::move(parsed); });
+					callback(peer, archived);
+				}
+			};
+		}, std::move(done));
 }
 
 void Store::save() {
@@ -322,6 +393,36 @@ void Restored(not_null<HistoryItem*> item) {
 	if (list.empty()) {
 		item->entinyEdits = nullptr;
 	}
+}
+
+void PruneArchive(
+		not_null<Main::Session*> session,
+		TimeId cutoff,
+		Fn<bool()> current,
+		Fn<void()> done) {
+	Vault::ForSession<Store>(session).visit([=](PeerId peer, Chat &chat) {
+		if (!current()) {
+			return;
+		}
+		chat.prune(cutoff, [=](MsgId msg, const std::vector<Version> &list) {
+			if (const auto item = session->data().message(FullMsgId(peer, msg))) {
+				item->entinyEdits = list.empty() ? nullptr : std::make_shared<Versions>(Versions{ list });
+			}
+		});
+	}, std::move(done));
+}
+
+void VisitArchive(
+		not_null<Main::Session*> session,
+		Fn<void(FullMsgId, const Version&)> visit,
+		Fn<void()> done) {
+	Vault::ForSession<Store>(session).visit([visit = std::move(visit)](PeerId peer, const Chat &chat) {
+		for (const auto &[id, versions] : chat.messages()) {
+			for (const auto &version : versions) {
+				visit(FullMsgId(peer, id), version);
+			}
+		}
+	}, std::move(done));
 }
 
 void AddAction(

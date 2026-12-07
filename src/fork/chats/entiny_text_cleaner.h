@@ -12,7 +12,20 @@ namespace Ui {
 class GenericBox;
 }
 
+class PeerData;
+namespace Window {
+class SessionController;
+}
+namespace Ui::Menu {
+struct MenuCallback;
+}
+
 namespace Entiny::TextCleaner {
+void AddRulesAction(
+	not_null<Window::SessionController*> controller,
+	PeerData *peer,
+	const Ui::Menu::MenuCallback &add);
+
 
 [[nodiscard]] TextWithEntities Clean(
 	const HistoryItem &item,

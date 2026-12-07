@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 00:17:03 +0200
+Subject: offer saving proxy links without enabling them.
+
+---
+ Telegram/Resources/langs/lang.strings         |  1 +
+ Telegram/SourceFiles/boxes/connection_box.cpp | 12 ++++++++++++
+ 2 files changed, 13 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9848,3 +9848,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_developer_badge" = "entinyGram developer badge";
+ "lng_entiny_developer_badge_info" = "This user develops entinyGram";
+ "lng_entiny_menu_restart_shortcut" = "Restart shortcut in the main menu";
++"lng_entiny_proxy_save_only" = "Save without connecting";
+diff --git a/Telegram/SourceFiles/boxes/connection_box.cpp b/Telegram/SourceFiles/boxes/connection_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.cpp
++++ b/Telegram/SourceFiles/boxes/connection_box.cpp
+@@ -2535,6 +2535,18 @@ void ProxiesBoxController::ShowApplyConfirmation(
+ 				}
+ 			});
+ 		enableButton->setFullRadius(true);
++		if (::Entiny::Config::ProxyConnectChoice.current()) {
++			const auto saveOnly = box->addRow(object_ptr<Ui::LinkButton>(
++				box, tr::lng_entiny_proxy_save_only(tr::now)));
++			saveOnly->setClickedCallback([=] {
++				auto &settings = Core::App().settings().proxy();
++				if (settings.indexInList(proxy) < 0) {
++					settings.addToList(proxy);
++					Local::writeSettings();
++				}
++				box->closeBox();
++			});
++		}
+ 		box->events() | rpl::on_next([=](not_null<QEvent*> e) {
+ 			if ((e->type() != QEvent::KeyPress) || !enableButton) {
+ 				return;

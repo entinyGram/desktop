@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Mon, 7 Dec 2026 05:30:56 +0200
+Subject: include the personal channel in the own profile row order
+
+---
+ .../info/profile/info_profile_actions.cpp     | 32 +++++++++++++------
+ 1 file changed, 22 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -1286,7 +1286,9 @@ public:
+ 	void buildBlocks();
+ 
+ private:
+-	[[nodiscard]] BlockPart makePersonalChannel(not_null<UserData*> user);
++	[[nodiscard]] object_ptr<Ui::SlideWrap<Ui::VerticalLayout>> makePersonalChannel(
++		not_null<Ui::VerticalLayout*> parent,
++		not_null<UserData*> user);
+ 	[[nodiscard]] BlockPart makeInfo();
+ 	[[nodiscard]] BlockPart makeAddAsContact(not_null<UserData*> user);
+ 	void addBotVerify();
+@@ -1446,6 +1448,15 @@ BlockPart DetailsFiller::makeInfo() {
+ 	const auto raw = wrap.data();
+ 	const auto result = raw->entity();
+ 	auto tracker = Ui::MultiSlideTracker();
++	if (!_sublist && _peer->isSelf() && ::Entiny::Config::ProfileInfoOrder.current()) {
++		const auto user = _peer->asUser();
++		const auto key = u"personal_channel"_q;
++		if (user && ::Entiny::MenuOrder::OwnProfileRowShown(&user->session(), key)) {
++			auto channel = makePersonalChannel(result, user);
++			::Entiny::MenuOrder::Mark(channel.data(), key);
++			tracker.track(result->add(std::move(channel)));
++		}
++	}
+ 
+ 	// Fill context for a mention / hashtag / bot command link.
+ 	const auto infoClickFilter = [=,
+@@ -2006,8 +2017,9 @@ BlockPart DetailsFiller::makeInfo() {
+ 	};
+ }
+ 
+-BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
+-	const auto parent = _blocks.layout();
++object_ptr<Ui::SlideWrap<Ui::VerticalLayout>> DetailsFiller::makePersonalChannel(
++		not_null<Ui::VerticalLayout*> parent,
++		not_null<UserData*> user) {
+ 	auto result = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+ 		parent,
+ 		object_ptr<Ui::VerticalLayout>(parent));
+@@ -2344,11 +2356,7 @@ BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
+ 		}, messageChannelWrap->lifetime());
+ 	}
+ 
+-	const auto raw = result.data();
+-	return BlockPart{
+-		.widget = std::move(result),
+-		.shown = raw->toggledValue(),
+-	};
++	return result;
+ }
+ 
+ void DetailsFiller::addMainApp(not_null<UserData*> user) {
+@@ -2903,8 +2911,12 @@ void DetailsFiller::buildBlocks() {
+ 	Expects(!_topic || !_topic->creating());
+ 
+ 	if (const auto user = _sublist ? nullptr : _peer->asUser()) {
+-		_blocks.add(makePersonalChannel(user));
+-		_blocks.addSeparator();
++		if (!user->isSelf() || !::Entiny::Config::ProfileInfoOrder.current()) {
++			auto channel = makePersonalChannel(_blocks.layout(), user);
++			auto shown = channel->toggledValue();
++			_blocks.add(std::move(channel), std::move(shown));
++			_blocks.addSeparator();
++		}
+ 	}
+ 	if (Data::PeerLinkedCommunityId(_peer)) {
+ 		_blocks.add(makeCommunityLink(_peer));
