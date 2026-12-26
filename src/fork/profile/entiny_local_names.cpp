@@ -84,7 +84,7 @@ struct Store final {
 };
 
 const Entry *Find(const PeerData &peer) {
-	if (!Config::LocalNames.current()) {
+	if (!Config::LocalNames.current() || !peer.session().entinyReady()) {
 		return nullptr;
 	}
 	const auto &entries = Vault::ForSession<Store>(&peer.session()).entries;

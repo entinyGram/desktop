@@ -1,0 +1,694 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:05:50 +0200
+Subject: keep extra pinned chats on this device and let them be reordered within each list.
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/lang.strings         |  2 +
+ Telegram/SourceFiles/data/data_folder.cpp     |  2 +-
+ Telegram/SourceFiles/data/data_session.cpp    |  2 +
+ .../SourceFiles/dialogs/dialogs_entry.cpp     | 26 +++++++++-
+ Telegram/SourceFiles/dialogs/dialogs_entry.h  |  4 +-
+ .../dialogs/dialogs_indexed_list.cpp          | 12 ++++-
+ .../dialogs/dialogs_indexed_list.h            |  2 +-
+ .../dialogs/dialogs_inner_widget.cpp          | 51 ++++++++++++++++---
+ .../dialogs/dialogs_inner_widget.h            |  4 ++
+ .../dialogs_inner_widget_accessibility.cpp    |  4 +-
+ Telegram/SourceFiles/dialogs/dialogs_list.cpp |  2 +-
+ .../dialogs/dialogs_quick_action.cpp          |  4 +-
+ .../SourceFiles/dialogs/dialogs_widget.cpp    |  8 +--
+ .../SourceFiles/dialogs/ui/dialogs_layout.cpp | 10 ++--
+ Telegram/SourceFiles/history/history.cpp      |  5 ++
+ Telegram/SourceFiles/main/main_account.cpp    |  2 +
+ .../SourceFiles/window/window_peer_menu.cpp   | 36 ++++++++++---
+ 18 files changed, 145 insertions(+), 33 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1066,6 +1066,8 @@ PRIVATE
+     entiny/chats/entiny_mention_separator.h
+     entiny/chats/entiny_side_button.cpp
+     entiny/chats/entiny_side_button.h
++    entiny/chats/entiny_local_pins.cpp
++    entiny/chats/entiny_local_pins.h
+     entiny/chats/entiny_unread_sort.cpp
+     entiny/chats/entiny_unread_sort.h
+     entiny/premium/entiny_local_premium.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -498,6 +498,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_local_custom_emoji" = "Local Custom Emoji";
+ "lng_entiny_local_custom_emoji_info" = "Sends Premium emoji as hidden links so other clients can still show them. Pair with Local Telegram Premium.";
+ "lng_entiny_mention_separator_bots" = "Apply separator to bots";
++"lng_entiny_unlimited_pinned_chats" = "Unlimited pinned chats";
+ "lng_entiny_unread_chats_first" = "Unread chats first";
+ "lng_entiny_unread_chats_alphabetical" = "Unread chats A–Z";
+ "lng_entiny_unread_chats_alphabetical_info" = "Sort unread chats by name, read ones keep the usual order";
+@@ -10213,6 +10214,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_typing_status_spoof" = "Lets you pick a temporary typing, recording or upload status from the chat menu until switched off.";
+ "lng_entiny_desc_unlimited_favorite_stickers" = "Removes the local cap on favorite stickers and GIFs; extra items stay on this device.";
+ "lng_entiny_desc_unlimited_message_width" = "Lets plain text message bubbles expand wider on large windows.";
++"lng_entiny_desc_unlimited_pinned_chats" = "Pin more chats than Telegram allows. Extra pins stay on this device.";
+ "lng_entiny_desc_unlimited_recent_stickers" = "Shows all recent stickers returned by Telegram instead of capping the list.";
+ "lng_entiny_desc_unread_chats_alphabetical" = "Sort unread chats by name while read chats keep the usual order.";
+ "lng_entiny_desc_unread_chats_first" = "Keeps all unread chats above read chats, including muted ones.";
+diff --git a/Telegram/SourceFiles/data/data_folder.cpp b/Telegram/SourceFiles/data/data_folder.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_folder.cpp
++++ b/Telegram/SourceFiles/data/data_folder.cpp
+@@ -217,7 +217,7 @@ void Folder::reorderLastHistories() {
+ 		if (size(_lastHistories) > kShowChatNamesCount) {
+ 			_lastHistories.pop_back();
+ 		}
+-		if (!history->isPinnedDialog(FilterId())
++		if (!history->entinyIsVisuallyPinned(FilterId())
+ 			&& ++nonPinnedChecked >= kShowChatNamesCount) {
+ 			break;
+ 		}
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_session.h"
++#include "entiny/chats/entiny_local_pins.h"
+ #include "entiny/chats/entiny_message_details.h"
+ 
+ #include "entiny/config/entiny_config.h"
+@@ -1837,6 +1838,7 @@ History *Session::historyLoaded(const PeerData *peer) {
+ }
+ 
+ void Session::deleteConversationLocally(not_null<PeerData*> peer) {
++	::Entiny::LocalPins::ForgetChat(_session, peer->id);
+ 	Tgw::DeleteChatStorage(_session, peer->id);
+ 	const auto markLeft = [&] {
+ 		if (const auto channel = peer->asMegagroup()) {
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_entry.cpp b/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_entry.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/dialogs_entry.h"
++#include "entiny/chats/entiny_local_pins.h"
+ 
+ #include "dialogs/dialogs_key.h"
+ #include "dialogs/dialogs_indexed_list.h"
+@@ -191,6 +192,22 @@ void Entry::pinnedIndexChanged(FilterId filterId, int was, int now) {
+ 	}
+ }
+ 
++bool Entry::entinyIsVisuallyPinned(FilterId filterId) const {
++	return isPinnedDialog(filterId)
++		|| ::Entiny::LocalPins::Rank(asHistory(), filterId);
++}
++
++void Entry::entinyRefreshLocalPin(bool changed) {
++	if (session().supportMode()) {
++		_sortKeyInChatList = 0;
++	}
++	updateChatListSortPosition();
++	updateChatListEntry();
++	if (changed) {
++		changedChatListPinHook();
++	}
++}
++
+ void Entry::cachePinnedIndex(FilterId filterId, int index) {
+ 	const auto i = _pinnedIndex.find(filterId);
+ 	const auto was = (i != end(_pinnedIndex)) ? i->second : 0;
+@@ -204,6 +221,9 @@ void Entry::cachePinnedIndex(FilterId filterId, int index) {
+ 	} else {
+ 		i->second = index;
+ 	}
++	if (index && asHistory()) {
++		::Entiny::LocalPins::Remove(asHistory(), filterId);
++	}
+ 	pinnedIndexChanged(filterId, was, index);
+ }
+ 
+@@ -257,7 +277,11 @@ int Entry::lookupPinnedIndex(FilterId filterId) const {
+ 
+ uint64 Entry::computeSortPosition(FilterId filterId) const {
+ 	const auto index = lookupPinnedIndex(filterId);
+-	return index ? PinnedDialogPos(index) : _sortKeyByDate;
++	if (index) {
++		return PinnedDialogPos(index);
++	}
++	const auto rank = ::Entiny::LocalPins::Rank(asHistory(), filterId);
++	return rank ? 0xFFFFFFFD00000000ULL + rank : _sortKeyByDate;
+ }
+ 
+ bool Entry::hasUnreadUnmutedForSort() const {
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_entry.h b/Telegram/SourceFiles/dialogs/dialogs_entry.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_entry.h
++++ b/Telegram/SourceFiles/dialogs/dialogs_entry.h
+@@ -125,6 +125,8 @@ public:
+ 	[[nodiscard]] bool isPinnedDialog(FilterId filterId) const {
+ 		return lookupPinnedIndex(filterId) != 0;
+ 	}
++	[[nodiscard]] bool entinyIsVisuallyPinned(FilterId filterId) const;
++	void entinyRefreshLocalPin(bool changed);
+ 	void cachePinnedIndex(FilterId filterId, int index);
+ 	[[nodiscard]] uint64 sortKeyInChatList(FilterId filterId) const {
+ 		return filterId
+@@ -134,7 +136,7 @@ public:
+ 	[[nodiscard]] bool entinySortUnreadByName(FilterId filterId) const {
+ 		return _entinySortUnreadByName
+ 			&& !fixedOnTopIndex()
+-			&& !isPinnedDialog(filterId);
++			&& !entinyIsVisuallyPinned(filterId);
+ 	}
+ 	void updateChatListSortPosition();
+ 	void setChatListTimeId(TimeId date);
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_indexed_list.cpp b/Telegram/SourceFiles/dialogs/dialogs_indexed_list.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_indexed_list.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_indexed_list.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/dialogs_indexed_list.h"
++#include "entiny/chats/entiny_local_pins.h"
+ 
+ #include "main/main_session.h"
+ #include "data/data_session.h"
+@@ -72,7 +73,7 @@ void IndexedList::moveToTop(Key key) {
+ 	}
+ }
+ 
+-void IndexedList::movePinned(Row *row, int deltaSign) {
++bool IndexedList::movePinned(Row *row, int deltaSign) {
+ 	auto swapPinnedIndexWith = find(row);
+ 	Assert(swapPinnedIndexWith != cend());
+ 	if (deltaSign > 0) {
+@@ -81,10 +82,17 @@ void IndexedList::movePinned(Row *row, int deltaSign) {
+ 		Assert(swapPinnedIndexWith != cbegin());
+ 		--swapPinnedIndexWith;
+ 	}
++	const auto other = *swapPinnedIndexWith;
++	if (!row->entry()->isPinnedDialog(_filterId)
++		|| !other->entry()->isPinnedDialog(_filterId)) {
++		return row->history() && other->history()
++			&& ::Entiny::LocalPins::Swap(row->history(), other->history(), _filterId);
++	}
+ 	row->key().entry()->owner().reorderTwoPinnedChats(
+ 		_filterId,
+ 		row->key(),
+-		(*swapPinnedIndexWith)->key());
++		other->key());
++	return true;
+ }
+ 
+ void IndexedList::peerNameChanged(
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_indexed_list.h b/Telegram/SourceFiles/dialogs/dialogs_indexed_list.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_indexed_list.h
++++ b/Telegram/SourceFiles/dialogs/dialogs_indexed_list.h
+@@ -28,7 +28,7 @@ public:
+ 	bool updateHeights(float64 narrowRatio);
+ 
+ 	// row must belong to this indexed list all().
+-	void movePinned(Row *row, int deltaSign);
++	[[nodiscard]] bool movePinned(Row *row, int deltaSign);
+ 
+ 	// For sortMode != SortMode::Date && != Complex
+ 	void peerNameChanged(
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+@@ -159,7 +159,7 @@ constexpr auto kPreviewPostsLimit = 3;
+ 	for (const auto &row : *list) {
+ 		if (row->entry()->fixedOnTopIndex()) {
+ 			continue;
+-		} else if (!row->entry()->isPinnedDialog(filterId)) {
++		} else if (!row->entry()->entinyIsVisuallyPinned(filterId)) {
+ 			break;
+ 		}
+ 		++result;
+@@ -837,6 +837,10 @@ int InnerWidget::dialogsOffset() const {
+ 			: 0);
+ }
+ 
++int InnerWidget::entinyVisiblePinCount() const {
++	return Dialogs::PinnedDialogsCount(_filterId, _shownList);
++}
++
+ int InnerWidget::fixedOnTopCount() const {
+ 	auto result = 0;
+ 	for (const auto &row : *_shownList) {
+@@ -2253,7 +2257,7 @@ void InnerWidget::mouseMoveEvent(QMouseEvent *e) {
+ 		const auto local = e->pos();
+ 		const auto outside = _dragging ? false : true;
+ 		const auto delta = local - _dragStart;
+-		const auto thresholdY = _pressed->entry()->isPinnedDialog(_filterId)
++		const auto thresholdY = _pressed->entry()->entinyIsVisuallyPinned(_filterId)
+ 			? kStartDragToFilterThresholdY
+ 			: kStartDragToFilterThresholdX;
+ 		const auto distanceExceeded = std::abs(delta.x())
+@@ -2787,7 +2791,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+ 	ClickHandler::pressed();
+ 	if (anim::Disabled()
+ 		&& !_chatPreviewScheduled
+-		&& (!_pressed || !_pressed->entry()->isPinnedDialog(_filterId))) {
++		&& (!_pressed || !_pressed->entry()->entinyIsVisuallyPinned(_filterId))) {
+ 		mousePressReleased(e->globalPos(), e->button(), e->modifiers());
+ 	}
+ }
+@@ -2928,6 +2932,14 @@ void InnerWidget::startReorderPinned(QPoint localPosition) {
+ 	Expects(_dragging != nullptr);
+ 
+ 	cancelChatPreview();
++	_entinyExpectedOrder.reset();
++	_entinyLocalDrag = false;
++	_entinyServerMoved = false;
++	if (!_openedForum && !_savedSublists
++		&& ::Entiny::Config::UnlimitedPinnedChats.current()) {
++		_entinyExpectedOrder = pinnedChatsOrder();
++		_entinyLocalDrag = !_dragging->entry()->isPinnedDialog(_filterId);
++	}
+ 	if (updateReorderIndexGetCount() < 2) {
+ 		_dragging = nullptr;
+ 	} else {
+@@ -2943,14 +2955,14 @@ void InnerWidget::startReorderPinned(QPoint localPosition) {
+ }
+ 
+ int InnerWidget::countPinnedIndex(Row *ofRow) {
+-	if (!ofRow || !ofRow->entry()->isPinnedDialog(_filterId)) {
++	if (!ofRow || !ofRow->entry()->entinyIsVisuallyPinned(_filterId)) {
+ 		return -1;
+ 	}
+ 	auto result = 0;
+ 	for (const auto &row : *_shownList) {
+ 		if (row->entry()->fixedOnTopIndex()) {
+ 			continue;
+-		} else if (!row->entry()->isPinnedDialog(_filterId)) {
++		} else if (!row->entry()->entinyIsVisuallyPinned(_filterId)) {
+ 			break;
+ 		} else if (row == ofRow) {
+ 			return result;
+@@ -2961,6 +2973,12 @@ int InnerWidget::countPinnedIndex(Row *ofRow) {
+ }
+ 
+ void InnerWidget::savePinnedOrder() {
++	if (_entinyExpectedOrder
++		&& (_entinyLocalDrag
++			|| !_entinyServerMoved
++			|| *_entinyExpectedOrder != pinnedChatsOrder())) {
++		return;
++	}
+ 	if (_savedSublists && _savedSublists->parentChat()) {
+ 		return;
+ 	}
+@@ -2988,6 +3006,7 @@ void InnerWidget::finishReorderPinned() {
+ 	auto wasDragging = (_dragging != nullptr);
+ 	if (wasDragging) {
+ 		savePinnedOrder();
++		_entinyExpectedOrder.reset();
+ 		_dragging = nullptr;
+ 		_touchDragStartGlobal = {};
+ 		_qdragging = nullptr;
+@@ -3025,6 +3044,13 @@ void InnerWidget::stopReorderPinned() {
+ }
+ 
+ int InnerWidget::updateReorderIndexGetCount() {
++	if (_dragging && _entinyExpectedOrder
++		&& (*_entinyExpectedOrder != pinnedChatsOrder()
++			|| _entinyLocalDrag == _dragging->entry()->isPinnedDialog(_filterId))) {
++		_entinyServerMoved = false;
++		finishReorderPinned();
++		return 0;
++	}
+ 	auto index = countPinnedIndex(_dragging);
+ 	if (index < 0) {
+ 		finishReorderPinned();
+@@ -3073,9 +3099,11 @@ bool InnerWidget::updateReorderPinned(QPoint localPosition) {
+ 			if (delta < crossThreshold(height)) {
+ 				break;
+ 			}
++			if (!_shownList->movePinned(_dragging, -1)) {
++				break;
++			}
+ 			delta -= height;
+ 			--shift;
+-			_shownList->movePinned(_dragging, -1);
+ 			std::swap(_pinnedRows[from], _pinnedRows[from - 1]);
+ 			_pinnedRows[from].yadd = anim::value(
+ 				_pinnedRows[from].yadd.current() - draggingHeight,
+@@ -3092,9 +3120,11 @@ bool InnerWidget::updateReorderPinned(QPoint localPosition) {
+ 			if (delta < crossThreshold(height)) {
+ 				break;
+ 			}
++			if (!_shownList->movePinned(_dragging, 1)) {
++				break;
++			}
+ 			delta -= height;
+ 			++shift;
+-			_shownList->movePinned(_dragging, 1);
+ 			std::swap(_pinnedRows[from], _pinnedRows[from + 1]);
+ 			_pinnedRows[from].yadd = anim::value(
+ 				_pinnedRows[from].yadd.current() + draggingHeight,
+@@ -3104,6 +3134,10 @@ bool InnerWidget::updateReorderPinned(QPoint localPosition) {
+ 		}
+ 	}
+ 	if (shift) {
++		if (_entinyExpectedOrder && !_entinyLocalDrag) {
++			_entinyServerMoved = true;
++			_entinyExpectedOrder = pinnedChatsOrder();
++		}
+ 		_draggingIndex += shift;
+ 		_aboveIndex = _draggingIndex;
+ 		_dragStart.setY(_dragStart.y() + shiftHeight);
+@@ -3127,7 +3161,8 @@ bool InnerWidget::updateReorderPinned(QPoint localPosition) {
+ 			&& (_savedSublists
+ 				|| _openedFolder
+ 				|| _openedForum
+-				|| _filterId)) {
++				|| _filterId
++				|| _entinyLocalDrag)) {
+ 			return localPosition.y() - _visibleBottom;
+ 		}
+ 		return 0;
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.h b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.h
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.h
+@@ -150,6 +150,7 @@ public:
+ 	void peerSearchReceived(Api::PeerSearchResult result);
+ 
+ 	[[nodiscard]] FilterId filterId() const;
++	[[nodiscard]] int entinyVisiblePinCount() const;
+ 	void switchToFilter(FilterId filterId);
+ 
+ 	void clearSelection();
+@@ -706,6 +707,9 @@ private:
+ 	std::vector<PinnedRow> _pinnedRows;
+ 	Ui::Animations::Basic _pinnedShiftAnimation;
+ 	base::flat_set<Key> _pinnedOnDragStart;
++	std::optional<std::vector<Key>> _entinyExpectedOrder;
++	bool _entinyLocalDrag = false;
++	bool _entinyServerMoved = false;
+ 
+ 	mutable const Row *_activeSubItemsRow = nullptr;
+ 	mutable std::vector<SubItem> _activeSubItems;
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget_accessibility.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget_accessibility.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget_accessibility.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget_accessibility.cpp
+@@ -225,7 +225,7 @@ QString RowAccessibilityName(
+ 		parts << tr::lng_notification_exceptions_muted(tr::now);
+ 	}
+ 
+-	if (row->entry()->isPinnedDialog(filterId)) {
++	if (row->entry()->entinyIsVisuallyPinned(filterId)) {
+ 		parts << tr::lng_sr_chat_pinned(tr::now);
+ 	}
+ 
+@@ -381,7 +381,7 @@ QString SubItemValue(
+ 		}
+ 		return {};
+ 	case SubItem::Pinned:
+-		if (row->entry()->isPinnedDialog(filterId)) {
++		if (row->entry()->entinyIsVisuallyPinned(filterId)) {
+ 			return tr::lng_sr_chat_pinned(tr::now);
+ 		}
+ 		return {};
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_list.cpp b/Telegram/SourceFiles/dialogs/dialogs_list.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_list.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_list.cpp
+@@ -89,7 +89,7 @@ void List::adjustByDate(not_null<Row*> row) {
+ 	if (_frozen) {
+ 		const auto canAdjustWhileFrozen = _pendingAdjust.empty()
+ 			&& (row->entry()->fixedOnTopIndex()
+-				|| row->entry()->isPinnedDialog(_filterId));
++				|| row->entry()->entinyIsVisuallyPinned(_filterId));
+ 		if (!canAdjustWhileFrozen) {
+ 			_pendingAdjust.emplace(row);
+ 			return;
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_quick_action.cpp b/Telegram/SourceFiles/dialogs/dialogs_quick_action.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_quick_action.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_quick_action.cpp
+@@ -114,7 +114,7 @@ void PerformQuickDialogAction(
+ 		});
+ 	} else if (action == Dialogs::Ui::QuickDialogAction::Pin) {
+ 		const auto entry = (Dialogs::Entry*)(history);
+-		const auto isPinned = entry->isPinnedDialog(filterId);
++		const auto isPinned = entry->entinyIsVisuallyPinned(filterId);
+ 		const auto onToggled = isPinned
+ 			? Fn<void()>(nullptr)
+ 			: [=] {
+@@ -206,7 +206,7 @@ Ui::QuickDialogActionLabel ResolveQuickDialogLabel(
+ 			: Ui::QuickDialogActionLabel::Mute;
+ 	} else if (action == Dialogs::Ui::QuickDialogAction::Pin) {
+ 		const auto entry = (Dialogs::Entry*)(history);
+-		return entry->isPinnedDialog(filterId)
++		return entry->entinyIsVisuallyPinned(filterId)
+ 			? Ui::QuickDialogActionLabel::Unpin
+ 			: Ui::QuickDialogActionLabel::Pin;
+ 	} else if (action == Dialogs::Ui::QuickDialogAction::Read) {
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -318,10 +318,10 @@ Widget::Widget(
+ 			return (update.history == _openedForum->history());
+ 		} else if (_openedFolder) {
+ 			return (update.history->folder() == _openedFolder)
+-				&& !update.history->isPinnedDialog(FilterId());
++				&& !update.history->entinyIsVisuallyPinned(FilterId());
+ 		} else {
+ 			return !update.history->folder()
+-				&& !update.history->isPinnedDialog(
++				&& !update.history->entinyIsVisuallyPinned(
+ 					controller->activeChatsFilterCurrent());
+ 		}
+ 	}) | rpl::on_next([=](const Data::HistoryUpdate &update) {
+@@ -2695,7 +2695,9 @@ void Widget::jumpToTop(bool belowPinned) {
+ 				? session().data().chatsFilters().chatsList(
+ 					controller()->activeChatsFilterCurrent())
+ 				: session().data().chatsList(_openedFolder);
+-			const auto count = int(list->pinned()->order().size());
++			const auto count = ::Entiny::Config::UnlimitedPinnedChats.current()
++				? _inner->entinyVisiblePinCount()
++				: int(list->pinned()->order().size());
+ 			const auto row = _inner->st()->height;
+ 			const auto min = (row * (count * 2 + 1) - _scroll->height()) / 2;
+ 			if (_scroll->scrollTop() <= min) {
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
+@@ -657,7 +657,7 @@ void PaintRow(
+ 		// Unlike the Archive folder (fixed on top), a collapsed community is
+ 		// a movable pinned entry, so it shows the pinned icon when pinned and
+ 		// without an unread counter, exactly like an ordinary chat.
+-		const auto displayPinnedIcon = entry->isPinnedDialog(context.filter)
++		const auto displayPinnedIcon = entry->entinyIsVisuallyPinned(context.filter)
+ 			&& (context.filter || !entry->fixedOnTopIndex());
+ 		const auto availableWidth = PaintWideCounter(
+ 			p,
+@@ -705,7 +705,7 @@ void PaintRow(
+ 		auto availableWidth = namewidth;
+ 		if (const auto used = PaintRightButton(p, context)) {
+ 			availableWidth -= used;
+-		} else if (entry->isPinnedDialog(context.filter)
++		} else if (entry->entinyIsVisuallyPinned(context.filter)
+ 			&& (context.filter || !entry->fixedOnTopIndex())) {
+ 			auto &icon = ThreeStateIcon(
+ 				st::dialogsPinnedIcon,
+@@ -807,7 +807,7 @@ void PaintRow(
+ 		auto availableWidth = namewidth;
+ 		if (const auto used = PaintRightButton(p, context)) {
+ 			availableWidth -= used;
+-		} else if (entry->isPinnedDialog(context.filter)
++		} else if (entry->entinyIsVisuallyPinned(context.filter)
+ 			&& (context.filter || !entry->fixedOnTopIndex())) {
+ 			auto &icon = ThreeStateIcon(
+ 				st::dialogsPinnedIcon,
+@@ -851,7 +851,7 @@ void PaintRow(
+ 		if (hintDateShown) {
+ 			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);
+ 		}
+-		if (entry->isPinnedDialog(context.filter)
++		if (entry->entinyIsVisuallyPinned(context.filter)
+ 			&& (context.filter || !entry->fixedOnTopIndex())) {
+ 			auto &icon = ThreeStateIcon(
+ 				st::dialogsPinnedIcon,
+@@ -1208,7 +1208,7 @@ void RowPainter::Paint(
+ 		return std::max({ itemDate, draftDate, hintDate });
+ 	}();
+ 	const auto displayPinnedIcon = badgesState.empty()
+-		&& entry->isPinnedDialog(context.filter)
++		&& entry->entinyIsVisuallyPinned(context.filter)
+ 		&& (context.filter || !entry->fixedOnTopIndex());
+ 
+ 	const auto from = history
+diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history.cpp
++++ b/Telegram/SourceFiles/history/history.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history.h"
++#include "entiny/chats/entiny_local_pins.h"
+ 
+ #include "history/view/history_view_element.h"
+ #include "history/view/history_view_item_preview.h"
+@@ -2546,6 +2547,7 @@ void History::setFolderPointer(Data::Folder *folder) {
+ 	}
+ 	const auto was = _folder.value_or(nullptr);
+ 	_folder = folder;
++	const auto wasLocal = ::Entiny::LocalPins::FolderChanged(this);
+ 	if (was) {
+ 		was->unregisterOne(this);
+ 	}
+@@ -2555,6 +2557,9 @@ void History::setFolderPointer(Data::Folder *folder) {
+ 		owner().chatsFilters().refreshHistory(this);
+ 		updateChatListEntry();
+ 
++		if (wasLocal) {
++			entinyRefreshLocalPin(true);
++		}
+ 		owner().chatsListChanged(was);
+ 		owner().chatsListChanged(folder);
+ 	} else if (!wasKnown) {
+diff --git a/Telegram/SourceFiles/main/main_account.cpp b/Telegram/SourceFiles/main/main_account.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_account.cpp
++++ b/Telegram/SourceFiles/main/main_account.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "main/main_account.h"
++#include "entiny/chats/entiny_local_pins.h"
+ 
+ #include "base/platform/base_platform_info.h"
+ #include "core/application.h"
+@@ -197,6 +198,7 @@ void Account::createSession(
+ 	if (!serialized.isEmpty()) {
+ 		local().readSelf(_session.get(), serialized, streamVersion);
+ 	}
++	::Entiny::LocalPins::Start(_session.get());
+ 	_sessionValue = _session.get();
+ 
+ 	Ensures(_session != nullptr);
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/window_peer_menu.h"
++#include "entiny/chats/entiny_local_pins.h"
+ #include "entiny/profile/entiny_contact_presence.h"
+ #include "entiny/chats/entiny_text_cleaner.h"
+ 
+@@ -408,7 +409,8 @@ void AddChatMembers(
+ 
+ bool PinnedLimitReached(
+ 		not_null<Window::SessionController*> controller,
+-		not_null<Dialogs::Entry*> entry) {
++		not_null<Dialogs::Entry*> entry,
++		Fn<void()> &onToggled) {
+ 	const auto owner = &entry->owner();
+ 	if (owner->pinnedCanPin(entry)) {
+ 		return false;
+@@ -429,6 +431,11 @@ bool PinnedLimitReached(
+ 		owner->setChatPinned(wasted, FilterId(), false);
+ 		owner->setChatPinned(history, FilterId(), true);
+ 		history->session().api().savePinnedOrder(folder);
++	} else if (::Entiny::LocalPins::Add(history, 0)) {
++		controller->content()->dialogsToUp();
++		if (onToggled) {
++			onToggled();
++		}
+ 	} else if (folder) {
+ 		controller->show(Box(FolderPinsLimitBox, &history->session()));
+ 	} else {
+@@ -440,11 +447,19 @@ bool PinnedLimitReached(
+ bool PinnedLimitReached(
+ 		not_null<Window::SessionController*> controller,
+ 		not_null<History*> history,
+-		FilterId filterId) {
++		FilterId filterId,
++		Fn<void()> &onToggled) {
+ 	const auto owner = &history->owner();
+ 	if (owner->pinnedCanPin(filterId, history)) {
+ 		return false;
+ 	}
++	if (::Entiny::LocalPins::Add(history, filterId)) {
++		controller->content()->dialogsToUp();
++		if (onToggled) {
++			onToggled();
++		}
++		return true;
++	}
+ 	controller->show(
+ 		Box(FilterPinsLimitBox, &history->session(), filterId));
+ 	return true;
+@@ -459,7 +474,7 @@ void TogglePinnedThread(
+ 	}
+ 	const auto owner = &entry->owner();
+ 	const auto isPinned = !entry->isPinnedDialog(FilterId());
+-	if (isPinned && PinnedLimitReached(controller, entry)) {
++	if (isPinned && PinnedLimitReached(controller, entry, onToggled)) {
+ 		return;
+ 	}
+ 
+@@ -586,7 +601,7 @@ void Filler::addTogglePin() {
+ 		return;
+ 	}
+ 	const auto pinText = [=] {
+-		return entry->isPinnedDialog(filterId)
++		return entry->entinyIsVisuallyPinned(filterId)
+ 			? tr::lng_context_unpin_from_top(tr::now)
+ 			: tr::lng_context_pin_to_top(tr::now);
+ 	};
+@@ -599,7 +614,7 @@ void Filler::addTogglePin() {
+ 	_addAction(
+ 		pinText(),
+ 		pinToggle,
+-		(entry->isPinnedDialog(filterId)
++		(entry->entinyIsVisuallyPinned(filterId)
+ 			? &st::menuIconUnpin
+ 			: &st::menuIconPin));
+ }
+@@ -4838,6 +4853,15 @@ void TogglePinnedThread(
+ 		not_null<Dialogs::Entry*> entry,
+ 		FilterId filterId,
+ 		Fn<void()> onToggled) {
++	if (const auto history = entry->asHistory()
++		; ::Entiny::LocalPins::Rank(history, filterId)) {
++		::Entiny::LocalPins::Remove(history, filterId);
++		history->entinyRefreshLocalPin(true);
++		if (onToggled) {
++			onToggled();
++		}
++		return;
++	}
+ 	if (!filterId) {
+ 		return TogglePinnedThread(controller, entry, onToggled);
+ 	}
+@@ -4857,7 +4881,7 @@ void TogglePinnedThread(
+ 	}
+ 
+ 	const auto isPinned = !history->isPinnedDialog(filterId);
+-	if (isPinned && PinnedLimitReached(controller, history, filterId)) {
++	if (isPinned && PinnedLimitReached(controller, history, filterId, onToggled)) {
+ 		return;
+ 	}
+ 

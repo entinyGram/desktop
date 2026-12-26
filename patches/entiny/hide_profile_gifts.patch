@@ -20,7 +20,7 @@ index 0000000..0000000 100644
 --- a/Telegram/Resources/langs/lang.strings
 +++ b/Telegram/Resources/langs/lang.strings
 @@ -467,6 +467,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- "lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
+ "lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat and stories";
  "lng_entiny_hide_business_bot" = "Business bot panel";
  "lng_entiny_hide_call_rating" = "Call rating prompt";
 +"lng_entiny_hide_gift_entries" = "Gift buttons in profiles and menus";

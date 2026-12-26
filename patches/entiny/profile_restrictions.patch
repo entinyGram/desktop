@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:24 +0200
+Subject: show messaging, call and read time restrictions in user profiles.
+
+---
+ Telegram/CMakeLists.txt                                  | 2 ++
+ Telegram/Resources/langs/lang.strings                    | 9 +++++++++
+ .../SourceFiles/info/profile/info_profile_actions.cpp    | 9 +++++++++
+ 3 files changed, 20 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1082,6 +1082,8 @@ PRIVATE
+     entiny/profile/entiny_local_names.h
+     entiny/profile/entiny_phone_country.h
+     entiny/profile/entiny_member_messages.h
++    entiny/profile/entiny_profile_restrictions.cpp
++    entiny/profile/entiny_profile_restrictions.h
+     entiny/profile/entiny_contact_changes.cpp
+     entiny/profile/entiny_contact_changes.h
+     entiny/profile/entiny_contact_presence.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -687,6 +687,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_regex_rule_limit" = "This list already has the maximum number of rules";
+ "lng_entiny_member_messages" = "View messages";
+ "lng_entiny_member_messages_menu" = "View messages in the member menu";
++"lng_entiny_profile_restrictions" = "Restrictions";
++"lng_entiny_profile_restrictions_setting" = "Show restrictions in profiles";
++"lng_entiny_restriction_no_voice" = "No voice messages";
++"lng_entiny_restriction_no_calls" = "No calls";
++"lng_entiny_restriction_premium" = "Premium needed to write";
++"lng_entiny_restriction_paid#one" = "Paid messages: {count} Star";
++"lng_entiny_restriction_paid#other" = "Paid messages: {count} Stars";
++"lng_entiny_restriction_read_time" = "Read time hidden";
+ "lng_entiny_zalgo_filter" = "Zalgo filter";
+ "lng_entiny_side_button_action" = "Share button action";
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+@@ -10190,6 +10198,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_phone_country" = "Displays the country name under visible phone numbers when Telegram's data identifies it.";
+ "lng_entiny_desc_pinned_return" = "After jumping to a pinned message, the down button returns you to where you were reading.";
+ "lng_entiny_desc_profile_info_order" = "Reorder or hide phone, bio, username and other info rows on your own profile.";
++"lng_entiny_desc_profile_restrictions" = "Shows a profile row when voice messages or calls are blocked, writing needs Premium or Stars, or read time is hidden.";
+ "lng_entiny_desc_protected_copy" = "Allow copying text and saving media in chats where saving content is restricted.";
+ "lng_entiny_desc_protected_forward" = "Forward text from protected chats as a new message to another chat.";
+ "lng_entiny_desc_protected_screenshots" = "Allow taking screenshots while viewing protected media in the media viewer.";
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -58,6 +58,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/datacenter/entiny_datacenter.h"
+ #include "entiny/profile/entiny_linked_channel.h"
+ #include "entiny/profile/entiny_phone_country.h"
++#include "entiny/profile/entiny_profile_restrictions.h"
+ #include "entiny/registration/entiny_registration.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -1868,6 +1869,14 @@ BlockPart DetailsFiller::makeInfo() {
+ 		fitLabelToButton(qrButton, usernameLine.subtext, rightSkip);
+ 		qrButton->setClickedCallback(showQr);
+ 
++		addInfoOneLine(
++			tr::lng_entiny_profile_restrictions(),
++			::Entiny::ProfileRestrictions::Value(user),
++			QString(),
++			st::infoProfileLabeledPadding,
++			st::defaultPopupMenu,
++			QString());
++
+ 		if (!user->isBot()) {
+ 			if (!reorderOwn || ::Entiny::MenuOrder::OwnProfileRowShown(
+ 					&user->session(), u"birthday"_q)) {

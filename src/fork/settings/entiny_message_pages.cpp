@@ -126,6 +126,16 @@ void BuildMessageTextSize(SectionBuilder &builder) {
 } // namespace
 
 void BuildChats(SectionBuilder &builder) {
+	AddEntinyToggle(
+		builder,
+		u"entiny/keep-reply-position"_q,
+		tr::lng_entiny_keep_reply_position(),
+		Config::KeepReplyPosition);
+	AddEntinyToggle(
+		builder,
+		u"entiny/markdown-links"_q,
+		tr::lng_entiny_markdown_links(),
+		Config::MarkdownLinks);
 	AddEntinyToggle(builder, u"entiny/merge-messages"_q, tr::lng_entiny_merge_messages(), ::Entiny::Config::MergeMessages);
 	AddEntinyToggle(
 		builder,
@@ -212,6 +222,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/confirm-voice"_q,
 		tr::lng_entiny_confirm_voice(),
 		Config::ConfirmSendVoice);
+	AddEntinyToggle(
+		builder,
+		u"entiny/confirm-bot-commands"_q,
+		tr::lng_entiny_confirm_bot_commands(),
+		Config::ConfirmBotCommands);
 	builder.addSkip();
 	builder.addDivider();
 	builder.addSkip();
@@ -265,6 +280,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/no-forward-selection-cap"_q,
 		tr::lng_entiny_no_forward_selection_cap(),
 		Config::NoForwardSelectionCap);
+	AddEntinyToggle(
+		builder,
+		u"entiny/shared-media-range"_q,
+		tr::lng_entiny_shared_media_range(),
+		Config::SharedMediaRange);
 	builder.addButton({
 		.id = u"entiny/side-button-action"_q,
 		.title = tr::lng_entiny_side_button_action(),
@@ -366,6 +386,11 @@ void BuildChats(SectionBuilder &builder) {
 		u"entiny/chats-skip-confirm"_q,
 		tr::lng_entiny_chats_skip_confirm(),
 		Config::SkipLinkConfirm);
+	AddEntinyToggle(
+		builder,
+		u"entiny/warn-link-mismatch"_q,
+		tr::lng_entiny_warn_link_mismatch(),
+		Config::WarnLinkMismatch);
 	builder.addDividerText(tr::lng_entiny_chats_about());
 	builder.addSkip();
 	builder.addDivider();
@@ -431,6 +456,11 @@ void BuildRegex(SectionBuilder &builder) {
 		u"entiny/regex-clean"_q,
 		tr::lng_entiny_regex_clean(),
 		Config::RegexClean);
+	AddEntinyToggle(
+		builder,
+		u"entiny/member-messages"_q,
+		tr::lng_entiny_member_messages_menu(),
+		Config::MemberMessages);
 	builder.addButton({
 		.id = u"entiny/regex-clean-patterns"_q,
 		.title = tr::lng_entiny_regex_pattern(),

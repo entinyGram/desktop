@@ -4,9 +4,11 @@
 #include "core/application.h"
 #include "data/data_groups.h"
 #include "data/data_media_types.h"
+#include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_thread.h"
 #include "entiny/config/entiny_config.h"
+#include "entiny/deleted/entiny_archive_rules.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_helpers.h"
@@ -18,9 +20,22 @@
 #include "styles/style_menu_icons.h"
 
 #include <range/v3/algorithm/any_of.hpp>
+#include <rpl/event_stream.h>
+#include <rpl/filter.h>
+#include <rpl/map.h>
 
 namespace Entiny::Deleted {
 namespace {
+
+struct KeptEvent {
+	Main::Session *session = nullptr;
+	FullMsgId id;
+};
+
+[[nodiscard]] rpl::event_stream<KeptEvent> &KeptStream() {
+	static auto result = rpl::event_stream<KeptEvent>();
+	return result;
+}
 
 [[nodiscard]] bool CanKeep(not_null<HistoryItem*> item) {
 	const auto media = item->media();
@@ -31,7 +46,8 @@ namespace {
 		&& !item->ttlDestroyAt()
 		&& !(media && media->ttlSeconds())
 		&& !item->isEditingMedia()
-		&& !IsAnchoredEphemeral(item);
+		&& !IsAnchoredEphemeral(item)
+		&& ArchiveRules::Allows(item, false);
 }
 
 void Mark(not_null<HistoryItem*> item) {
@@ -80,6 +96,7 @@ void Refresh(
 			}
 			owner.requestItemViewRefresh(item);
 		}
+		KeptStream().fire({ session.get(), id });
 	}
 	owner.sendHistoryChangeNotifications();
 }
@@ -96,6 +113,11 @@ void Keep(std::vector<not_null<HistoryItem*>> &items) {
 		if (item->entinyDeleted) {
 			continue;
 		} else if (enabled && CanKeep(item)) {
+			if (Config::SkipDeletedBots.current() && item->from()->isBot()) {
+				::Entiny::Archive::Add(item);
+				destroy.push_back(item);
+				continue;
+			}
 			Mark(item);
 			session = &item->history()->session();
 			kept.push_back(item->fullId());
@@ -115,7 +137,7 @@ void Keep(std::vector<not_null<HistoryItem*>> &items) {
 }
 
 void Remember(not_null<HistoryItem*> item) {
-	if (!Config::KeepDeletedMessages.current()) {
+	if (!Config::KeepDeletedMessages.current() || !item->history()->session().entinyReady()) {
 		return;
 	}
 	if (!item->entinyDeleted && CanKeep(item)) {
@@ -141,6 +163,57 @@ bool ShowsMark(not_null<const HistoryItem*> item) {
 	return group && ranges::any_of(group->items, [](
 			not_null<HistoryItem*> part) {
 		return part->entinyDeleted;
+	});
+}
+
+bool IsReplyDisabled(const HistoryItem *item) {
+	return item
+		&& item->entinyDeleted
+		&& Config::KeepDeletedMessages.current()
+		&& Config::DisableDeletedReplies.current();
+}
+
+bool IsReplyDisabled(
+		not_null<Main::Session*> session,
+		const FullReplyTo &replyTo,
+		PeerId targetPeerId) {
+	if (!replyTo.messageId
+		|| !Config::KeepDeletedMessages.current()
+		|| !Config::DisableDeletedReplies.current()) {
+		return false;
+	}
+	if (replyTo.topicRootId
+		&& (!targetPeerId || replyTo.messageId.peer == targetPeerId)
+		&& replyTo.messageId.msg == replyTo.topicRootId) {
+		return false;
+	}
+	const auto item = session->data().message(replyTo.messageId);
+	return item && item->entinyDeleted;
+}
+
+void StripDisabledReply(
+		not_null<History*> history,
+		FullReplyTo &replyTo) {
+	const auto session = &history->session();
+	if (!IsReplyDisabled(session, replyTo, history->peer->id)) {
+		return;
+	}
+	replyTo = {
+		.messageId = (replyTo.topicRootId
+			? FullMsgId(history->peer->id, replyTo.topicRootId)
+			: FullMsgId()),
+		.topicRootId = replyTo.topicRootId,
+		.monoforumPeerId = replyTo.monoforumPeerId,
+	};
+}
+
+rpl::producer<FullMsgId> KeptMessageIds(not_null<Main::Session*> session) {
+	const auto raw = session.get();
+	return KeptStream().events(
+	) | rpl::filter([raw](const KeptEvent &event) {
+		return event.session == raw;
+	}) | rpl::map([](const KeptEvent &event) {
+		return event.id;
 	});
 }
 

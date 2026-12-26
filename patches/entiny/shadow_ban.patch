@@ -1,16 +1,19 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Oleksii Kulinich <entaytion@gmail.com>
 Date: Mon, 21 Dec 2026 15:36:51 +0200
-Subject: hide messages of shadow banned peers, skip their notifications and add menu actions to ban and restore them
+Subject: hide messages and notifications from shadow banned peers and add menu actions to manage them. start watching changes once the session is ready.
 
 ---
- Telegram/SourceFiles/data/data_session.cpp      | 17 +++++++++++++++++
- .../history/history_inner_widget.cpp            |  5 +++++
- .../history/view/history_view_context_menu.cpp  |  5 +++++
- .../history/view/history_view_element.cpp       |  4 +++-
- .../window/notifications_manager.cpp            |  2 ++
- .../SourceFiles/window/window_peer_menu.cpp     |  2 ++
- 6 files changed, 34 insertions(+), 1 deletion(-)
+ Telegram/SourceFiles/data/data_session.cpp    | 20 +++++++++++++++++++
+ Telegram/SourceFiles/data/data_session.h      |  2 ++
+ .../history/history_inner_widget.cpp          |  5 +++++
+ .../view/history_view_context_menu.cpp        |  5 +++++
+ .../history/view/history_view_element.cpp     |  4 +++-
+ Telegram/SourceFiles/main/main_session.cpp    |  2 ++
+ Telegram/SourceFiles/main/main_session.h      |  5 +++++
+ .../window/notifications_manager.cpp          |  2 ++
+ .../SourceFiles/window/window_peer_menu.cpp   |  2 ++
+ 9 files changed, 46 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
 index 0000000..0000000 100644
@@ -24,13 +27,14 @@ index 0000000..0000000 100644
  #include "entiny/deleted/entiny_deleted.h"
  #include "entiny/deleted/entiny_archive.h"
  #include "main/main_session.h"
-@@ -493,6 +494,22 @@ Session::Session(not_null<Main::Session*> session)
- 			refreshBlocked(update.peer);
- 		}
+@@ -551,6 +552,25 @@ Session::Session(not_null<Main::Session*> session)
  	}, _lifetime);
+ }
+ 
++void Session::entinyWatchShadowBan() {
 +	rpl::merge(
 +		::Entiny::Config::ShadowBan.changes(),
-+		::Entiny::ShadowBan::Changes(session)
++		::Entiny::ShadowBan::Changes(_session)
 +	) | rpl::on_next([=] {
 +		auto refresh = std::vector<not_null<const HistoryItem*>>();
 +		for (const auto &[item, views] : _views) {
@@ -44,9 +48,24 @@ index 0000000..0000000 100644
 +		}
 +		sendHistoryChangeNotifications();
 +	}, _lifetime);
++}
++
+ void Session::subscribeForTopicRepliesLists() {
+ 	repliesReadTillUpdates(
+ 	) | rpl::on_next([=](const RepliesReadTillUpdate &update) {
+diff --git a/Telegram/SourceFiles/data/data_session.h b/Telegram/SourceFiles/data/data_session.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_session.h
++++ b/Telegram/SourceFiles/data/data_session.h
+@@ -179,6 +179,8 @@ public:
+ 	explicit Session(not_null<Main::Session*> session);
+ 	~Session();
  
- 	::Entiny::Config::HideReactions.changes(
- 	) | rpl::on_next([=] {
++	void entinyWatchShadowBan();
++
+ 	[[nodiscard]] Main::Session &session() const {
+ 		return *_session;
+ 	}
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
@@ -115,6 +134,42 @@ index 0000000..0000000 100644
  }
  
  void Element::overrideMedia(std::unique_ptr<Media> media) {
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -194,6 +194,8 @@ Session::Session(
+ , _fastButtonsBots(std::make_unique<Support::FastButtonsBots>(this))
+ , _saveSettingsTimer([=] { saveSettings(); }) {
+ 	Expects(_settings != nullptr);
++	_entinyReady = true;
++	_data->entinyWatchShadowBan();
+ 	::Entiny::Archive::WatchRecent(this);
+ 	::Entiny::MessageDetails::WatchObservedReads(this);
+ 	::Entiny::ContactPresence::WatchSetting(this);
+diff --git a/Telegram/SourceFiles/main/main_session.h b/Telegram/SourceFiles/main/main_session.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/main/main_session.h
++++ b/Telegram/SourceFiles/main/main_session.h
+@@ -298,6 +298,10 @@ public:
+ 	void uploadsStopWithConfirmation(Fn<void()> done);
+ 	void uploadsStop();
+ 
++	[[nodiscard]] bool entinyReady() const {
++		return _entinyReady;
++	}
++
+ 	[[nodiscard]] rpl::lifetime &lifetime() {
+ 		return _lifetime;
+ 	}
+@@ -318,6 +322,7 @@ private:
+ 
+ 	void appConfigRefreshed();
+ 
++	bool _entinyReady = false;
+ 	const UserId _userId;
+ 	const not_null<Account*> _account;
+ 
 diff --git a/Telegram/SourceFiles/window/notifications_manager.cpp b/Telegram/SourceFiles/window/notifications_manager.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/window/notifications_manager.cpp
@@ -147,7 +202,7 @@ index 0000000..0000000 100644
  #include <algorithm>
  #include "menu/menu_check_item.h"
  #include "menu/menu_mark_as_read.h"
-@@ -2094,6 +2095,7 @@ void Filler::fillProfileActions() {
+@@ -2115,6 +2116,7 @@ void Filler::fillProfileActions() {
  	::Entiny::ContactChanges::AddAction(_controller, _peer, _addAction);
  	::Entiny::ContactPresence::AddAction(_controller, _peer, _addAction);
  	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);

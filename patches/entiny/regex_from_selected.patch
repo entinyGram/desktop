@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:18 +0200
+Subject: create a filter from selected text or add it to an existing rule.
+
+---
+ Telegram/Resources/langs/lang.strings                 |  8 ++++++++
+ .../history/view/history_view_context_menu.cpp        | 11 +++++++++++
+ 2 files changed, 19 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -677,6 +677,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_regex_pattern_hint" = "e.g. promo|casino";
+ "lng_entiny_regex_pattern_error" = "Pattern error: {error}";
+ "lng_entiny_regex_pattern_empty_match" = "The pattern matches empty text. Add a required part";
++"lng_entiny_regex_from_selected" = "Add filter from selected text";
++"lng_entiny_regex_from_selected_hint" = "Selected text";
++"lng_entiny_regex_new_rule" = "New rule";
++"lng_entiny_regex_new_rule_all" = "New rule for all chats";
++"lng_entiny_regex_add_to_existing" = "Add to existing rule";
++"lng_entiny_regex_rule_added" = "Rule added";
++"lng_entiny_regex_rule_appended" = "Added to the rule";
++"lng_entiny_regex_rule_limit" = "This list already has the maximum number of rules";
+ "lng_entiny_zalgo_filter" = "Zalgo filter";
+ "lng_entiny_side_button_action" = "Share button action";
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/restrictions/entiny_protected_quote.h"
+ #include "entiny/restrictions/entiny_media_resend.h"
+ #include "entiny/chats/entiny_bookmarks.h"
++#include "entiny/chats/entiny_text_cleaner.h"
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "entiny/saving/entiny_saving.h"
+ #include "history/view/history_view_list_widget.h"
+@@ -1857,6 +1858,16 @@ void FillContextMenuItems(
+ 			list->copySelectedText();
+ 			list->clearSelected();
+ 		}, &st::menuIconCopy);
++		if (::Entiny::Config::RegexClean.current()) {
++			const auto selected = list->getSelectedText().expanded;
++			const auto peer = item ? item->history()->peer.get() : nullptr;
++			result->addAction(tr::lng_entiny_regex_from_selected(tr::now), [=] {
++				::Entiny::TextCleaner::ShowFromSelected(
++					list->controller(),
++					peer,
++					selected);
++			}, &st::menuIconEdit);
++		}
+ 	}
+ 	if (request.overSelection
+ 		&& view

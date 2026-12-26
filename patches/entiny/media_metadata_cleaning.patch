@@ -1,13 +1,23 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Oleksii Kulinich <entaytion@gmail.com>
 Date: Mon, 21 Dec 2026 15:36:59 +0200
-Subject: strip location, camera and date metadata from outgoing media copies before upload
+Subject: strip location, camera and date metadata from outgoing media copies and describe support for heic, heif and avif still images.
 
 ---
+ Telegram/Resources/langs/lang.strings         |  1 +
  .../SourceFiles/storage/localimageloader.cpp  | 24 ++++++++++++++++++-
  .../SourceFiles/storage/localimageloader.h    |  2 ++
- 2 files changed, 25 insertions(+), 1 deletion(-)
+ 3 files changed, 26 insertions(+), 1 deletion(-)
 
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9927,3 +9927,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_archive_export_json" = "Export archive as JSON";
+ "lng_entiny_archive_export_done" = "Archive exported";
+ "lng_entiny_archive_export_failed" = "Could not export the archive";
++"lng_entiny_desc_clean_media_metadata" = "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents. HEIC, HEIF and AVIF still images up to 64 MiB are supported. Unsupported layouts cannot be sent with cleaning on.";
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp

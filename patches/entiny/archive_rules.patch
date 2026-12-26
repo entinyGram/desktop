@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:05:53 +0200
+Subject: choose which chats and users to save deletions and edit history for.
+
+---
+ Telegram/CMakeLists.txt                          |  2 ++
+ Telegram/Resources/langs/lang.strings            | 11 +++++++++++
+ Telegram/SourceFiles/window/window_peer_menu.cpp |  3 +++
+ 3 files changed, 16 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1125,6 +1125,8 @@ PRIVATE
+     entiny/datacenter/entiny_datacenter.h
+     entiny/deleted/entiny_archive.cpp
+     entiny/deleted/entiny_archive.h
++    entiny/deleted/entiny_archive_rules.cpp
++    entiny/deleted/entiny_archive_rules.h
+     entiny/deleted/entiny_deleted.cpp
+     entiny/deleted/entiny_deleted.h
+     entiny/edits/entiny_edits.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -599,6 +599,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_save_any_story" = "Save any story";
+ "lng_entiny_quote_protected" = "Quote protected messages in other chats";
+ "lng_entiny_quote_to_chat" = "Quote in another chat";
++"lng_entiny_archive_rules_enabled" = "Archive rules for chats and users";
++"lng_entiny_only_selected_deleted" = "Save deletions only in selected chats";
++"lng_entiny_only_selected_edits" = "Save edits only in selected chats";
++"lng_entiny_delete_rule" = "Deleted messages";
++"lng_entiny_edit_rule" = "Edit history";
++"lng_entiny_archive_default" = "Default";
++"lng_entiny_archive_never" = "Never save";
++"lng_entiny_archive_always" = "Always save";
+ "lng_entiny_keep_deleted" = "Keep deleted messages";
+ "lng_entiny_keep_edit_history" = "Keep edit history";
+ "lng_entiny_edit_history" = "Edit history";
+@@ -10015,6 +10023,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_show_all_hidden_forum_topics" = "Show all hidden topics";
+ "lng_entiny_forum_topic_number" = "Topic {number}";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
++"lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+ "lng_entiny_desc_avatar_profile" = "Clicking an avatar in the wide chat list opens the chat's profile instead of the chat.";
+ "lng_entiny_desc_avatar_skips_stories" = "Clicking an avatar with active stories opens the chat, profile or photo instead of stories.";
+@@ -10150,6 +10159,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_no_forward_limit" = "Adds an action to forward all forwardable messages from a chat and select all loaded media.";
+ "lng_entiny_desc_no_forward_selection_cap" = "Removes the 100-item selection cap in chats, shared media and global media search.";
+ "lng_entiny_desc_observe_read_times" = "Saves when this device sees your outgoing messages read and shows that time in message details.";
++"lng_entiny_desc_only_selected_deleted" = "Only save deleted messages in chats set to Always save.";
++"lng_entiny_desc_only_selected_edits" = "Only save edit history in chats set to Always save.";
+ "lng_entiny_desc_open_by_id" = "Lets you find known users or chats by typing their numeric ID into chat search.";
+ "lng_entiny_desc_peek_view_once" = "Opening kept view-once media does not notify the sender. Turn this off and reopen it to mark as viewed.";
+ "lng_entiny_desc_phone_country" = "Displays the country name under visible phone numbers when Telegram's data identifies it.";
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_pinned_return.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/deleted/entiny_archive.h"
++#include "entiny/deleted/entiny_archive_rules.h"
+ #include "entiny/ghost/entiny_ghost.h"
+ #include "entiny/ghost/entiny_typing_spoof.h"
+ #include "entiny/groups/entiny_hidden_topics.h"
+@@ -2061,6 +2062,7 @@ void Filler::fillHistoryActions() {
+ 		_peer, collect(u"ghost_overrides"_q, group));
+ 	::Entiny::TypingSpoof::AddAction(_controller, _request.key, _addAction);
+ 	::Entiny::TextCleaner::AddRulesAction(_controller, _peer, _addAction);
++	::Entiny::ArchiveRules::AddActions(_peer, collect(u"deleted_archive"_q, group));
+ 	if (::Entiny::Config::HidePinnedForever.current()
+ 		&& _thread
+ 		&& _peer
+@@ -2140,6 +2142,7 @@ void Filler::fillProfileActions() {
+ 	::Entiny::ContactChanges::AddAction(_controller, _peer, _addAction);
+ 	::Entiny::ContactPresence::AddAction(_controller, _peer, _addAction);
+ 	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);
++	::Entiny::ArchiveRules::AddActions(_peer, _addAction);
+ 	::Entiny::ShadowBan::AddProfileAction(_controller, _peer, _addAction);
+ 	addTTLSubmenu(true);
+ 	addSupportInfo();

@@ -88,5 +88,15 @@
 		"en": "Adds an option to edit any message's text locally. Changes stay on this device and the original text is kept.",
 		"uk": "Додає можливість локально редагувати текст повідомлень. Зміни видно лише на цьому пристрої, оригінал зберігається.",
 		"ru": "Добавляет возможность локально редактировать текст сообщений. Правки видны только на этом устройстве, оригинал сохраняется."
+	},
+	"entiny/disable-deleted-replies": {
+		"en": "Prevents replying to or quoting locally kept deleted messages, clears the reply bar if a message is deleted while composing, and strips the reply before sending.",
+		"uk": "Забороняє відповідати на локально збережені видалені повідомлення й цитувати їх, очищає панель відповіді при видаленні під час набору та прибирає відповідь перед надсиланням.",
+		"ru": "Запрещает отвечать на локально сохранённые удалённые сообщения и цитировать их, очищает панель ответа при удалении во время набора и убирает ответ перед отправкой."
+	},
+	"entiny/disable-call-debug-upload": {
+		"en": "Stops the app from sending call debug logs to Telegram when the server requests them after a call.",
+		"uk": "Забороняє додатку надсилати Telegram налагоджувальні журнали дзвінка, коли сервер запитує їх після завершення.",
+		"ru": "Запрещает приложению отправлять Telegram отладочные журналы звонка, когда сервер запрашивает их после завершения."
 	}
 }

@@ -51,6 +51,11 @@ void BuildPrivacy(SectionBuilder &builder) {
 		Config::NoCloudDrafts);
 	AddEntinyToggle(
 		builder,
+		u"entiny/disable-call-debug-upload"_q,
+		tr::lng_entiny_disable_call_debug_upload(),
+		Config::DisableCallDebugUpload);
+	AddEntinyToggle(
+		builder,
 		u"entiny/shadow-ban"_q,
 		tr::lng_entiny_shadow_ban(),
 		Config::ShadowBan);
@@ -106,6 +111,35 @@ void BuildAntiDeletion(SectionBuilder &builder) {
 		u"entiny/keep-deleted"_q,
 		tr::lng_entiny_keep_deleted(),
 		Config::KeepDeletedMessages);
+	AddEntinyToggle(
+		builder,
+		u"entiny/disable-deleted-replies"_q,
+		tr::lng_entiny_disable_deleted_replies(),
+		Config::DisableDeletedReplies,
+		Config::KeepDeletedMessages.value());
+	AddEntinyToggle(
+		builder,
+		u"entiny/skip-deleted-bots"_q,
+		tr::lng_entiny_skip_deleted_bots(),
+		Config::SkipDeletedBots,
+		Config::KeepDeletedMessages.value());
+	AddEntinyToggle(
+		builder,
+		u"entiny/archive-rules-enabled"_q,
+		tr::lng_entiny_archive_rules_enabled(),
+		Config::ArchiveRulesEnabled);
+	AddEntinyToggle(
+		builder,
+		u"entiny/only-selected-deleted"_q,
+		tr::lng_entiny_only_selected_deleted(),
+		Config::OnlySelectedDeleted,
+		Config::ArchiveRulesEnabled.value());
+	AddEntinyToggle(
+		builder,
+		u"entiny/only-selected-edits"_q,
+		tr::lng_entiny_only_selected_edits(),
+		Config::OnlySelectedEdits,
+		Config::ArchiveRulesEnabled.value());
 	AddEntinyToggle(
 		builder,
 		u"entiny/keep-archived-media"_q,

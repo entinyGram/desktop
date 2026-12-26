@@ -12,6 +12,7 @@
 #include "data/data_session.h"
 #include "entiny/vault/entiny_vault.h"
 #include "entiny/config/entiny_config.h"
+#include "entiny/deleted/entiny_archive_rules.h"
 #include "entiny/edits/entiny_local_edit.h"
 #include "entiny/edits/entiny_edits.h"
 #include "entiny/restrictions/entiny_restrictions.h"
@@ -434,8 +435,11 @@ void VisitArchive(
 	return peerIsChannel(id.peer) ? id : FullMsgId(PeerId(), id.msg);
 }
 
+constexpr auto kRecentVersion = quint32(3);
+
 struct RecentEntry {
 	FullMsgId id;
+	PeerId sender;
 	Record record;
 };
 
@@ -482,7 +486,7 @@ Recent::Recent(not_null<Main::Session*> session)
 		auto version = quint32();
 		auto count = quint32();
 		stream >> version >> count;
-		if ((version == 1 || version == kVersion) && count <= kMaxRecent) {
+		if ((version >= 1 && version <= kRecentVersion) && count <= kMaxRecent) {
 			auto loaded = std::vector<RecentEntry>();
 			auto ids = std::set<FullMsgId>();
 			for (auto i = quint32(); i != count; ++i) {
@@ -491,10 +495,15 @@ Recent::Recent(not_null<Main::Session*> session)
 				auto entry = RecentEntry();
 				stream >> peer >> message >> entry.record.date
 					>> entry.record.author >> entry.record.media >> entry.record.text.text;
-				if (version == kVersion) {
+				if (version >= kVersion) {
 					stream >> entry.record.copyRestricted;
 				} else {
 					entry.record.copyRestricted = true;
+				}
+				if (version >= kRecentVersion) {
+					auto sender = quint64();
+					stream >> sender;
+					entry.sender = DeserializePeerId(sender);
 				}
 				if (stream.status() != QDataStream::Ok || !peer || !IsServerMsgId(MsgId(message))) {
 					break;
@@ -534,9 +543,12 @@ QByteArray Recent::Serialize(const Entries &entries) {
 	auto bytes = QByteArray();
 	auto stream = QDataStream(&bytes, QIODevice::WriteOnly);
 	stream.setVersion(QDataStream::Qt_5_1);
-	stream << kVersion << quint32(entries.size());
+	const auto withSender = std::any_of(entries.begin(), entries.end(), [](const auto &pair) {
+		return pair.second.sender != PeerId();
+	});
+	stream << (withSender ? kRecentVersion : kVersion) << quint32(entries.size());
 	for (const auto &[key, entry] : entries) {
-		const auto &[id, record] = entry;
+		const auto &[id, sender, record] = entry;
 		stream
 			<< SerializePeerId(id.peer)
 			<< qint64(id.msg.bare)
@@ -545,6 +557,9 @@ QByteArray Recent::Serialize(const Entries &entries) {
 			<< record.media
 			<< record.text.text
 			<< record.copyRestricted;
+		if (withSender) {
+			stream << SerializePeerId(sender);
+		}
 	}
 	return bytes;
 }
@@ -965,6 +980,7 @@ void Remember(not_null<HistoryItem*> item) {
 	}
 	recent.remember({
 		.id = id,
+		.sender = Config::ArchiveRulesEnabled.current() ? item->from()->id : PeerId(),
 		.record = std::move(record),
 	});
 }
@@ -977,12 +993,15 @@ void Forget(not_null<HistoryItem*> item) {
 }
 
 void Recover(not_null<Main::Session*> session, FullMsgId id) {
-	if (!Config::KeepDeletedMessages.current() || !IsServerMsgId(id.msg)) {
+	if (!Config::KeepDeletedMessages.current() || !session->entinyReady() || !IsServerMsgId(id.msg)) {
 		return;
 	}
 	auto entry = Vault::ForSession<Recent>(session).take(id);
 	const auto now = ServerNow();
 	if (!entry || (now && entry->record.date < now - kRecentAge)) {
+		return;
+	}
+	if (!ArchiveRules::AllowsDeleted(session, entry->id.peer, entry->sender)) {
 		return;
 	}
 	auto &chat = Vault::ForSession<Store>(session).chat(entry->id.peer);

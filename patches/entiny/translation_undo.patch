@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:35 +0200
+Subject: offer an action to undo a translation.
+
+---
+ Telegram/Resources/langs/lang.strings | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -515,6 +515,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_chats_no_previews" = "Don't attach link previews";
+ "lng_entiny_translate_on_send" = "Translate on send";
+ "lng_entiny_input_translate" = "Translate before sending";
++"lng_entiny_undo_translation" = "Undo translation";
+ "lng_entiny_translate_on_send_error" = "Translation failed: {error}. Try again in a moment.";
+ "lng_entiny_outgoing_translation_language" = "Outgoing language";
+ "lng_entiny_chats_stop_autoplay" = "Don't play the next track or voice message";

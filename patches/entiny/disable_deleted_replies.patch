@@ -1,0 +1,451 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:06 +0200
+Subject: prevent replies and quotes to locally kept deleted messages and clear pending replies when a message is deleted.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +
+ Telegram/SourceFiles/api/api_sending.cpp      |  3 ++
+ Telegram/SourceFiles/apiwrap.cpp              |  9 +++-
+ Telegram/SourceFiles/data/data_histories.cpp  |  1 +
+ .../history/history_inner_widget.cpp          |  3 +-
+ .../SourceFiles/history/history_widget.cpp    | 48 ++++++++++++++++---
+ .../history_view_compose_controls.cpp         | 40 ++++++++++++++++
+ .../view/history_view_chat_section.cpp        |  4 ++
+ .../view/history_view_context_menu.cpp        |  9 ++--
+ .../history/view/history_view_list_widget.cpp | 10 ++--
+ 10 files changed, 115 insertions(+), 14 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10025,6 +10025,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_hide_forum_topic_locally" = "Hide locally";
+ "lng_entiny_show_all_hidden_forum_topics" = "Show all hidden topics";
+ "lng_entiny_forum_topic_number" = "Topic {number}";
++"lng_entiny_disable_deleted_replies" = "Disable local reply to deleted messages";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
+ "lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+@@ -10059,6 +10060,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_developer_badges" = "Shows optional developer badges on profiles listed in the bundled entinyGram registry.";
+ "lng_entiny_desc_device_info_enabled" = "Send custom device model, system version and app version to Telegram on startup.";
+ "lng_entiny_desc_disable_chat_themes" = "Ignore custom per-chat themes and wallpapers set by other users.";
++"lng_entiny_desc_disable_deleted_replies" = "Prevents replying to or quoting locally kept deleted messages, clears the reply bar if a message is deleted while composing, and strips the reply before sending.";
+ "lng_entiny_desc_disable_round_mirror" = "Turns off horizontal mirroring in round video previews and recordings.";
+ "lng_entiny_desc_disable_set_reactions" = "Removes the reaction bar from the message menu and disables double-click and hover reactions.";
+ "lng_entiny_desc_fast_file_upload" = "Uses a larger upload window to speed up sending files.";
+diff --git a/Telegram/SourceFiles/api/api_sending.cpp b/Telegram/SourceFiles/api/api_sending.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_sending.cpp
++++ b/Telegram/SourceFiles/api/api_sending.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "api/api_sending.h"
+ 
++#include "entiny/deleted/entiny_deleted.h"
+ #include "entiny/premium/entiny_local_premium.h"
+ 
+ #include "api/api_text_entities.h"
+@@ -113,6 +114,7 @@ void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
+ 	const auto session = &history->session();
+ 	const auto api = &session->api();
+ 
++	::Entiny::Deleted::StripDisabledReply(history, action.replyTo);
+ 	action.clearDraft = false;
+ 	action.generateLocal = false;
+ 	api->sendAction(action);
+@@ -965,6 +967,7 @@ MTPmessages_SendMedia::Flags PrepareSendMedia(
+ 		not_null<Main::Session*> session,
+ 		SendAction &action,
+ 		int &starsPaid) {
++	::Entiny::Deleted::StripDisabledReply(action.history, action.replyTo);
+ 	StripEphemeralReply(session, action.replyTo);
+ 	session->api().sendAction(action);
+ 
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ 
+ #include "entiny/deleted/entiny_archive.h"
++#include "entiny/deleted/entiny_deleted.h"
+ 
+ #include "entiny/premium/entiny_local_premium.h"
+ 
+@@ -182,10 +183,12 @@ void ShowChannelsLimitBox(not_null<PeerData*> peer) {
+ 
+ [[nodiscard]] FileLoadTo FileLoadTaskOptions(const Api::SendAction &action) {
+ 	const auto peer = action.history->peer;
++	auto replyTo = action.replyTo;
++	::Entiny::Deleted::StripDisabledReply(action.history, replyTo);
+ 	return FileLoadTo(
+ 		peer->id,
+ 		action.options,
+-		action.replyTo,
++		replyTo,
+ 		action.replaceMediaOf);
+ }
+ 
+@@ -4597,6 +4600,7 @@ void ApiWrap::sendRichMessage(
+ 			action.replyTo,
+ 			Iv::FlattenRichPageSummary(page).text);
+ 	if (!ephemeral) {
++		::Entiny::Deleted::StripDisabledReply(history, action.replyTo);
+ 		StripEphemeralReply(_session, action.replyTo);
+ 	}
+ 	const auto newId = FullMsgId(
+@@ -4665,6 +4669,7 @@ void ApiWrap::sendRichMessage(
+ 	const auto submittedPage = fullPage ? fullPage : item->richPage();
+ 	const auto submittedSummary = item->originalText();
+ 
++	::Entiny::Deleted::StripDisabledReply(item->history(), action.replyTo);
+ 	StripEphemeralReply(_session, action.replyTo);
+ 
+ 	const auto history = item->history();
+@@ -4845,6 +4850,7 @@ void ApiWrap::sendMessage(
+ 	const auto peer = history->peer;
+ 	const auto &textWithTags = message.textWithTags;
+ 
++	::Entiny::Deleted::StripDisabledReply(history, message.action.replyTo);
+ 	auto action = message.action;
+ 	action.generateLocal = true;
+ 	sendAction(action);
+@@ -5211,6 +5217,7 @@ void ApiWrap::sendInlineResult(
+ 		SendAction action,
+ 		std::optional<MsgId> localMessageId,
+ 		Fn<void(bool)> done) {
++	::Entiny::Deleted::StripDisabledReply(action.history, action.replyTo);
+ 	StripEphemeralReply(_session, action.replyTo);
+ 	sendAction(action);
+ 
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -50,6 +50,7 @@ constexpr auto kReportDeliveriesPerRequest = 50;
+ MTPInputReplyTo ReplyToForMTP(
+ 		not_null<History*> history,
+ 		FullReplyTo replyTo) {
++	::Entiny::Deleted::StripDisabledReply(history, replyTo);
+ 	const auto owner = &history->owner();
+ 	if (replyTo.storyId) {
+ 		if (const auto peer = owner->peerLoaded(replyTo.storyId.peer)) {
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
+ #include "entiny/chats/entiny_local_hide.h"
++#include "entiny/deleted/entiny_deleted.h"
+ #include "entiny/privacy/entiny_shadow_ban.h"
+ #include "entiny/chats/entiny_message_details.h"
+ #include "entiny/edits/entiny_edits.h"
+@@ -6722,7 +6723,7 @@ auto HistoryInner::DelegateMixin()
+ }
+ 
+ bool CanSendReply(not_null<const HistoryItem*> item) {
+-	if (item->entinyDeleted) {
++	if (::Entiny::Deleted::IsReplyDisabled(item)) {
+ 		return false;
+ 	}
+ 	if (item->isEphemeral() && !CanReplyToEphemeral(item)) {
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_merge_messages.h"
+ #include "entiny/chats/entiny_pinned_return.h"
+ #include "entiny/confirm/entiny_confirm.h"
++#include "entiny/deleted/entiny_deleted.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/send_credits_box.h"
+@@ -960,6 +961,26 @@ HistoryWidget::HistoryWidget(
+ 		}
+ 	}, lifetime());
+ 
++	::Entiny::Deleted::KeptMessageIds(
++		&session()
++	) | rpl::on_next([=](FullMsgId fullId) {
++		const auto item = session().data().message(fullId);
++		if (!item || !::Entiny::Deleted::IsReplyDisabled(item)) {
++			return;
++		}
++		if (item == _replyEditMsg && _replyTo) {
++			cancelReply();
++		}
++		if (item == _processingReplyItem) {
++			_processingReplyTo = {};
++			_processingReplyItem = nullptr;
++		}
++		if (_kbReplyTo && item == _kbReplyTo) {
++			toggleKeyboard();
++			_kbReplyTo = nullptr;
++		}
++	}, lifetime());
++
+ 	session().changes().realtimeMessageUpdates(
+ 		MessageUpdateFlag::NewUnreadReaction
+ 	) | rpl::on_next([=](const Data::MessageUpdate &update) {
+@@ -9761,8 +9782,9 @@ bool HistoryWidget::replyToPreviousMessage() {
+ 	const auto skipLocal = [](HistoryView::Element *from) {
+ 		auto view = from;
+ 		while (view
+-			&& view->data()->isLocal()
+-			&& !CanReplyToEphemeral(view->data())) {
++			&& ((view->data()->isLocal()
++				&& !CanReplyToEphemeral(view->data()))
++				|| ::Entiny::Deleted::IsReplyDisabled(view->data()))) {
+ 			view = view->previousDisplayedInBlocks();
+ 		}
+ 		return view;
+@@ -9807,8 +9829,9 @@ bool HistoryWidget::replyToNextMessage() {
+ 		if (const auto view = item->mainView()) {
+ 			auto next = view->nextDisplayedInBlocks();
+ 			while (next
+-				&& next->data()->isLocal()
+-				&& !CanReplyToEphemeral(next->data())) {
++				&& ((next->data()->isLocal()
++					&& !CanReplyToEphemeral(next->data()))
++					|| ::Entiny::Deleted::IsReplyDisabled(next->data()))) {
+ 				next = next->nextDisplayedInBlocks();
+ 			}
+ 			if (next) {
+@@ -10814,6 +10837,12 @@ void HistoryWidget::clearFieldText(
+ 
+ void HistoryWidget::replyToMessage(FullReplyTo id) {
+ 	if (const auto item = session().data().message(id.messageId)) {
++		if (::Entiny::Deleted::IsReplyDisabled(item)) {
++			if (item == _replyEditMsg && _replyTo) {
++				cancelReply();
++			}
++			return;
++		}
+ 		if (CanSendReply(item) && !base::IsCtrlPressed()) {
+ 			replyToMessage(item, id);
+ 		} else if (item->allowsForward()) {
+@@ -10832,6 +10861,12 @@ void HistoryWidget::replyToMessage(
+ 	if (isJoinChannel()) {
+ 		return;
+ 	}
++	if (::Entiny::Deleted::IsReplyDisabled(item)) {
++		if (item == _replyEditMsg && _replyTo) {
++			cancelReply();
++		}
++		return;
++	}
+ 	fields.messageId = item->fullId();
+ 	_processingReplyTo = fields;
+ 	_processingReplyItem = item;
+@@ -10869,8 +10904,9 @@ void HistoryWidget::processReply() {
+ 			_processingReplyTo.messageId.msg,
+ 			processContinue());
+ 		return;
+-	} else if (!_processingReplyItem->isRegular()
+-		&& !CanReplyToEphemeral(_processingReplyItem)) {
++	} else if ((!_processingReplyItem->isRegular()
++		&& !CanReplyToEphemeral(_processingReplyItem))
++		|| ::Entiny::Deleted::IsReplyDisabled(_processingReplyItem)) {
+ 		return processCancel();
+ 	} else if (const auto forum = _peer->forum()
+ 		; forum && _processingReplyItem->history() == _history) {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_input_actions.h"
+ 
+ #include "entiny/confirm/entiny_confirm.h"
++#include "entiny/deleted/entiny_deleted.h"
+ #include "history/view/controls/history_view_bot_menu_button.h"
+ 
+ #include "base/call_delayed.h"
+@@ -480,6 +481,24 @@ void FieldHeader::init() {
+ 		}
+ 	}, lifetime());
+ 
++	::Entiny::Deleted::KeptMessageIds(
++		&_data->session()
++	) | rpl::on_next([=](FullMsgId fullId) {
++		if (!::Entiny::Deleted::IsReplyDisabled(_data->message(fullId))) {
++			return;
++		}
++		const auto realReply = _replyTo.current();
++		const auto externalReply = _replyToExternal.current();
++		if (realReply.messageId == fullId) {
++			_replyCancelled.fire({});
++		}
++		if (externalReply.messageId == fullId && realReply.messageId != fullId) {
++			_replyCancelledExternally.fire({});
++		} else if (externalReply.messageId == fullId) {
++			_replyToExternal = {};
++		}
++	}, lifetime());
++
+ 	_cancel->addClickHandler([=] {
+ 		if (hasPreview()) {
+ 			_preview = {};
+@@ -1053,11 +1072,17 @@ void FieldHeader::cancelSuggestPost() {
+ }
+ 
+ void FieldHeader::replyToMessage(FullReplyTo id) {
++	if (::Entiny::Deleted::IsReplyDisabled(&_data->session(), id)) {
++		id = {};
++	}
+ 	id.monoforumPeerId = 0;
+ 	_replyTo = id;
+ }
+ 
+ void FieldHeader::replyToMessageExternal(FullReplyTo id) {
++	if (::Entiny::Deleted::IsReplyDisabled(&_data->session(), id)) {
++		id = {};
++	}
+ 	id.monoforumPeerId = 0;
+ 	_replyToExternal = id;
+ }
+@@ -6176,6 +6201,12 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+ 	}
+ 	id.topicRootId = _topicRootId;
+ 	id.monoforumPeerId = _monoforumPeerId;
++	if (::Entiny::Deleted::IsReplyDisabled(&session(), id, _history->peer->id)) {
++		if (replyingToMessage().messageId == id.messageId) {
++			cancelReplyMessage();
++		}
++		return;
++	}
+ 	if (!id) {
+ 		cancelReplyMessage();
+ 		return;
+@@ -6205,6 +6236,15 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+ void ComposeControls::replyToMessageExternal(FullReplyTo id) {
+ 	id.topicRootId = _topicRootId;
+ 	id.monoforumPeerId = _monoforumPeerId;
++	if (::Entiny::Deleted::IsReplyDisabled(
++			&session(),
++			id,
++			_history ? _history->peer->id : PeerId())) {
++		if (replyingToMessageExternal().messageId == id.messageId) {
++			cancelReplyMessageExternal();
++		}
++		return;
++	}
+ 	if (!id) {
+ 		cancelReplyMessageExternal();
+ 		return;
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "entiny/chats/entiny_pinned_return.h"
+ #include "entiny/confirm/entiny_confirm.h"
++#include "entiny/deleted/entiny_deleted.h"
+ #include "history/admin_log/history_admin_log_section.h"
+ #include "history/view/controls/history_view_top_controls.h"
+ #include "history/view/controls/history_view_bottom_controls.h"
+@@ -660,6 +661,9 @@ ChatWidget::ChatWidget(
+ 			SendPermission::Anything);
+ 		const auto &to = request.to;
+ 		const auto still = _history->owner().message(to.messageId);
++		if (still && ::Entiny::Deleted::IsReplyDisabled(still)) {
++			return;
++		}
+ 		const auto allowInAnotherChat = still && still->allowsForward();
+ 		const auto bottomBarActive = _bottom->isButtonActive();
+ 		if (allowInAnotherChat
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/privacy/entiny_shadow_ban.h"
+ #include "entiny/chats/entiny_message_details.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/deleted/entiny_deleted.h"
+ #include "entiny/edits/entiny_edits.h"
+ #include "entiny/edits/entiny_local_edit.h"
+ #include "entiny/restrictions/entiny_protected_quote.h"
+@@ -849,7 +850,7 @@ bool AddReplyToMessageAction(
+ 	if (!item
+ 		|| (!item->isRegular() && !CanReplyToEphemeral(item))
+ 		|| IsAnchoredEphemeral(item)
+-		|| item->entinyDeleted
++		|| ::Entiny::Deleted::IsReplyDisabled(item)
+ 		|| (context != Context::History
+ 			&& context != Context::Replies
+ 			&& context != Context::Monoforum)) {
+@@ -1821,6 +1822,7 @@ void FillContextMenuItems(
+ 			: Data::CanSendAnything(peer);
+ 		if (canSendText
+ 			&& (item->isRegular() || CanReplyToEphemeral(item))
++			&& !::Entiny::Deleted::IsReplyDisabled(item)
+ 			&& document
+ 			&& document->isVoiceMessage()) {
+ 			const auto msgId = item->fullId();
+@@ -2063,6 +2065,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+ 		const auto raw = result.get();
+ 		const auto owner = &item->history()->owner();
+ 		const auto controller = list->controller();
++		const auto replyDisabled = ::Entiny::Deleted::IsReplyDisabled(item);
+ 		raw->stashContent([=](not_null<Ui::PopupMenu*> menu) {
+ 			FillPollOptionPage(
+ 				menu,
+@@ -2070,12 +2073,12 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+ 				itemId,
+ 				pollOption,
+ 				controller,
+-				[=] {
++				replyDisabled ? Fn<void()>() : Fn<void()>([=] {
+ 					list->replyToMessageRequestNotify({
+ 						.messageId = itemId,
+ 						.pollOption = pollOption,
+ 					}, base::IsCtrlPressed());
+-				});
++				}));
+ 		});
+ 	}
+ 	return result;
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/controls/history_view_forward_panel.h"
+ #include "entiny/chats/entiny_chats.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/deleted/entiny_deleted.h"
+ 
+ #include "entiny/restrictions/entiny_restrictions.h"
+ #include "history/view/history_view_about_view.h"
+@@ -4404,7 +4405,9 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
+ 		mouseActionCancel();
+ 		switch (CurrentQuickAction()) {
+ 		case DoubleClickQuickAction::Reply: {
+-			replyToMessageRequestNotify({ _overElement->data()->fullId() });
++			if (!::Entiny::Deleted::IsReplyDisabled(_overElement->data())) {
++				replyToMessageRequestNotify({ _overElement->data()->fullId() });
++			}
+ 		} break;
+ 		case DoubleClickQuickAction::React: {
+ 			toggleFavoriteReaction(_overElement);
+@@ -6535,8 +6538,9 @@ void ListWidget::replyNextMessage(FullMsgId fullId, bool next) {
+ 	const auto reply = [&](Element *view) {
+ 		if (view) {
+ 			const auto newFullId = view->data()->fullId();
+-			if (!view->data()->isRegular()
+-				&& !CanReplyToEphemeral(view->data())) {
++			if ((!view->data()->isRegular()
++				&& !CanReplyToEphemeral(view->data()))
++				|| ::Entiny::Deleted::IsReplyDisabled(view->data())) {
+ 				return replyNextMessage(newFullId, next);
+ 			}
+ 			replyToMessageRequestNotify({ newFullId });

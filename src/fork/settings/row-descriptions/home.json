@@ -4,6 +4,11 @@
 		"uk": "Приховує лічильники непрочитаних повідомлень на вкладках папок чатів.",
 		"ru": "Скрывает счётчики непрочитанных сообщений на вкладках папок чатов."
 	},
+	"entiny/unlimited-pinned-chats": {
+		"en": "Pin more chats than Telegram allows. Extra pins stay on this device.",
+		"uk": "Закріплюйте більше чатів, ніж дозволяє Telegram. Зайві закріплення залишаються на цьому пристрої.",
+		"ru": "Закрепляйте больше чатов, чем позволяет Telegram. Лишние закрепы остаются на этом устройстве."
+	},
 	"entiny/unread-chats-first": {
 		"en": "Keeps all unread chats above read chats, including muted ones.",
 		"uk": "Тримає всі непрочитані чати вище за прочитані, зокрема й без звуку.",
@@ -93,6 +98,11 @@
 		"en": "Shows an estimated account registration month in user profiles based on the user ID.",
 		"uk": "Показує приблизний місяць реєстрації в профілях користувачів за їхнім ID.",
 		"ru": "Показывает примерный месяц регистрации в профилях пользователей по их ID."
+	},
+	"entiny/profile-restrictions": {
+		"en": "Shows a profile row when voice messages or calls are blocked, writing needs Premium or Stars, or read time is hidden.",
+		"uk": "Показує рядок у профілі, якщо голосові чи дзвінки заборонені, для листування потрібен Premium чи зірки, або час прочитання приховано.",
+		"ru": "Показывает строку в профиле, если голосовые или звонки запрещены, для переписки нужен Premium или звёзды, либо время прочтения скрыто."
 	},
 	"entiny/linked-channel": {
 		"en": "Shows the linked broadcast channel in a discussion group's profile.",

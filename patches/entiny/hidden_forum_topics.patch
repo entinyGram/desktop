@@ -114,9 +114,9 @@ index 0000000..0000000 100644
  #include "entiny/privacy/entiny_shadow_ban.h"
  #include "entiny/deleted/entiny_deleted.h"
  #include "entiny/deleted/entiny_archive.h"
-@@ -510,6 +511,9 @@ Session::Session(not_null<Main::Session*> session)
+@@ -494,6 +495,9 @@ Session::Session(not_null<Main::Session*> session)
+ 			refreshBlocked(update.peer);
  		}
- 		sendHistoryChangeNotifications();
  	}, _lifetime);
 +	::Entiny::Config::HiddenForumTopics.changes() | rpl::on_next([=] {
 +		::Entiny::HiddenTopics::ApplyToggle(session);
@@ -124,7 +124,7 @@ index 0000000..0000000 100644
  
  	::Entiny::Config::HideReactions.changes(
  	) | rpl::on_next([=] {
-@@ -5806,7 +5810,9 @@ void Session::refreshChatListEntry(Dialogs::Key key) {
+@@ -5809,7 +5813,9 @@ void Session::refreshChatListEntry(Dialogs::Key key) {
  	const auto mainList = chatsListFor(entry);
  	auto event = ChatListEntryRefresh{ .key = key };
  	const auto creating = event.existenceChanged = !entry->inChatList();
@@ -168,7 +168,7 @@ index 0000000..0000000 100644
  	addToggleFolder();
  	if (const auto user = _peer->asUser()) {
  		if (!user->isContact()) {
-@@ -2031,6 +2039,7 @@ void Filler::fillHistoryActions() {
+@@ -2052,6 +2060,7 @@ void Filler::fillHistoryActions() {
  	addCreateTopic();
  	addInfo();
  	addViewAsTopics();
@@ -176,7 +176,7 @@ index 0000000..0000000 100644
  	addManageChat();
  	addPostStory();
  	addStoryDrafts();
-@@ -2149,6 +2158,12 @@ void Filler::fillRepliesActions() {
+@@ -2170,6 +2179,12 @@ void Filler::fillRepliesActions() {
  	addCreatePoll();
  	addCreateTodoList();
  	addToggleTopicClosed();

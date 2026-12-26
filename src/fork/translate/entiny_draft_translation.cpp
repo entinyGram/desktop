@@ -404,6 +404,15 @@ void AddInputAction(
 		Fn<PeerData*()> peer,
 		bool caption) {
 	const auto owner = base::make_weak(controller);
+	struct Undo {
+		PeerData *peer = nullptr;
+		TextWithTags original;
+		TextWithTags translated;
+	};
+	const auto undo = std::make_shared<std::shared_ptr<Undo>>();
+	const auto clear = [=] { undo->reset(); };
+	field->changes() | rpl::on_next(clear, field->lifetime());
+	Config::InputTranslate.changes() | rpl::on_next(clear, field->lifetime());
 	field->addContextMenuHook([=](Ui::InputField::ContextMenuRequest request) {
 		if (!owner.get() || (!ChatControlsEnabled()
 				&& (!Config::InputTranslate.current() || field->empty()))) {
@@ -423,6 +432,17 @@ void AddInputAction(
 			AddChatLanguageAction(popup, controller, active);
 			if (!Config::InputTranslate.current() || field->empty()) {
 				return;
+			}
+			if (const auto saved = *undo; saved && saved->peer == current
+				&& saved->translated == field->getTextWithTags()) {
+				popup->addAction(tr::lng_entiny_undo_translation(tr::now),
+					crl::guard(field, [=] {
+						if (active() && Config::InputTranslate.current()
+							&& saved == *undo && saved->translated == field->getTextWithTags()) {
+							undo->reset();
+							field->setTextWithTags(saved->original);
+						}
+					}));
 			}
 			const auto cursor = field->textCursor();
 			const auto select = cursor.hasSelection();
@@ -462,7 +482,13 @@ void AddInputAction(
 					};
 					append(result);
 					append(after);
+					if (!Config::InputTranslate.current() || replaced == original) {
+						return;
+					}
 					field->setTextWithTags(replaced);
+					if (active() && field->getTextWithTags() == replaced) {
+						*undo = std::make_shared<Undo>(Undo{ current, original, replaced });
+					}
 				});
 				controller->show(Box(
 					ProgressBox,

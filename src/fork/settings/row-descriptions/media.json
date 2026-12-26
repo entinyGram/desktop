@@ -88,5 +88,10 @@
 		"en": "Shows all recent stickers returned by Telegram instead of capping the list.",
 		"uk": "Показує всі недавні наліпки від Telegram без обмеження довжини списку.",
 		"ru": "Показывает все недавние стикеры от Telegram без ограничения длины списка."
+	},
+	"entiny/ask-voice-chat-identity": {
+		"en": "Always asks which identity to join a voice chat as.",
+		"uk": "Завжди питає, від чийого імені входити до голосового чату.",
+		"ru": "Всегда спрашивает, от чьего имени входить в голосовой чат."
 	}
 }

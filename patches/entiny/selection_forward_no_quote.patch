@@ -38,7 +38,7 @@ index 0000000..0000000 100644
  	_topBar->forwardSelectionRequest(
  	) | rpl::on_next([=] {
  		forwardSelected();
-@@ -11309,14 +11312,23 @@ bool HistoryWidget::updateCanSendMessage() {
+@@ -11313,14 +11316,23 @@ bool HistoryWidget::updateCanSendMessage() {
  	return true;
  }
  

@@ -1,0 +1,182 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:12 +0200
+Subject: warn when a link destination differs from the displayed address.
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/lang.strings         |  3 +++
+ .../SourceFiles/core/click_handler_types.cpp  | 21 +++++++++++++++++++
+ .../SourceFiles/core/click_handler_types.h    | 20 +++++++-----------
+ Telegram/SourceFiles/core/ui_integration.cpp  | 14 +++++++++++--
+ 5 files changed, 46 insertions(+), 14 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1157,6 +1157,8 @@ PRIVATE
+     entiny/fonts/entiny_fonts_settings.cpp
+     entiny/fonts/entiny_fonts_settings.h
+     entiny/fonts/entiny_fonts.qrc
++    entiny/links/entiny_link_mismatch.cpp
++    entiny/links/entiny_link_mismatch.h
+     entiny/links/entiny_tracking.cpp
+     entiny/links/entiny_tracking.h
+     entiny/media/entiny_voice_enhance.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10027,6 +10027,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_forum_topic_number" = "Topic {number}";
+ "lng_entiny_disable_deleted_replies" = "Disable local reply to deleted messages";
+ "lng_entiny_disable_call_debug_upload" = "Disable call debug upload";
++"lng_entiny_warn_link_mismatch" = "Warn about misleading links";
++"lng_entiny_link_mismatch_title" = "Check the link destination";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
+ "lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+@@ -10240,4 +10242,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_unread_chats_alphabetical" = "Sort unread chats by name while read chats keep the usual order.";
+ "lng_entiny_desc_unread_chats_first" = "Keeps all unread chats above read chats, including muted ones.";
+ "lng_entiny_desc_voice_enhance" = "Applies adaptive gain to boost quiet voice messages while recording.";
++"lng_entiny_desc_warn_link_mismatch" = "Warns before opening a link when the target domain, scheme or Telegram path differs from the visible link text.";
+ "lng_entiny_desc_zalgo_filter" = "Limits stacked combining marks in displayed messages and captions without changing the original text.";
+diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/click_handler_types.cpp
++++ b/Telegram/SourceFiles/core/click_handler_types.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "base/unixtime.h"
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/links/entiny_link_mismatch.h"
+ #include "lang/lang_keys.h"
+ #include "chat_helpers/bot_command.h"
+ #include "core/application.h"
+@@ -502,6 +503,25 @@ void HiddenUrlClickHandler::OpenTranslatedWithIv(
+ 		QVariant::fromValue(my));
+ }
+ 
++void HiddenUrlClickHandler::onClick(ClickContext context) const {
++	const auto button = context.button;
++	if (button == Qt::LeftButton || button == Qt::MiddleButton) {
++		const auto original = originalUrl();
++		const auto target = UrlClickHandler::ExternalUrlFromInternalUrl(original).isEmpty()
++			? url()
++			: original;
++		if (!_shown.isEmpty()
++			&& ::Entiny::Links::WarnIfMisleading(
++				_shown,
++				target,
++				context.other,
++				[=](QVariant next) { Open(target, std::move(next)); })) {
++			return;
++		}
++		Open(target, context.other);
++	}
++}
++
+ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
+ 	if (const auto external = UrlClickHandler::ExternalUrlFromInternalUrl(url);
+ 			!external.isEmpty()) {
+@@ -545,6 +565,7 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
+ 		const auto forceConfirmation = my.forceExternalUrlConfirmation
+ 			&& my.ignoreIv;
+ 		const auto skipConfirmation = base::IsCtrlPressed()
++			|| my.entinySkipLinkConfirm
+ 			|| (::Entiny::Chats::SkipsLinkConfirmation()
+ 				&& SuspiciousRanges(
+ 					DisplayUrlWithUnicodeHost(parsedUrl)).empty());
+diff --git a/Telegram/SourceFiles/core/click_handler_types.h b/Telegram/SourceFiles/core/click_handler_types.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/click_handler_types.h
++++ b/Telegram/SourceFiles/core/click_handler_types.h
+@@ -69,6 +69,7 @@ struct ClickHandlerContext {
+ 	bool botStartAutoSubmit = false;
+ 	bool ignoreIv = false;
+ 	bool forceExternalUrlConfirmation = false;
++	bool entinySkipLinkConfirm = false;
+ 	bool dark = false;
+ 	// Is filled from peer info.
+ 	PeerData *peer = nullptr;
+@@ -79,7 +80,9 @@ class PhoneClickHandler;
+ 
+ class HiddenUrlClickHandler : public UrlClickHandler {
+ public:
+-	HiddenUrlClickHandler(QString url) : UrlClickHandler(url, false) {
++	HiddenUrlClickHandler(QString url, QString shown = QString())
++	: UrlClickHandler(url, false)
++	, _shown(std::move(shown)) {
+ 	}
+ 	QString copyToClipboardText() const override;
+ 	QString copyToClipboardContextItemText() const override;
+@@ -91,20 +94,13 @@ public:
+ 		not_null<Main::Session*> session,
+ 		tr::phrase<> phrase,
+ 		QVariant context = {});
+-	void onClick(ClickContext context) const override {
+-		const auto button = context.button;
+-		if (button == Qt::LeftButton || button == Qt::MiddleButton) {
+-			const auto original = originalUrl();
+-			Open(
+-				UrlClickHandler::ExternalUrlFromInternalUrl(original).isEmpty()
+-					? url()
+-					: original,
+-				context.other);
+-		}
+-	}
++	void onClick(ClickContext context) const override;
+ 
+ 	TextEntity getTextEntity() const override;
+ 
++private:
++	QString _shown;
++
+ };
+ 
+ class UserData;
+diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/ui_integration.cpp
++++ b/Telegram/SourceFiles/core/ui_integration.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "data/stickers/data_custom_emoji.h"
+ #include "data/data_session.h"
++#include "entiny/links/entiny_link_mismatch.h"
+ #include "entiny/links/entiny_tracking.h"
+ #include "iv/iv_instance.h"
+ #include "ui/text/text_custom_emoji.h"
+@@ -366,12 +367,12 @@ std::shared_ptr<ClickHandler> UiIntegration::createLinkHandler(
+ 		return (!data.data.isEmpty()
+ 			&& (UrlClickHandler::IsSuspicious(data.data)
+ 				|| SchemeRequiresConfirmation(data.data)))
+-			? std::make_shared<HiddenUrlClickHandler>(data.data)
++			? std::make_shared<HiddenUrlClickHandler>(data.data, data.data)
+ 			: Integration::createLinkHandler(data, context);
+ 
+ 	case EntityType::CustomUrl:
+ 		return !data.data.isEmpty()
+-			? std::make_shared<HiddenUrlClickHandler>(data.data)
++			? std::make_shared<HiddenUrlClickHandler>(data.data, data.text)
+ 			: Integration::createLinkHandler(data, context);
+ 
+ 	case EntityType::Email:
+@@ -459,6 +460,15 @@ std::shared_ptr<ClickHandler> UiIntegration::createLinkHandler(
+ bool UiIntegration::handleUrlClick(
+ 		const QString &original,
+ 		const QVariant &context) {
++	if (::Entiny::Links::WarnIfMisleading(
++			original,
++			original,
++			context,
++			[=](QVariant next) {
++				UrlClickHandler::Open(original, std::move(next));
++			})) {
++		return true;
++	}
+ 	// Only our own token may be added below, never one that came with it,
+ 	// unless the url itself was given to us by the server for this login.
+ 	const auto url = context.value<ClickHandlerContext>().keepWebAuthTokens

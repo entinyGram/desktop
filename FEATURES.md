@@ -4,11 +4,21 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 
 ## entinyGram additions
 
-- remove location, camera and date tags from outgoing jpeg, png, webp, mp4 and mov copies, including documents, off by default
+- set separate rules for deleted messages and edit history in chat and profile menus, including user and bot exclusions across groups
+- keep deleted bot messages in the archive only
+- stay at the reading position after replying when unread messages remain below
+- send inline Markdown links such as `[text](https://example.com)`
+
+- disable replying to or quoting locally kept deleted messages, clear the reply bar when a target message is deleted while composing, and strip the reply before sending, off by default
+- stop uploading call debug logs (`phone.saveCallDebug`) when Telegram requests them after a call, off by default
+- warn before opening a link when the destination domain, scheme or Telegram path differs from the visible link text, off by default
+- ask for confirmation before sending a tapped bot command from a message or the bot menu, off by default
+
+- remove location, camera and date tags from outgoing jpeg, png, webp, mp4 and mov copies, including documents, off by default. HEIC, HEIF and AVIF still images up to 64 MiB are supported for standard Exif and XMP items. Unsupported layouts stop the send
 - merge consecutive text messages within two minutes or choose send separately from the send menu, off by default
 - review offline scan findings before saving local script packages and explicitly accept high risks. Desktop plugins are off by default and scripts never run in the app
 - load custom TTF, OTF and TTC files for the app font and separately for the monospace font, including variable fonts with automatic `wght`, `wdth`, `opsz`, `ital` and `slnt` axis mapping, off by default
-- show the percentage and amount transferred on ordinary photos, videos and GIFs when the full transfer is active and the label fits; off by default
+- show the percentage, amount transferred and estimated speed on ordinary photos, videos and GIFs during full transfers when space allows, off by default
 - show the sender’s avatar next to visible previews from other people in ordinary groups, off by default
 - evaluate explicit formulas in plain new messages and captions on-device, e.g. `=2+2*3` becomes `2+2*3 = 8`; invalid or formatted input stays unchanged, off by default
 - show the country under a visible phone number when Telegram’s numbering data identifies it, with a separate anonymous label for +888; unknown and hidden numbers keep the stock label, off by default
@@ -73,7 +83,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - bundled Overused Grotesk and settings sections ordered like entinyGram for Android
 - settings rows styled like entinyGram for Android: a short description under each switch, section rows with icon, description and arrow, and Ghost mode as an expandable row with a count of enabled options
 
-- translate the draft or selected text from the input menu and apply it after previewing, off by default
+- preview and apply translations of drafts or selected text from the input menu, with undo until the next edit, off by default
 
 - translate outgoing text into a separate target language before sending, off by default
 - choose and reset the outgoing translation language per chat, off by default and separate from incoming translation
@@ -129,11 +139,13 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - use the message date in saved photo and file names, including files with an original name, off by default
 - choose a preset or custom mention separator and optionally apply it to bots, off by default
 - hide online dots immediately in frequent chats and the main chat list
+- pin extra chats locally beyond Telegram’s limit in the main list, archive and chat folders, with a separate order per account, off by default
 - keep all unread chats above read chats, including muted chats, and optionally sort unread chats by name, off by default
 - underline added words and strike removed words in edit history, off by default
 - fork settings grouped by chats, home, profile and accounts, media, privacy, appearance, network and app management
 - download a sticker pack as a ZIP with its original files and an emoji index, off by default
 - forward all forwardable messages from a chat and select all loaded items from the shared media selection menu, off by default
+- select the loaded items between two selected items in shared media, off by default
 - warn before adding a ninth or later account, off by default
 - allow up to 16 accounts without a Premium requirement, off by default
 - remove the message selection cap in shared media and global media search, off by default
@@ -155,7 +167,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - confirm before sending stickers and GIFs, preview voice and video messages before sending, separate switches, all off by default
 - ghost mode can send messages without sound, Saved Messages excluded, off by default
 - sign up without notifying your contacts, a switch in the settings of the login screen, off by default
-- hide the sponsor chat pinned by MTProto proxies and the business bot panel above chats, both off by default
+- hide the MTProto proxy sponsor chat and its stories, with a separate switch for the business bot panel above chats, both off by default
 - skip the rating prompt shown after a call, off by default
 - hide gifts, off by default: gift buttons and menu entries in profiles and chats, gifts around the avatar and the gifts tab in profiles
 - hide gift messages in chats (stars gifts, Premium, Stars and TON gifts and gift offers), off by default and applied after a restart
@@ -228,3 +240,8 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - a report window after a crash with the log to copy or open, and an optional automatic restart, both off by default; nothing is sent anywhere
 - shadow ban: hide messages from selected users, bots and channels across groups, comments and notifications without blocking them on Telegram, stored encrypted per account, off by default
 - hidden forum topics: hide selected topics locally in the forum topic list, tabs and side panel and restore one or all from Hidden topics, stored encrypted per account and forum, off by default
+- add selected message text to a new or existing regex cleanup rule, when text cutting is on
+- view a member's messages in a group from the member list menu, off by default
+- show a profile row when voice messages or calls are blocked, writing needs Premium or Stars, or the read time is hidden, off by default
+- always ask which identity to join a voice chat as, off by default
+- proxy list menu: sort by ping or date added, check all proxies and copy all links, off by default

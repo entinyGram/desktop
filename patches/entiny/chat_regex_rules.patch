@@ -29,7 +29,7 @@ index 0000000..0000000 100644
  
  #include "base/call_delayed.h"
  #include "entiny/chats/entiny_silent_broadcast.h"
-@@ -2013,6 +2014,7 @@ void Filler::fillHistoryActions() {
+@@ -2034,6 +2035,7 @@ void Filler::fillHistoryActions() {
  	::Entiny::Ghost::AddOverridesAction(
  		_peer, collect(u"ghost_overrides"_q, group));
  	::Entiny::TypingSpoof::AddAction(_controller, _peer, _addAction);

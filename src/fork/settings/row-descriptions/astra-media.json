@@ -5,8 +5,8 @@
     "ru": "Текст в течение двух минут добавляется к вашему предыдущему сообщению, если не выбрать «Отправить отдельно»."
   },
   "entiny/clean-media-metadata": {
-    "en": "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents.",
-    "uk": "Вилучати геолокацію, дані камери й дати з копій JPEG, PNG, WebP, MP4 і MOV, зокрема під час надсилання файлом.",
-    "ru": "Убирать геолокацию, данные камеры и даты из копий JPEG, PNG, WebP, MP4 и MOV, в том числе при отправке файлом."
+    "en": "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents. HEIC, HEIF and AVIF still images up to 64 MiB are supported. Unsupported layouts cannot be sent with cleaning on.",
+    "uk": "Вилучати геолокацію, дані камери й дати з копій JPEG, PNG, WebP, MP4 і MOV, зокрема під час надсилання файлом. Підтримуються статичні HEIC, HEIF та AVIF до 64 МіБ. З увімкненим очищенням файли цих форматів із непідтримуваною структурою не надсилаються.",
+    "ru": "Убирать геолокацию, данные камеры и даты из копий JPEG, PNG, WebP, MP4 и MOV, в том числе при отправке файлом. Поддерживаются статичные HEIC, HEIF и AVIF до 64 МиБ. При включённой очистке файлы этих форматов с неподдерживаемой структурой не отправляются."
   }
 }

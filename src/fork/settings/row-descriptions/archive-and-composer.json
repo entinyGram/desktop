@@ -1,0 +1,32 @@
+{
+	"entiny/archive-rules-enabled": {
+		"en": "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.",
+		"uk": "Вибирайте в меню чату чи профілю, як зберігати видалення та зміни. «Ніколи не зберігати» для користувача діє і в групах.",
+		"ru": "Выбирайте в меню чата или профиля, как сохранять удаления и правки. «Никогда не сохранять» для пользователя действует и в группах."
+	},
+	"entiny/only-selected-deleted": {
+		"en": "Only save deleted messages in chats set to Always save.",
+		"uk": "Зберігати видалені повідомлення лише в чатах із правилом «Завжди зберігати».",
+		"ru": "Сохранять удалённые сообщения только в чатах с правилом «Всегда сохранять»."
+	},
+	"entiny/only-selected-edits": {
+		"en": "Only save edit history in chats set to Always save.",
+		"uk": "Зберігати історію редагувань лише в чатах із правилом «Завжди зберігати».",
+		"ru": "Сохранять историю правок только в чатах с правилом «Всегда сохранять»."
+	},
+	"entiny/skip-deleted-bots": {
+		"en": "Deleted bot messages remain in the archive.",
+		"uk": "Вони все одно зберігаються в архіві видалених повідомлень.",
+		"ru": "Они по-прежнему сохраняются в архиве удалённых сообщений."
+	},
+	"entiny/keep-reply-position": {
+		"en": "Keep your reading position when there are unread messages below.",
+		"uk": "Поки нижче є непрочитані повідомлення, надсилання відповіді не переносить у кінець чату.",
+		"ru": "Пока ниже есть непрочитанные сообщения, отправка ответа не переносит в конец чата."
+	},
+	"entiny/markdown-links": {
+		"en": "Send [text](https://example.com) as a clickable link.",
+		"uk": "Надсилати [текст](https://example.com) як посилання.",
+		"ru": "Отправлять [текст](https://example.com) как ссылку."
+	}
+}

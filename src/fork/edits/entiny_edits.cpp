@@ -4,6 +4,7 @@
 #include "data/data_groups.h"
 #include "data/data_session.h"
 #include "entiny/config/entiny_config.h"
+#include "entiny/deleted/entiny_archive_rules.h"
 #include "entiny/edits/entiny_local_edit.h"
 #include "entiny/vault/entiny_vault_file.h"
 #include "entiny/vault/entiny_vault.h"
@@ -352,7 +353,8 @@ void HistoryBox(
 } // namespace
 
 std::optional<Version> Snapshot(not_null<const HistoryItem*> item) {
-	if (!Config::KeepEditHistory.current() || !item->isRegular()) {
+	if (!Config::KeepEditHistory.current() || !item->isRegular()
+		|| !ArchiveRules::Allows(item, true)) {
 		return std::nullopt;
 	}
 	const auto edited = item->Get<HistoryMessageEdited>();

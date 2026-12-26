@@ -5,8 +5,8 @@ Subject: add the english strings and source list entries of the beta 3 features
 
 ---
  Telegram/CMakeLists.txt               |  36 ++++
- Telegram/Resources/langs/lang.strings | 292 +++++++++++++++++++++++++-
- 2 files changed, 327 insertions(+), 1 deletion(-)
+ Telegram/Resources/langs/lang.strings | 290 +++++++++++++++++++++++++-
+ 2 files changed, 325 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
 index 0000000..0000000 100644
@@ -137,7 +137,7 @@ index 0000000..0000000 100644
  "lng_entiny_ghost_reads" = "Do not send read receipts";
  "lng_entiny_ghost_played" = "Do not mark voice and video messages as played";
  "lng_entiny_ghost_story_views" = "Do not send story views";
-@@ -9927,3 +9930,290 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -9927,6 +9930,291 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  "lng_entiny_archive_export_json" = "Export archive as JSON";
  "lng_entiny_archive_export_done" = "Archive exported";
  "lng_entiny_archive_export_failed" = "Could not export the archive";
@@ -151,9 +151,10 @@ index 0000000..0000000 100644
 +"lng_entiny_details_boosts" = "Boosts from sender";
 +"lng_entiny_details_invert_media" = "Reversed media and text order";
 +"lng_entiny_details_video_processing" = "Video still processing";
-+"lng_entiny_transfer_progress_text" = "Show media transfer progress";
+ "lng_entiny_transfer_progress_text" = "Show media transfer progress and speed";
 +"lng_entiny_chat_list_sender_avatar" = "Show sender avatar in group previews";
 +"lng_entiny_transfer_progress_value" = "{percent}% · {progress}";
+ "lng_entiny_transfer_speed" = "{size}/s";
 +"lng_entiny_chat_outgoing_language" = "Outgoing language";
 +"lng_entiny_chat_outgoing_default" = "Use default";
 +"lng_entiny_translate_chat_controls" = "Per-chat outgoing languages";
@@ -242,7 +243,7 @@ index 0000000..0000000 100644
 +"lng_entiny_desc_chats_skip_confirm" = "Opens clicked links right away without the confirmation dialog, except suspicious links.";
 +"lng_entiny_desc_chats_stop_autoplay" = "Stops playback at the end of a track or voice message instead of starting the next one.";
 +"lng_entiny_desc_chats_unread_top" = "Moves unread chats with notifications enabled above read chats in the chat list.";
-+"lng_entiny_desc_clean_media_metadata" = "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents.";
+ "lng_entiny_desc_clean_media_metadata" = "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents. HEIC, HEIF and AVIF still images up to 64 MiB are supported. Unsupported layouts cannot be sent with cleaning on.";
 +"lng_entiny_desc_compact_edited" = "Shows a small pencil icon instead of the word \"edited\" next to the timestamp.";
 +"lng_entiny_desc_confirm_gifs" = "Asks for confirmation before sending a GIF.";
 +"lng_entiny_desc_confirm_reaction" = "Asks before setting a reaction in a group you have not joined.";

@@ -68,6 +68,11 @@ void BuildMedia(SectionBuilder &builder) {
 		u"entiny/short-media-position"_q,
 		tr::lng_entiny_short_media_position(),
 		Config::ShortMediaPosition);
+	AddEntinyToggle(
+		builder,
+		u"entiny/ask-voice-chat-identity"_q,
+		tr::lng_entiny_ask_voice_chat_identity(),
+		Config::AskVoiceChatIdentity);
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_entiny_autoplay());
 	AddEntinyOption(

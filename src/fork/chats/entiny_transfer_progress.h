@@ -15,15 +15,56 @@
 #include "styles/style_chat_style.h"
 
 #include <algorithm>
+#include <array>
+#include <crl/crl_time.h>
 #include <type_traits>
 
 namespace Entiny::Chats {
+
+inline QString TransferSpeed(
+		const void *data,
+		bool uploading,
+		qint64 ready,
+		qint64 total) {
+	struct Sample {
+		const void *data = nullptr;
+		bool uploading = false;
+		qint64 total = 0;
+		qint64 offset = 0;
+		crl::time time = 0;
+		QString speed;
+	};
+	static auto samples = std::array<Sample, 32>();
+	const auto now = crl::now();
+	auto slot = samples.begin();
+	for (auto i = samples.begin(); i != samples.end(); ++i) {
+		if (i->data == data) {
+			slot = i;
+			break;
+		} else if (i->time < slot->time) {
+			slot = i;
+		}
+	}
+	const auto elapsed = now - slot->time;
+	if (slot->data != data || slot->uploading != uploading
+		|| slot->total != total || ready < slot->offset || elapsed > 3000) {
+		*slot = { data, uploading, total, ready, now, {} };
+	} else if (elapsed >= 750) {
+		const auto rate = (ready - slot->offset) * 1000 / elapsed;
+		slot->speed = rate ? tr::lng_entiny_transfer_speed(
+			tr::now, lt_size, Ui::FormatSizeText(rate)) : QString();
+		slot->time = now;
+		slot->offset = ready;
+	}
+	return slot->speed;
+}
 
 template <typename Payload>
 [[nodiscard]] QString MediaTransferProgressText(
 		HistoryView::Context context,
 		not_null<const HistoryItem*> item,
-		not_null<Payload*> data) {
+		not_null<Payload*> data,
+		QString &speed) {
 	if (!Config::TransferProgressText.current()) {
 		return {};
 	}
@@ -62,6 +103,7 @@ template <typename Payload>
 	if (ready < 0 || ready >= total) {
 		return {};
 	}
+	speed = TransferSpeed(data.get(), upload != nullptr, ready, total);
 	const auto percent = std::min(int((100. * ready) / total), 99);
 	return tr::lng_entiny_transfer_progress_value(
 		tr::now,
@@ -83,21 +125,31 @@ void PaintMediaTransferProgress(
 	if (paint.skipDrawingParts != Ui::ChatPaintContext::SkipDrawingParts::None) {
 		return;
 	}
-	const auto text = MediaTransferProgressText(context, item, data);
+	auto speed = QString();
+	auto text = MediaTransferProgressText(context, item, data, speed);
 	if (text.isEmpty()) {
 		return;
 	}
 	const auto &font = st::msgDateFont;
 	const auto padding = st::msgDateImgPadding;
 	const auto gap = st::msgDateImgDelta;
-	const auto w = font->width(text) + 2 * padding.x();
 	const auto h = font->height + 2 * padding.y();
-	const auto rect = QRect(
-		control.x() + (control.width() - w) / 2,
-		control.bottom() + 1 + gap,
-		w,
-		h);
 	const auto available = tile.adjusted(gap, gap, -gap, -h - gap);
+	const auto labelRect = [&](const QString &label) {
+		const auto w = font->width(label) + 2 * padding.x();
+		return QRect(
+			control.x() + (control.width() - w) / 2,
+			control.bottom() + 1 + gap,
+			w,
+			h);
+	};
+	if (!speed.isEmpty()) {
+		const auto combined = text + u" · "_q + speed;
+		if (available.contains(labelRect(combined))) {
+			text = combined;
+		}
+	}
+	const auto rect = labelRect(text);
 	if (!available.isValid() || !available.contains(rect)) {
 		return;
 	}

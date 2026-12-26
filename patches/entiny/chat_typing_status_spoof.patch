@@ -79,7 +79,7 @@ index 0000000..0000000 100644
  #include "entiny/menu/entiny_menu_order.h"
  #include <algorithm>
  #include "menu/menu_check_item.h"
-@@ -2011,6 +2012,7 @@ void Filler::fillHistoryActions() {
+@@ -2032,6 +2033,7 @@ void Filler::fillHistoryActions() {
  		_peer, collect(u"silent_bell"_q, reorder));
  	::Entiny::Ghost::AddOverridesAction(
  		_peer, collect(u"ghost_overrides"_q, group));

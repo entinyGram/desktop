@@ -8,6 +8,7 @@
 #include "inline_bots/inline_bot_result.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/confirm_box.h"
+#include "ui/layers/show.h"
 
 namespace Entiny::Confirm {
 namespace {
@@ -72,6 +73,32 @@ bool HoldsResult(
 	return Ask(show, selected.result->document(), [=] {
 		send(selected);
 	});
+}
+
+bool HoldsBotCommand(
+		std::shared_ptr<Ui::Show> show,
+		const QString &command,
+		Fn<void()> send) {
+	if (Resending
+		|| !Config::ConfirmBotCommands.current()
+		|| !show
+		|| !show->valid()
+		|| command.isEmpty()) {
+		return false;
+	}
+	show->show(Ui::MakeConfirmBox({
+		.text = rpl::single(command),
+		.confirmed = [=](Fn<void()> &&close) {
+			const auto confirmed = send;
+			close();
+			Resending = true;
+			confirmed();
+			Resending = false;
+		},
+		.confirmText = tr::lng_send_button(),
+		.title = tr::lng_entiny_confirm_bot_commands(),
+	}));
+	return true;
 }
 
 } // namespace Entiny::Confirm

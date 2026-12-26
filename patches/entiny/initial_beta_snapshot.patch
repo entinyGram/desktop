@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: "Oleksii \"Entaytion\" Kulinich" <entaytion@gmail.com>
+From: Oleksii Kulinich <entaytion@gmail.com>
 Date: Sun, 6 Dec 2026 22:29:59 +0200
-Subject: capture the initial beta desktop snapshot
+Subject: capture the initial beta desktop snapshot and center unread counts using the font ink bounds.
 
 ---
  Telegram/CMakeLists.txt                       |  38 +++++
@@ -89,8 +89,9 @@ Subject: capture the initial beta desktop snapshot
  .../SourceFiles/settings/settings_search.h    |  14 +-
  .../SourceFiles/storage/storage_account.cpp   |   2 +-
  .../SourceFiles/storage/storage_domain.cpp    |   4 +-
+ .../SourceFiles/ui/unread_badge_paint.cpp     |  18 ++-
  .../SourceFiles/window/window_peer_menu.cpp   |  31 ++++
- 86 files changed, 1259 insertions(+), 276 deletions(-)
+ 87 files changed, 1275 insertions(+), 278 deletions(-)
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
 index 0000000..0000000 100644
@@ -1885,7 +1886,7 @@ diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/d
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/data/data_stories.cpp
 +++ b/Telegram/SourceFiles/data/data_stories.cpp
-@@ -1490,16 +1490,21 @@ void Stories::sendMarkAsReadRequests() {
+@@ -1528,16 +1528,21 @@ void Stories::sendMarkAsReadRequests() {
  void Stories::sendIncrementViewsRequests() {
  	if (_incrementViewsPending.empty()) {
  		return;
@@ -4007,6 +4008,41 @@ index 0000000..0000000 100644
  			&& tried.emplace(index).second) {
  			auto account = std::make_unique<Main::Account>(
  				_owner,
+diff --git a/Telegram/SourceFiles/ui/unread_badge_paint.cpp b/Telegram/SourceFiles/ui/unread_badge_paint.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/ui/unread_badge_paint.cpp
++++ b/Telegram/SourceFiles/ui/unread_badge_paint.cpp
+@@ -178,14 +178,28 @@ QRect PaintUnreadBadge(
+ 	const auto badge = QRect(unreadRectLeft, unreadRectTop, unreadRectWidth, unreadRectHeight);
+ 	PaintUnreadBadge(p, badge, st);
+ 
+-	const auto textTop = st.textTop ? st.textTop : (unreadRectHeight - st.font->height) / 2;
+ 	p.setFont(st.font);
+ 	p.setPen(st.active
+ 		? st::dialogsUnreadFgActive
+ 		: st.selected
+ 		? st::dialogsUnreadFgOver
+ 		: st::dialogsUnreadFg);
+-	p.drawText(unreadRectLeft + (unreadRectWidth - unreadWidth) / 2, unreadRectTop + textTop + st.font->ascent, text);
++	if (text.isEmpty()) {
++		return badge;
++	} else if (st.textTop) {
++		p.drawText(
++			unreadRectLeft + (unreadRectWidth - unreadWidth) / 2,
++			unreadRectTop + st.textTop + st.font->ascent,
++			text);
++	} else {
++		const auto ink = QRectF(st.font->metrics().tightBoundingRect(text));
++		const auto inkCenter = ink.center();
++		p.drawText(
++			QPointF(
++				unreadRectLeft + unreadRectWidth / 2. - inkCenter.x(),
++				unreadRectTop + unreadRectHeight / 2. - inkCenter.y()),
++			text);
++	}
+ 
+ 	return badge;
+ }
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp

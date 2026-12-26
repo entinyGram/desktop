@@ -73,6 +73,11 @@ void BuildProxy(SectionBuilder &builder) {
 		u"entiny/proxy-cleanup"_q,
 		tr::lng_entiny_proxy_cleanup(),
 		Config::ProxyCleanup);
+	AddEntinyToggle(
+		builder,
+		u"entiny/proxy-list-menu"_q,
+		tr::lng_entiny_proxy_list_menu(),
+		Config::ProxyListMenu);
 	builder.addSkip();
 }
 

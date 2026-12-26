@@ -258,8 +258,8 @@ index 0000000..0000000 100644
  	if (::Entiny::Config::NoForwardLimit.current()
  		&& _thread
  		&& _peer
-@@ -1995,7 +2003,7 @@ void Filler::fillHistoryActions() {
- 		addSendGift();
+@@ -2016,7 +2024,7 @@ void Filler::fillHistoryActions() {
+ 		}
  	}
  	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
 -	::Entiny::Ghost::AddOverridesAction(_peer, _addAction);
@@ -267,7 +267,7 @@ index 0000000..0000000 100644
  	if (::Entiny::Config::HidePinnedForever.current()
  		&& _thread
  		&& _peer
-@@ -2023,9 +2031,31 @@ void Filler::fillHistoryActions() {
+@@ -2044,9 +2052,31 @@ void Filler::fillHistoryActions() {
  	addViewDiscussion();
  	addDirectMessages();
  	addExportChat();
@@ -300,7 +300,7 @@ index 0000000..0000000 100644
  	addClearHistory();
  	addDeleteChat();
  	addLeaveChat();
-@@ -2070,6 +2100,18 @@ void Filler::fillRepliesActions() {
+@@ -2091,6 +2121,18 @@ void Filler::fillRepliesActions() {
  	if (_topic) {
  		addInfo();
  		addManageTopic();

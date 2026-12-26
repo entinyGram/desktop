@@ -203,5 +203,20 @@
 		"en": "Removes text matching your regex rules from displayed messages and captions.",
 		"uk": "Прибирає текст за вашими регулярними виразами з відображуваних повідомлень і підписів.",
 		"ru": "Убирает текст по вашим регулярным выражениям из отображаемых сообщений и подписей."
+	},
+	"entiny/member-messages": {
+		"en": "Adds View messages to the member list menu in groups.",
+		"uk": "Додає пункт «Повідомлення учасника» до меню списку учасників групи.",
+		"ru": "Добавляет пункт «Сообщения участника» в меню списка участников группы."
+	},
+	"entiny/warn-link-mismatch": {
+		"en": "Warns before opening a link when the target domain, scheme or Telegram path differs from the visible link text.",
+		"uk": "Попереджає перед відкриттям посилання, якщо цільовий домен, протокол або шлях Telegram відрізняється від видимого тексту.",
+		"ru": "Предупреждает перед открытием ссылки, если целевой домен, протокол или путь Telegram отличается от видимого текста."
+	},
+	"entiny/confirm-bot-commands": {
+		"en": "Asks for confirmation before sending a tapped bot command from a message or the bot menu.",
+		"uk": "Запитує підтвердження перед надсиланням натиснутої команди бота з повідомлення чи меню бота.",
+		"ru": "Запрашивает подтверждение перед отправкой нажатой команды бота из сообщения или меню бота."
 	}
 }

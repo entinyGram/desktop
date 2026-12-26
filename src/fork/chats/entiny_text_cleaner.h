@@ -25,6 +25,10 @@ void AddRulesAction(
 	not_null<Window::SessionController*> controller,
 	PeerData *peer,
 	const Ui::Menu::MenuCallback &add);
+void ShowFromSelected(
+	not_null<Window::SessionController*> controller,
+	PeerData *peer,
+	QString selected);
 
 
 [[nodiscard]] TextWithEntities Clean(

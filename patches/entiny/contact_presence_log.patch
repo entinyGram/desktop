@@ -96,7 +96,7 @@ index 0000000..0000000 100644
  #include "entiny/chats/entiny_text_cleaner.h"
  
  #include "base/call_delayed.h"
-@@ -2091,6 +2092,7 @@ void Filler::fillHistoryActions() {
+@@ -2112,6 +2113,7 @@ void Filler::fillHistoryActions() {
  void Filler::fillProfileActions() {
  	::Entiny::LocalNames::AddAction(_controller, _peer, _addAction);
  	::Entiny::ContactChanges::AddAction(_controller, _peer, _addAction);

@@ -1,0 +1,160 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:29 +0200
+Subject: add sorting, connectivity checks and copying all links to the proxy list menu.
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/lang.strings         |  7 ++
+ Telegram/SourceFiles/boxes/connection_box.cpp | 64 +++++++++++++++++++
+ Telegram/SourceFiles/boxes/connection_box.h   |  3 +
+ 4 files changed, 76 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1179,6 +1179,8 @@ PRIVATE
+     entiny/privacy/entiny_sign_up.h
+     entiny/profile/entiny_linked_channel.cpp
+     entiny/profile/entiny_linked_channel.h
++    entiny/proxy/entiny_proxy_list_menu.cpp
++    entiny/proxy/entiny_proxy_list_menu.h
+     entiny/registration/entiny_registration.cpp
+     entiny/registration/entiny_registration.h
+     entiny/restrictions/entiny_protected_quote.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -696,6 +696,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_restriction_paid#other" = "Paid messages: {count} Stars";
+ "lng_entiny_restriction_read_time" = "Read time hidden";
+ "lng_entiny_ask_voice_chat_identity" = "Always ask how to join voice chats";
++"lng_entiny_proxy_list_menu" = "Proxy list menu";
++"lng_entiny_proxy_sort" = "Sort by";
++"lng_entiny_proxy_sort_ping" = "Lowest ping";
++"lng_entiny_proxy_sort_added" = "Date added";
++"lng_entiny_proxy_check_all" = "Check all proxies";
++"lng_entiny_proxy_copy_all" = "Copy all links";
+ "lng_entiny_zalgo_filter" = "Zalgo filter";
+ "lng_entiny_side_button_action" = "Share button action";
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+@@ -10207,6 +10213,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_proxy_aggressive_rotation" = "Try the next proxy server before availability checks finish.";
+ "lng_entiny_desc_proxy_cleanup" = "Adds a menu item in proxy settings to delete unavailable proxies except the active one.";
+ "lng_entiny_desc_proxy_connect_choice" = "Ask whether to connect or just save when adding a proxy from a link.";
++"lng_entiny_desc_proxy_list_menu" = "Adds sort, check all and copy all links to the proxy list menu.";
+ "lng_entiny_desc_quote_protected" = "Insert a protected message as a blockquote with the chat name in another chat's input field.";
+ "lng_entiny_desc_regex_clean" = "Removes text matching your regex rules from displayed messages and captions.";
+ "lng_entiny_desc_registration_date" = "Shows an estimated account registration month in user profiles based on the user ID.";
+diff --git a/Telegram/SourceFiles/boxes/connection_box.cpp b/Telegram/SourceFiles/boxes/connection_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.cpp
++++ b/Telegram/SourceFiles/boxes/connection_box.cpp
+@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/abstract_box.h" // Ui::show().
+ #include "window/window_session_controller.h"
+ #include "entiny/config/entiny_config.h"
++#include "entiny/proxy/entiny_proxy_list_menu.h"
+ #include "styles/style_boxes.h"
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_connection_box.h"
+@@ -1320,6 +1321,7 @@ void ProxiesBox::setupTopButton() {
+ 			.handler = [=] { AddProxyFromClipboard(_controller, uiShow()); },
+ 			.icon = &st::menuIconImportTheme,
+ 		});
++		::Entiny::ProxyListMenu::Fill(_controller, raw, uiShow());
+ 		if (::Entiny::Config::ProxyCleanup.current()) {
+ 			const auto ids = _controller->entinyUnavailableIds();
+ 			if (!ids.empty()) {
+@@ -2636,6 +2638,7 @@ object_ptr<Ui::BoxContent> ProxiesBoxController::create(
+ 		const QString &highlightId) {
+ 	auto result = Box<ProxiesBox>(this, _settings, highlightId);
+ 	_show = result->uiShow();
++	entinyApplySavedProxySort();
+ 	for (const auto &item : _list) {
+ 		updateView(item);
+ 	}
+@@ -2691,6 +2694,67 @@ void ProxiesBoxController::restoreItem(int id) {
+ 	setDeleted(id, false);
+ }
+ 
++void ProxiesBoxController::entinyCheckAllProxies() {
++	for (auto &item : _list) {
++		if (!item.deleted) {
++			refreshChecker(item);
++		}
++	}
++}
++
++void ProxiesBoxController::entinySortProxies(bool byPing) {
++	if (byPing) {
++		ranges::stable_sort(_list, [](const Item &a, const Item &b) {
++			const auto rank = [](const Item &item) {
++				if (item.state == ItemState::Available
++					|| item.state == ItemState::Online) {
++					return 0;
++				} else if (item.state == ItemState::Checking
++					|| item.state == ItemState::Connecting) {
++					return 1;
++				}
++				return 2;
++			};
++			if (rank(a) != rank(b)) {
++				return rank(a) > rank(b);
++			}
++			return a.ping > b.ping;
++		});
++	} else {
++		auto ids = std::vector<int>();
++		ids.reserve(_list.size());
++		for (const auto &proxy : _settings.list()) {
++			const auto i = findByProxy(proxy);
++			if (i != end(_list)) {
++				ids.push_back(i->id);
++			}
++		}
++		const auto rank = [&](int id) {
++			const auto i = ranges::find(ids, id);
++			return (i == ids.end()) ? int(ids.size()) : int(i - ids.begin());
++		};
++		ranges::stable_sort(_list, [&](const Item &a, const Item &b) {
++			return rank(a.id) < rank(b.id);
++		});
++	}
++	if (!_show) {
++		return;
++	}
++	for (const auto &item : _list) {
++		_views.fire({ .id = item.id });
++	}
++	for (const auto &item : _list) {
++		updateView(item);
++	}
++}
++
++void ProxiesBoxController::entinyApplySavedProxySort() {
++	if (::Entiny::Config::ProxyListMenu.current()
++		&& ::Entiny::Config::ProxySortByPing.current()) {
++		entinySortProxies(true);
++	}
++}
++
+ void ProxiesBoxController::shareItem(int id, bool qr) {
+ 	share(findById(id)->data, qr);
+ }
+diff --git a/Telegram/SourceFiles/boxes/connection_box.h b/Telegram/SourceFiles/boxes/connection_box.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/connection_box.h
++++ b/Telegram/SourceFiles/boxes/connection_box.h
+@@ -84,6 +84,9 @@ public:
+ 	void deleteItems();
+ 	void deleteItems(const base::flat_set<int> &ids);
+ 	[[nodiscard]] base::flat_set<int> entinyUnavailableIds() const;
++	void entinyCheckAllProxies();
++	void entinySortProxies(bool byPing);
++	void entinyApplySavedProxySort();
+ 	void restoreItem(int id);
+ 	void shareItem(int id, bool qr);
+ 	void shareItems();

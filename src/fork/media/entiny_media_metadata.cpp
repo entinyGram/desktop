@@ -8,6 +8,9 @@
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QtEndian>
 
+#include <algorithm>
+#include <map>
+
 namespace Entiny {
 namespace {
 
@@ -69,6 +72,237 @@ QByteArray Orientation(QByteArray data) {
 		}
 	}
 	return {};
+}
+
+struct HeifReader {
+	const QByteArray &bytes;
+	int pos;
+	int end;
+	bool valid = true;
+
+	qint64 number(qint64 width) {
+		if (width > 8 || width > end - pos) {
+			valid = false;
+			return 0;
+		}
+		auto result = qint64(0);
+		for (auto i = 0; i < width; ++i) {
+			result = result * 256 + uchar(bytes.at(pos++));
+			if (result > 0xFFFFFFFFLL) {
+				valid = false;
+				return 0;
+			}
+		}
+		return result;
+	}
+
+	QByteArray tag() {
+		if (end - pos < 4) {
+			valid = false;
+			return {};
+		}
+		pos += 4;
+		return bytes.mid(pos - 4, 4);
+	}
+
+	bool box(QByteArray &type, HeifReader &body) {
+		const auto start = pos;
+		const auto size = number(4);
+		type = tag();
+		if (!valid || size < 8 || size > end - start) {
+			return false;
+		}
+		body.pos = pos;
+		body.end = pos = start + int(size);
+		return true;
+	}
+};
+
+bool Heif(QIODevice &in, QIODevice &out) {
+	constexpr auto kMaxBytes = 64 * 1024 * 1024;
+	if (in.size() < 12 || in.size() > kMaxBytes) {
+		return false;
+	}
+	auto bytes = in.read(in.size());
+	if (bytes.size() != in.size()) {
+		return false;
+	}
+	auto root = HeifReader{ bytes, 0, int(bytes.size()) };
+	using Bounds = std::pair<int, int>;
+	auto boxes = std::map<QByteArray, Bounds>();
+	const auto scan = [&](HeifReader reader, bool top) {
+		auto box = reader;
+		auto tag = QByteArray();
+		while (reader.pos < reader.end) {
+			if (!reader.box(tag, box)) {
+				return false;
+			}
+			if (tag == "free" || tag == "skip") {
+				std::fill(bytes.begin() + box.pos, bytes.begin() + box.end, 0);
+				continue;
+			}
+			if (top ? (tag != "ftyp" && tag != "meta" && tag != "mdat")
+				: (tag != "hdlr" && tag != "pitm" && tag != "iloc"
+					&& tag != "iinf" && tag != "iref" && tag != "iprp"
+					&& tag != "idat" && tag != "dinf")) {
+				return false;
+			}
+			if (!boxes.emplace(tag, Bounds{ box.pos, box.end }).second) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const auto reader = [&](const QByteArray &tag) {
+		const auto [start, end] = boxes[tag];
+		return HeifReader{ bytes, start, end };
+	};
+	if (!scan(root, true)) {
+		return false;
+	}
+	auto meta = reader("meta");
+	if (meta.number(4) || !meta.valid || !scan(meta, false)) {
+		return false;
+	}
+	auto handler = reader("hdlr");
+	if (handler.end - handler.pos < 24) {
+		return false;
+	}
+	std::fill(bytes.begin() + handler.pos + 24, bytes.begin() + handler.end, 0);
+	auto info = reader("iinf");
+	const auto version = info.number(4);
+	const auto count = info.number(version ? 4 : 2);
+	if (!info.valid || (version && version != 0x01000000)
+		|| !count || count > 65535) {
+		return false;
+	}
+	auto types = std::map<qint64, QByteArray>();
+	for (auto i = 0; i < count; ++i) {
+		auto entry = info;
+		auto tag = QByteArray();
+		if (!info.box(tag, entry) || tag != "infe") {
+			return false;
+		}
+		const auto v = entry.number(1);
+		entry.number(3);
+		const auto id = entry.number(v == 3 ? 4 : 2);
+		if ((v != 2 && v != 3) || !id || entry.number(2)) {
+			return false;
+		}
+		const auto type = entry.tag();
+		if (!entry.valid || !types.emplace(id, type).second) {
+			return false;
+		}
+		while (entry.pos < entry.end && bytes.at(entry.pos)) {
+			bytes[entry.pos++] = ' ';
+		}
+		if (entry.pos == entry.end) {
+			return false;
+		}
+		++entry.pos;
+		if (type == "mime") {
+			const auto mime = bytes.mid(entry.pos, entry.end - entry.pos);
+			if (mime != QByteArray("application/rdf+xml\0", 20)
+				&& mime != QByteArray("application/rdf+xml\0\0", 21)) {
+				return false;
+			}
+		} else if (entry.pos != entry.end || (type != "Exif"
+			&& type != "hvc1" && type != "av01" && type != "grid"
+			&& type != "iden" && type != "iovl")) {
+			return false;
+		}
+	}
+	if (info.pos != info.end) {
+		return false;
+	}
+	auto primary = reader("pitm");
+	const auto primaryVersion = primary.number(4);
+	const auto image = types.find(primary.number(primaryVersion ? 4 : 2));
+	if (!primary.valid || (primaryVersion && primaryVersion != 0x01000000)
+		|| image == types.end() || image->second == "Exif" || image->second == "mime") {
+		return false;
+	}
+	auto locations = reader("iloc");
+	const auto v = locations.number(1);
+	if (v > 2 || locations.number(3)) {
+		return false;
+	}
+	const auto sizes = locations.number(2);
+	const auto idWidth = (v == 2) ? 4 : 2;
+	if (locations.number(idWidth) != count || !locations.valid) {
+		return false;
+	}
+	auto spans = std::map<int, std::pair<int, QByteArray>>();
+	for (auto i = 0; i < count; ++i) {
+		const auto id = locations.number(idWidth);
+		const auto item = types.find(id);
+		const auto method = v ? locations.number(2) : 0;
+		if (item == types.end() || method > 1 || locations.number(2)) {
+			return false;
+		}
+		const auto data = reader(method ? "idat" : "mdat");
+		const auto base = locations.number((sizes >> 4) & 15);
+		const auto parts = locations.number(2);
+		if (!parts || parts > 65535 - int(spans.size())
+			|| (parts > 1 && (item->second == "Exif" || item->second == "mime"))) {
+			return false;
+		}
+		for (auto part = 0; part < parts; ++part) {
+			if (v) {
+				locations.number(sizes & 15);
+			}
+			const auto offset = locations.number(sizes >> 12);
+			const auto size = locations.number((sizes >> 8) & 15);
+			if (!locations.valid || !size || base > data.end || offset > data.end) {
+				return false;
+			}
+			const auto start = base + offset + (method ? data.pos : 0);
+			if (start < data.pos || size > data.end - start
+				|| !spans.emplace(int(start), std::make_pair(int(size), item->second)).second) {
+				return false;
+			}
+		}
+		types.erase(item);
+	}
+	if (!locations.valid || locations.pos != locations.end) {
+		return false;
+	}
+	auto previous = 0;
+	for (const auto &[start, span] : spans) {
+		const auto &[size, type] = span;
+		if (start < previous) {
+			return false;
+		}
+		previous = start + size;
+		auto replacement = QByteArray();
+		if (type == "Exif") {
+			if (size < 18) {
+				return false;
+			}
+			const auto offset = qFromBigEndian<quint32>(bytes.constData() + start);
+			if (offset > quint32(size - 12)) {
+				return false;
+			}
+			auto tiff = Orientation(bytes.mid(start + 4 + offset, size - 4 - offset));
+			if (tiff.isEmpty()) {
+				tiff = QByteArray::fromHex(
+					"4d4d002a00000008000101120003000000010001000000000000");
+			}
+			replacement = (offset == 6)
+				? QByteArray::fromHex("00000006457869660000") + tiff
+				: QByteArray(4, 0) + tiff;
+		} else if (type == "mime") {
+			replacement = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
+		} else {
+			continue;
+		}
+		if (replacement.size() > size) {
+			return false;
+		}
+		std::fill(bytes.begin() + start, bytes.begin() + previous, type == "mime" ? ' ' : 0);
+		std::copy(replacement.begin(), replacement.end(), bytes.begin() + start);
+	}
+	return Write(out, bytes);
 }
 
 bool Jpeg(QIODevice &in, QIODevice &out) {
@@ -274,16 +508,21 @@ bool CleanMediaMetadata(
 	const auto ext = QFileInfo(name).suffix().toLower();
 	const auto box = head.mid(4, 4);
 	const auto brand = head.mid(8);
+	const auto heifName = ext == u"heic"_q || ext == u"heif"_q || ext == u"avif"_q;
+	const auto heif = box == "ftyp"
+		&& (heifName || brand == "heic" || brand == "heix" || brand == "hevc"
+			|| brand == "hevx" || brand == "mif1" || brand == "msf1"
+			|| brand == "avif" || brand == "avis");
 	const auto videoName = (ext == u"mp4"_q || ext == u"mov"_q);
 	const auto videoBrand = (ext != u"m4a"_q && ext != u"m4b"_q
-		&& ext != u"heic"_q && ext != u"heif"_q && ext != u"avif"_q)
+		&& !heifName)
 		&& (brand == "mp41" || brand == "mp42" || brand == "qt  "
 			|| brand == "avc1" || brand.startsWith("iso"));
 	const auto video = (box == "ftyp" && (videoName || videoBrand))
 		|| (videoName && (box == "moov" || box == "mdat"
 			|| box == "wide" || box == "free" || box == "skip"));
-	if (!jpeg && !png && !webp && !video) {
-		return true;
+	if (!jpeg && !png && !webp && !video && !heif) {
+		return !heifName;
 	}
 	auto temp = QTemporaryFile();
 	auto cleaned = QByteArray();
@@ -293,6 +532,7 @@ bool CleanMediaMetadata(
 		return false;
 	}
 	const auto ok = jpeg ? Jpeg(in, out)
+		: heif ? Heif(in, out)
 		: video ? Boxes(in, out, in.size())
 		: Chunks(in, out, webp);
 	if (!ok || (!memory && !temp.flush())) {

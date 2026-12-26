@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:27 +0200
+Subject: always ask which identity to use when joining a voice chat.
+
+---
+ Telegram/Resources/langs/lang.strings                     | 2 ++
+ Telegram/SourceFiles/calls/group/calls_choose_join_as.cpp | 8 +++++++-
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -695,6 +695,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_restriction_paid#one" = "Paid messages: {count} Star";
+ "lng_entiny_restriction_paid#other" = "Paid messages: {count} Stars";
+ "lng_entiny_restriction_read_time" = "Read time hidden";
++"lng_entiny_ask_voice_chat_identity" = "Always ask how to join voice chats";
+ "lng_entiny_zalgo_filter" = "Zalgo filter";
+ "lng_entiny_side_button_action" = "Share button action";
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+@@ -10050,6 +10051,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_confirm_bot_commands" = "Confirm before sending bot commands";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
+ "lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
++"lng_entiny_desc_ask_voice_chat_identity" = "Always asks which identity to join a voice chat as.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+ "lng_entiny_desc_avatar_profile" = "Clicking an avatar in the wide chat list opens the chat's profile instead of the chat.";
+ "lng_entiny_desc_avatar_skips_stories" = "Clicking an avatar with active stories opens the chat, profile or photo instead of stories.";
+diff --git a/Telegram/SourceFiles/calls/group/calls_choose_join_as.cpp b/Telegram/SourceFiles/calls/group/calls_choose_join_as.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/calls/group/calls_choose_join_as.cpp
++++ b/Telegram/SourceFiles/calls/group/calls_choose_join_as.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "calls/group/calls_choose_join_as.h"
+ 
++#include "entiny/config/entiny_config.h"
+ #include "calls/group/calls_group_common.h"
+ #include "calls/group/calls_group_menu.h"
+ #include "data/data_peer.h"
+@@ -449,7 +450,12 @@ void ChooseJoinAsProcess::processList(
+ 		&& (info.joinAs->id == selectedId)
+ 		&& (peer->groupCall() != nullptr);
+ 
+-	if (!_request->changingJoinAsFrom && (onlyByMe || byAlreadyUsed)) {
++	const auto askIdentity = ::Entiny::Config::AskVoiceChatIdentity.current()
++		&& (_request->context == Context::Join
++			|| _request->context == Context::JoinWithConfirm);
++	if (!_request->changingJoinAsFrom
++		&& (onlyByMe || byAlreadyUsed)
++		&& !askIdentity) {
+ 		auto confirmation = CreateOrJoinConfirmation(
+ 			peer,
+ 			_request->context,

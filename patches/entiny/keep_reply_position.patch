@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:05:59 +0200
+Subject: keep the reading position after replying with unread messages below.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 ++
+ Telegram/SourceFiles/api/api_common.h         |  1 +
+ Telegram/SourceFiles/apiwrap.cpp              |  1 +
+ Telegram/SourceFiles/history/history.cpp      |  4 +++-
+ .../SourceFiles/history/history_widget.cpp    | 12 +++++++++-
+ .../view/history_view_chat_section.cpp        | 24 +++++++++++++++----
+ .../history/view/history_view_chat_section.h  |  2 ++
+ 7 files changed, 40 insertions(+), 6 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -603,6 +603,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_only_selected_deleted" = "Save deletions only in selected chats";
+ "lng_entiny_only_selected_edits" = "Save edits only in selected chats";
+ "lng_entiny_skip_deleted_bots" = "Hide deleted bot messages in chats";
++"lng_entiny_keep_reply_position" = "Stay in place after replying";
+ "lng_entiny_delete_rule" = "Deleted messages";
+ "lng_entiny_edit_rule" = "Edit history";
+ "lng_entiny_archive_default" = "Default";
+@@ -10135,6 +10136,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_keep_edit_history" = "Saves previous versions of edited messages encrypted on this device so you can view their edit history.";
+ "lng_entiny_desc_keep_removed_chat_media" = "Also preserves cached attachments belonging to archived chats you lost access to.";
+ "lng_entiny_desc_keep_removed_chats" = "When a group or channel removes or bans you, the chat and its loaded messages stay on this device to read.";
++"lng_entiny_desc_keep_reply_position" = "Keep your reading position when there are unread messages below.";
+ "lng_entiny_desc_keep_screen_on_recording" = "Prevents the screen from turning off while recording a voice or round video message.";
+ "lng_entiny_desc_linked_channel" = "Shows the linked broadcast channel in a discussion group's profile.";
+ "lng_entiny_desc_local_custom_emoji" = "Sends Premium emoji as hidden links so other clients can still show them. Pair with Local Telegram Premium.";
+diff --git a/Telegram/SourceFiles/api/api_common.h b/Telegram/SourceFiles/api/api_common.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/api/api_common.h
++++ b/Telegram/SourceFiles/api/api_common.h
+@@ -64,6 +64,7 @@ struct SendAction {
+ 	FullReplyTo replyTo;
+ 	bool clearDraft = true;
+ 	bool generateLocal = true;
++	bool entinyKeepPosition = false;
+ 	MsgId replaceMediaOf = 0;
+ 
+ 	[[nodiscard]] MTPInputReplyTo mtpReplyTo() const;
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -3933,6 +3933,7 @@ mtpRequestId ApiWrap::requestGlobalMedia(
+ 
+ void ApiWrap::sendAction(const SendAction &action) {
+ 	if (!action.options.scheduled
++		&& !action.entinyKeepPosition
+ 		&& !action.options.shortcutId
+ 		&& !action.replaceMediaOf) {
+ 		const auto topicRootId = action.replyTo.topicRootId;
+diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history.cpp
++++ b/Telegram/SourceFiles/history/history.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history.h"
+ #include "entiny/chats/entiny_local_pins.h"
++#include "entiny/config/entiny_config.h"
+ 
+ #include "history/view/history_view_element.h"
+ #include "history/view/history_view_item_preview.h"
+@@ -1710,7 +1711,8 @@ void History::newItemAdded(not_null<HistoryItem*> item, NewAddType type) {
+ 			} else if (!isForum()) {
+ 				owner().histories().requestDialogEntry(this);
+ 			}
+-		} else {
++		} else if (!(::Entiny::Config::KeepReplyPosition.current()
++			&& item->isSending() && item->replyToId() && unreadCount() > 0)) {
+ 			destroyUnreadBar();
+ 		}
+ 		if (!item->unread(this)) {
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -1248,7 +1248,9 @@ HistoryWidget::HistoryWidget(
+ 					std::make_shared<HistoryView::ScheduledMemento>(history));
+ 			});
+ 		} else {
+-			fastShowAtEnd(action.history);
++			if (!action.entinyKeepPosition) {
++				fastShowAtEnd(action.history);
++			}
+ 			if (!_justMarkingAsRead
+ 				&& cancelReplyOrSuggest(lastKeyboardUsed)
+ 				&& !action.clearDraft) {
+@@ -4819,6 +4821,10 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
+ 	session().data().sendHistoryChangeNotifications();
+ 
+ 	if (item->isSending()) {
++		if (::Entiny::Config::KeepReplyPosition.current()
++			&& item->replyToId() && _history->unreadCount() > 0) {
++			return;
++		}
+ 		synteticScrollToY(_scroll->scrollTopMax());
+ 	} else if (_scroll->scrollTop() < _scroll->scrollTopMax()) {
+ 		return;
+@@ -5932,6 +5938,10 @@ Api::SendAction HistoryWidget::prepareSendAction(
+ 		Api::SendOptions options) {
+ 	auto result = Api::SendAction(_history, options);
+ 	result.replyTo = replyTo();
++	result.entinyKeepPosition = ::Entiny::Config::KeepReplyPosition.current()
++		&& !options.scheduled && result.replyTo.messageId
++		&& _history->unreadCount() > 0
++		&& (!_history->loadedAtBottom() || _scroll->scrollTop() < _scroll->scrollTopMax());
+ 
+ 	if (const auto forum = _history->asForum()) {
+ 		if (forum->bot() && Data::IsBotUserCreatesTopics(_history->peer)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/restrictions/entiny_gif_as_video.h"
+ #include "entiny/chats/entiny_calculator.h"
+ #include "entiny/chats/entiny_merge_messages.h"
++#include "entiny/config/entiny_config.h"
+ #include "entiny/translate/entiny_draft_translation.h"
+ 
+ #include "entiny/chats/entiny_pinned_return.h"
+@@ -799,7 +800,8 @@ ChatWidget::ChatWidget(
+ 					});
+ 				}
+ 			} else {
+-				if (mode() == Mode::History) {
++				_entinyKeepPosition = action.entinyKeepPosition;
++				if (mode() == Mode::History && !_entinyKeepPosition) {
+ 					showAtEnd();
+ 				}
+ 				if ((cancelledReply || cancelledSuggest)
+@@ -2367,10 +2369,23 @@ bool ChatWidget::showSendingFilesError(
+ 		ephemeralReply);
+ }
+ 
++bool ChatWidget::entinyKeepReplyPosition(MsgId reply) const {
++	if (!::Entiny::Config::KeepReplyPosition.current() || !reply
++		|| reply == _repliesRootId || !_inner
++		|| (_inner->loadedAtBottom() && _scroll->scrollTop() >= _scroll->scrollTopMax())) {
++		return false;
++	}
++	return (_replies ? _replies->unreadCountCurrent()
++		: _sublist ? _sublist->unreadCountCurrent()
++		: _history->unreadCount()) > 0;
++}
++
+ Api::SendAction ChatWidget::prepareSendAction(
+ 		Api::SendOptions options) const {
+ 	auto result = Api::SendAction(_history, options);
+ 	result.replyTo = replyTo();
++	result.entinyKeepPosition = !options.scheduled
++		&& entinyKeepReplyPosition(result.replyTo.messageId.msg);
+ 
+ 	if (mode() == Mode::History) {
+ 		if (const auto forum = _history->asForum()) {
+@@ -3950,7 +3965,8 @@ void ChatWidget::finishSending(const Api::SendOptions &options) {
+ 	}
+ 	//if (_previewData && _previewData->pendingTill) previewCancel();
+ 	doSetInnerFocus();
+-	if (!options.scheduled && !_inner->sendingLandingAtBottom()) {
++	if (!std::exchange(_entinyKeepPosition, false)
++		&& !options.scheduled && !_inner->sendingLandingAtBottom()) {
+ 		showAtEnd();
+ 	}
+ 	refreshTopBarActiveChat();
+@@ -3975,7 +3991,7 @@ void ChatWidget::setupSendingLanding() {
+ 	}
+ 	session().data().newItemAdded(
+ 	) | rpl::filter([=](not_null<HistoryItem*> item) {
+-		return showsSendingItem(item);
++		return showsSendingItem(item) && !entinyKeepReplyPosition(item->replyToId());
+ 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+ 		_inner->armSendingLanding(item);
+ 		if (!_inner->sendingLandingAtBottom()) {
+@@ -5527,7 +5543,7 @@ MessagesBarData ChatWidget::listMessagesBar(
+ 		if (unread
+ 			&& (_replies || _sublist)
+ 			&& (markLastAsRead
+-				|| item->out()
++				|| (item->out() && !entinyKeepReplyPosition(item->replyToId()))
+ 				|| (_replies && !item->replyToId()))) {
+ 			if (markLastAsRead) {
+ 				if (item->isUnreadMention() && !item->isUnreadMedia()) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.h b/Telegram/SourceFiles/history/view/history_view_chat_section.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.h
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.h
+@@ -630,6 +630,8 @@ private:
+ 
+ 	bool _choosingAttach = false;
+ 	bool _justMarkingAsRead = false;
++	bool _entinyKeepPosition = false;
++	[[nodiscard]] bool entinyKeepReplyPosition(MsgId reply) const;
+ 
+ 	bool _loaded = false;
+ 	bool _maybeSendStart = false;

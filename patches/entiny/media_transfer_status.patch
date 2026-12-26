@@ -1,19 +1,31 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Oleksii Kulinich <entaytion@gmail.com>
 Date: Mon, 21 Dec 2026 15:37:10 +0200
-Subject: show the transfer percentage on photos, videos and gifs and the file size of loaded voice messages
+Subject: show media transfer progress and speed where space allows and the file size of loaded voice messages.
 
 ---
+ Telegram/Resources/langs/lang.strings         |  2 +
  Telegram/SourceFiles/data/data_document.cpp   | 12 ++++
  Telegram/SourceFiles/data/data_document.h     |  1 +
  Telegram/SourceFiles/data/data_photo.cpp      | 11 ++++
  Telegram/SourceFiles/data/data_photo.h        |  1 +
  .../view/media/history_view_document.cpp      |  8 +++
- .../history/view/media/history_view_gif.cpp   | 59 ++++++++++++++++---
+ .../history/view/media/history_view_gif.cpp   | 65 ++++++++++++++++---
  .../history/view/media/history_view_gif.h     |  2 +-
  .../history/view/media/history_view_photo.cpp |  5 ++
- 8 files changed, 89 insertions(+), 10 deletions(-)
+ 9 files changed, 97 insertions(+), 10 deletions(-)
 
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -9927,4 +9927,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_archive_export_json" = "Export archive as JSON";
+ "lng_entiny_archive_export_done" = "Archive exported";
+ "lng_entiny_archive_export_failed" = "Could not export the archive";
++"lng_entiny_transfer_progress_text" = "Show media transfer progress and speed";
++"lng_entiny_transfer_speed" = "{size}/s";
+ "lng_entiny_desc_clean_media_metadata" = "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents. HEIC, HEIF and AVIF still images up to 64 MiB are supported. Unsupported layouts cannot be sent with cleaning on.";
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
@@ -151,7 +163,7 @@ index 0000000..0000000 100644
  	if (!needCornerStatusDisplay()) {
  		return;
  	}
-@@ -1354,19 +1360,49 @@ void Gif::drawCornerStatus(
+@@ -1354,19 +1360,55 @@ void Gif::drawCornerStatus(
  	const auto download = downloadInCorner()
  		&& !dataLoaded()
  		&& !_data->loadedInMediaCache();
@@ -166,8 +178,9 @@ index 0000000..0000000 100644
 +			? (_data->loading() && !_data->uploading())
 +			: (!own && _statusSize >= 0
 +				&& _statusSize < Ui::FileStatusSizeReady))) {
++		auto speed = QString();
 +		progressText = ::Entiny::Chats::MediaTransferProgressText(
-+			_parent->context(), _realParent, _data);
++			_parent->context(), _realParent, _data, speed);
 +		if (!progressText.isEmpty()) {
 +			const auto padding = st::msgDateImgPadding;
 +			const auto controls = download
@@ -180,6 +193,11 @@ index 0000000..0000000 100644
 +				- controls;
 +			if (st::normalFont->width(progressText) > available) {
 +				progressText.clear();
++			} else if (!speed.isEmpty()) {
++				const auto combined = progressText + u" · "_q + speed;
++				if (st::normalFont->width(combined) <= available) {
++					progressText = combined;
++				}
 +			}
 +		}
 +	}
@@ -207,7 +225,7 @@ index 0000000..0000000 100644
  	});
  }
  
-@@ -1985,12 +2021,17 @@ void Gif::drawGrouped(
+@@ -1985,12 +2027,17 @@ void Gif::drawGrouped(
  					rinner,
  					st::msgFileRadialLine,
  					sti->historyFileThumbRadialFg);

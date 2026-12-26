@@ -40,14 +40,30 @@ void WriteText(QDataStream &stream, const TextWithEntities &text);
 [[nodiscard]] TextWithEntities ReadText(QDataStream &stream);
 
 template <typename Store>
-[[nodiscard]] Store &ForSession(not_null<::Main::Session*> session) {
+[[nodiscard]] auto &SessionStores() {
 	static auto stores = base::flat_map<
 		not_null<::Main::Session*>,
 		std::unique_ptr<Store>>();
+	return stores;
+}
+
+template <typename Store>
+[[nodiscard]] Store *FindForSession(not_null<::Main::Session*> session) {
+	const auto &stores = SessionStores<Store>();
+	const auto i = stores.find(session);
+	return (i == end(stores)) ? nullptr : i->second.get();
+}
+
+template <typename Store>
+[[nodiscard]] Store &ForSession(not_null<::Main::Session*> session) {
+	Expects(session->entinyReady());
+
+	auto &stores = SessionStores<Store>();
 	auto i = stores.find(session);
 	if (i == end(stores)) {
 		i = stores.emplace(session, std::make_unique<Store>(session)).first;
 		session->lifetime().add([=] {
+			auto &stores = SessionStores<Store>();
 			const auto i = stores.find(session);
 			if (i != end(stores)) {
 				i->second->save();

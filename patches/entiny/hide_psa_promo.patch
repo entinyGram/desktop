@@ -24,8 +24,8 @@ diff --git a/Telegram/SourceFiles/data/components/promo_suggestions.cpp b/Telegr
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/data/components/promo_suggestions.cpp
 +++ b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
-@@ -59,6 +59,11 @@ PromoSuggestions::PromoSuggestions(
- 	) | rpl::on_next([=] {
+@@ -62,6 +62,11 @@ PromoSuggestions::PromoSuggestions(
+ 			::Entiny::Config::HideProxySponsor.current() ? _entinyProxySponsor : PeerId());
  		invalidate();
  	}, _lifetime);
 +
@@ -36,7 +36,7 @@ index 0000000..0000000 100644
  }
  
  PromoSuggestions::~PromoSuggestions() = default;
-@@ -144,7 +149,8 @@ void PromoSuggestions::refreshTopPromotion() {
+@@ -159,7 +164,8 @@ void PromoSuggestions::refreshTopPromotion() {
  
  			if (const auto peer = data.vpeer(); peer
  				&& !(data.is_proxy()

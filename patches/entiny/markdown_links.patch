@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:03 +0200
+Subject: turn inline markdown links into clickable links in typed messages.
+
+---
+ Telegram/CMakeLists.txt               | 2 ++
+ Telegram/Resources/langs/lang.strings | 2 ++
+ Telegram/SourceFiles/apiwrap.cpp      | 4 ++++
+ 3 files changed, 8 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1051,6 +1051,8 @@ PRIVATE
+     entiny/chats/entiny_chats.h
+     entiny/chats/entiny_merge_messages.cpp
+     entiny/chats/entiny_merge_messages.h
++    entiny/chats/entiny_markdown_links.cpp
++    entiny/chats/entiny_markdown_links.h
+     entiny/chats/entiny_media_status.h
+     entiny/chats/entiny_transfer_progress.h
+     entiny/chats/entiny_sender_avatar.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -604,6 +604,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_only_selected_edits" = "Save edits only in selected chats";
+ "lng_entiny_skip_deleted_bots" = "Hide deleted bot messages in chats";
+ "lng_entiny_keep_reply_position" = "Stay in place after replying";
++"lng_entiny_markdown_links" = "Inline Markdown links";
+ "lng_entiny_delete_rule" = "Deleted messages";
+ "lng_entiny_edit_rule" = "Edit history";
+ "lng_entiny_archive_default" = "Default";
+@@ -10146,6 +10147,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_local_premium" = "Unlocks client-side Premium perks, but server-side ones (uploads, cloud limits) still need an official subscription.";
+ "lng_entiny_desc_local_reactions" = "Lets you put up to 3 reactions on a message without Premium. Extra ones are kept on this device and nobody else sees them.";
+ "lng_entiny_desc_many_accounts_warning" = "Shows a confirmation warning before adding a ninth or later account.";
++"lng_entiny_desc_markdown_links" = "Send [text](https://example.com) as a clickable link.";
+ "lng_entiny_desc_match_composer_text_size" = "Apply the custom message font size to the input field in new chat views.";
+ "lng_entiny_desc_mention_separator" = "Appends a chosen punctuation separator automatically after inserted user mentions.";
+ "lng_entiny_desc_mention_separator_bots" = "Also append the mention separator after bot mentions.";
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "entiny/chats/entiny_chats.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/chats/entiny_merge_messages.h"
++#include "entiny/chats/entiny_markdown_links.h"
+ #include "entiny/ghost/entiny_ghost.h"
+ #include "entiny/groups/entiny_hidden_topics.h"
+ #include "core/core_cloud_password.h"
+@@ -4880,6 +4881,9 @@ void ApiWrap::sendMessage(
+ 		textWithTags.text,
+ 		TextUtilities::ConvertTextTagsToEntities(textWithTags.tags)
+ 	};
++	if (message.entinyTypedText) {
++		::Entiny::ApplyMarkdownLinks(left);
++	}
+ 	auto prepareFlags = Ui::ItemTextOptions(
+ 		history,
+ 		_session->user()).flags;

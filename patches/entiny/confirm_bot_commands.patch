@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:15 +0200
+Subject: ask before sending a command from a message or the bot menu.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +
+ .../chat_helpers/field_autocomplete.cpp       | 17 +++++-
+ .../SourceFiles/core/click_handler_types.cpp  | 57 ++++++++++++-------
+ 3 files changed, 52 insertions(+), 24 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10029,6 +10029,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_disable_call_debug_upload" = "Disable call debug upload";
+ "lng_entiny_warn_link_mismatch" = "Warn about misleading links";
+ "lng_entiny_link_mismatch_title" = "Check the link destination";
++"lng_entiny_confirm_bot_commands" = "Confirm before sending bot commands";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
+ "lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+@@ -10051,6 +10052,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_chats_unread_top" = "Moves unread chats with notifications enabled above read chats in the chat list.";
+ "lng_entiny_desc_clean_media_metadata" = "Remove location, camera and date tags from JPEG, PNG, WebP, MP4 and MOV copies, including documents. HEIC, HEIF and AVIF still images up to 64 MiB are supported. Unsupported layouts cannot be sent with cleaning on.";
+ "lng_entiny_desc_compact_edited" = "Shows a small pencil icon instead of the word \"edited\" next to the timestamp.";
++"lng_entiny_desc_confirm_bot_commands" = "Asks for confirmation before sending a tapped bot command from a message or the bot menu.";
+ "lng_entiny_desc_confirm_gifs" = "Asks for confirmation before sending a GIF.";
+ "lng_entiny_desc_confirm_reaction" = "Asks before setting a reaction in a group you have not joined.";
+ "lng_entiny_desc_confirm_stickers" = "Asks for confirmation before sending a sticker.";
+diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
++++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/application.h"
+ #include "core/core_settings.h"
+ #include "entiny/chats/entiny_mention_separator.h"
++#include "entiny/confirm/entiny_confirm.h"
+ #include "data/business/data_shortcut_messages.h"
+ #include "data/components/recent_inline_bots.h"
+ #include "data/components/top_peers.h"
+@@ -2075,9 +2076,19 @@ void InitFieldAutocomplete(
+ 		if (byTab && data.command.size() > 1) {
+ 			field->insertTag(data.command);
+ 		} else if (!shortcut) {
+-			sendCommand(data.command);
+-			setText(
+-				field->getTextWithTagsPart(field->textCursor().position()));
++			const auto run = crl::guard(raw, [=, command = data.command] {
++				sendCommand(command);
++				setText(
++					field->getTextWithTagsPart(field->textCursor().position()));
++			});
++			if (::Entiny::Confirm::HoldsBotCommand(
++					raw->uiShow(),
++					data.command,
++					run)) {
++				raw->hideAnimated();
++				return;
++			}
++			run();
+ 		} else if (processShortcut) {
+ 			processShortcut(data.command.mid(1));
+ 		}
+diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/core/click_handler_types.cpp
++++ b/Telegram/SourceFiles/core/click_handler_types.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "base/unixtime.h"
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/confirm/entiny_confirm.h"
+ #include "entiny/links/entiny_link_mismatch.h"
+ #include "lang/lang_keys.h"
+ #include "chat_helpers/bot_command.h"
+@@ -854,29 +855,43 @@ void BotCommandClickHandler::onClick(ClickContext context) const {
+ 		return;
+ 	}
+ 	const auto my = context.other.value<ClickHandlerContext>();
+-	if (const auto delegate = my.elementDelegate
+-		? my.elementDelegate()
+-		: nullptr) {
+-		delegate->elementSendBotCommand(_cmd, my.itemId);
+-	} else if (const auto controller = my.sessionWindow.get()) {
+-		auto &data = controller->session().data();
+-		const auto peer = my.peer
+-			? my.peer
+-			: my.itemId
+-			? data.message(my.itemId)->history()->peer.get()
+-			: nullptr;
+-		// Can't find context.
+-		if (!peer) {
+-			return;
++	const auto show = my.show
++		? my.show
++		: my.sessionWindow
++		? std::shared_ptr<Ui::Show>(my.sessionWindow->uiShow())
++		: nullptr;
++	const auto run = [cmd = _cmd, my] {
++		if (const auto delegate = my.elementDelegate
++			? my.elementDelegate()
++			: nullptr) {
++			delegate->elementSendBotCommand(cmd, my.itemId);
++		} else if (const auto controller = my.sessionWindow.get()) {
++			auto &data = controller->session().data();
++			const auto peer = my.peer
++				? my.peer
++				: my.itemId
++				? [&]() -> PeerData* {
++					const auto item = data.message(my.itemId);
++					return item ? item->history()->peer.get() : nullptr;
++				}()
++				: nullptr;
++			// Can't find context.
++			if (!peer) {
++				return;
++			}
++			controller->widget()->ui_hideSettingsAndLayer(anim::type::normal);
++			Core::App().hideMediaView();
++			controller->content()->sendBotCommand({
++				.peer = peer,
++				.command = cmd,
++				.context = my.itemId,
++			});
+ 		}
+-		controller->widget()->ui_hideSettingsAndLayer(anim::type::normal);
+-		Core::App().hideMediaView();
+-		controller->content()->sendBotCommand({
+-			.peer = peer,
+-			.command = _cmd,
+-			.context = my.itemId,
+-		});
++	};
++	if (::Entiny::Confirm::HoldsBotCommand(show, _cmd, run)) {
++		return;
+ 	}
++	run();
+ }
+ 
+ auto BotCommandClickHandler::getTextEntity() const -> TextEntity {

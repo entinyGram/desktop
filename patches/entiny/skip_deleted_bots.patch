@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:05:56 +0200
+Subject: hide deleted bot messages in chats while keeping them in the archive.
+
+---
+ Telegram/Resources/langs/lang.strings | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -602,6 +602,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_archive_rules_enabled" = "Archive rules for chats and users";
+ "lng_entiny_only_selected_deleted" = "Save deletions only in selected chats";
+ "lng_entiny_only_selected_edits" = "Save edits only in selected chats";
++"lng_entiny_skip_deleted_bots" = "Hide deleted bot messages in chats";
+ "lng_entiny_delete_rule" = "Deleted messages";
+ "lng_entiny_edit_rule" = "Edit history";
+ "lng_entiny_archive_default" = "Default";
+@@ -10212,6 +10213,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_show_mutual_contact_in_chats" = "Also show the mutual contact icon in group and channel member lists.";
+ "lng_entiny_desc_show_mutual_contacts" = "Indicates in a user's profile status line when you are mutual contacts.";
+ "lng_entiny_desc_show_sensitive" = "Display sensitive media without the blur cover.";
++"lng_entiny_desc_skip_deleted_bots" = "Deleted bot messages remain in the archive.";
+ "lng_entiny_desc_small_gifs" = "Displays GIF previews at a more compact size in chats.";
+ "lng_entiny_desc_sticker_pack_zip" = "Adds an option in sticker pack previews to download the entire pack as a ZIP archive.";
+ "lng_entiny_desc_stop_song_autoplay_next" = "Stop when a music track ends instead of starting the next one.";

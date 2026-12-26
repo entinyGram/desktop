@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:09 +0200
+Subject: allow disabling debug log uploads after calls.
+
+---
+ Telegram/Resources/langs/lang.strings     | 2 ++
+ Telegram/SourceFiles/calls/calls_call.cpp | 3 ++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10026,6 +10026,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_show_all_hidden_forum_topics" = "Show all hidden topics";
+ "lng_entiny_forum_topic_number" = "Topic {number}";
+ "lng_entiny_disable_deleted_replies" = "Disable local reply to deleted messages";
++"lng_entiny_disable_call_debug_upload" = "Disable call debug upload";
+ "lng_entiny_desc_add_to_folder_in_chat" = "Shows \"Add to folder\" in the three-dot menu inside a chat.";
+ "lng_entiny_desc_archive_rules_enabled" = "Choose how to save deletions and edits from chat and profile menus. Never save for a user also applies in groups.";
+ "lng_entiny_desc_auto_save_one_time" = "Automatically saves a copy of downloaded view-once media to Downloads after viewing or playback.";
+@@ -10059,6 +10060,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_custom_chat_menu_order" = "Lets you reorder entinyGram actions in the chat menu.";
+ "lng_entiny_desc_developer_badges" = "Shows optional developer badges on profiles listed in the bundled entinyGram registry.";
+ "lng_entiny_desc_device_info_enabled" = "Send custom device model, system version and app version to Telegram on startup.";
++"lng_entiny_desc_disable_call_debug_upload" = "Stops the app from sending call debug logs to Telegram when the server requests them after a call.";
+ "lng_entiny_desc_disable_chat_themes" = "Ignore custom per-chat themes and wallpapers set by other users.";
+ "lng_entiny_desc_disable_deleted_replies" = "Prevents replying to or quoting locally kept deleted messages, clears the reply bar if a message is deleted while composing, and strips the reply before sending.";
+ "lng_entiny_desc_disable_round_mirror" = "Turns off horizontal mirroring in round video previews and recordings.";
+diff --git a/Telegram/SourceFiles/calls/calls_call.cpp b/Telegram/SourceFiles/calls/calls_call.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/calls/calls_call.cpp
++++ b/Telegram/SourceFiles/calls/calls_call.cpp
+@@ -883,7 +883,8 @@ bool Call::handleUpdate(const MTPPhoneCall &call) {
+ 		if (data.vid().v != _id) {
+ 			return false;
+ 		}
+-		if (data.is_need_debug()) {
++		if (data.is_need_debug()
++			&& !::Entiny::Config::DisableCallDebugUpload.current()) {
+ 			const auto debugLog = _instance
+ 				? _instance->getDebugInfo()
+ 				: std::string();

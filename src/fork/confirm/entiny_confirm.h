@@ -2,6 +2,8 @@
 
 #include "base/basic_types.h"
 
+#include <QtCore/QString>
+
 class DocumentData;
 
 namespace ChatHelpers {
@@ -12,6 +14,10 @@ struct FileChosen;
 namespace InlineBots {
 struct ResultSelected;
 } // namespace InlineBots
+
+namespace Ui {
+class Show;
+} // namespace Ui
 
 namespace Entiny::Confirm {
 
@@ -27,5 +33,9 @@ namespace Entiny::Confirm {
 	std::shared_ptr<ChatHelpers::Show> show,
 	const InlineBots::ResultSelected &selected,
 	Fn<void(const InlineBots::ResultSelected &)> send);
+[[nodiscard]] bool HoldsBotCommand(
+	std::shared_ptr<Ui::Show> show,
+	const QString &command,
+	Fn<void()> send);
 
 } // namespace Entiny::Confirm

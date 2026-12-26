@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:32 +0200
+Subject: select the items between two selected entries in shared media.
+
+---
+ Telegram/Resources/langs/lang.strings         |  2 +
+ .../info/media/info_media_list_widget.cpp     | 46 +++++++++++++++++++
+ .../info/media/info_media_list_widget.h       |  1 +
+ 3 files changed, 49 insertions(+)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -707,6 +707,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+ "lng_entiny_forward_no_quote" = "No-Quote forward";
+ "lng_entiny_select_all" = "Select all";
++"lng_entiny_shared_media_range" = "Select a range in shared media";
++"lng_entiny_select_between" = "Select items between";
+ "lng_entiny_no_forward_selection_cap" = "Remove the message selection limit in chats and shared media";
+ "lng_entiny_many_accounts_title" = "Many accounts";
+ "lng_entiny_many_accounts_message" = "More than 8 accounts can slow the app down and drain the battery. Add another one anyway?";
+diff --git a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+@@ -498,6 +498,36 @@ void ListWidget::selectItem(not_null<HistoryItem*> item) {
+ 	}
+ }
+ 
++std::vector<not_null<HistoryItem*>> ListWidget::entinySelectionRange() const {
++	if (!::Entiny::Config::SharedMediaRange.current()
++		|| _selected.size() != 2
++		|| _controller->section().type() != Info::Section::Type::Media
++		|| _entinyExplicitSelectedLimit
++		|| _provider->hasSelectRestriction()) {
++		return {};
++	}
++	auto result = std::vector<not_null<HistoryItem*>>();
++	auto inside = false;
++	const auto limit = entinySelectedLimit();
++	for (const auto &section : _sections) {
++		for (const auto &layout : section.items()) {
++			const auto item = layout->getItem();
++			if (isSelectedItem(_selected.find(item))) {
++				if (inside) {
++					return result;
++				}
++				inside = true;
++			} else if (inside) {
++				if (int(result.size()) + 2 >= limit) {
++					return {};
++				}
++				result.push_back(item);
++			}
++		}
++	}
++	return {};
++}
++
+ void ListWidget::selectAll(bool unlimited) {
+ 	if (_provider->hasSelectRestriction()) {
+ 		return;
+@@ -1687,6 +1717,22 @@ void ListWidget::showContextMenu(
+ 				}),
+ 				&st::menuIconDelete);
+ 		}
++		if (!entinySelectionRange().empty()) {
++			_contextMenu->addAction(
++				tr::lng_entiny_select_between(tr::now),
++				crl::guard(this, [this] {
++					for (const auto item : entinySelectionRange()) {
++						ChangeItemSelection(
++							_selected,
++							item,
++							_provider->computeSelectionData(item, FullSelection),
++							entinySelectedLimit());
++					}
++					update();
++					pushSelectedItems();
++				}),
++				&st::menuIconSelect);
++		}
+ 		if (::Entiny::Config::NoForwardLimit.current()
+ 			&& _controller->section().type() == Info::Section::Type::Media
+ 			&& !_entinyExplicitSelectedLimit
+diff --git a/Telegram/SourceFiles/info/media/info_media_list_widget.h b/Telegram/SourceFiles/info/media/info_media_list_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/info/media/info_media_list_widget.h
++++ b/Telegram/SourceFiles/info/media/info_media_list_widget.h
+@@ -438,6 +438,7 @@ private:
+ 	int _externalViewportHeight = 0;
+ 
+ 	[[nodiscard]] int entinySelectedLimit() const;
++	[[nodiscard]] std::vector<not_null<HistoryItem*>> entinySelectionRange() const;
+ 	int _selectedLimit = 0;
+ 	bool _entinyExplicitSelectedLimit = false;
+ 	int _storiesAddToAlbumId = 0;

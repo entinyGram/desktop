@@ -11,7 +11,7 @@ diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceF
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -2013,7 +2013,7 @@ void Filler::fillHistoryActions() {
+@@ -2034,7 +2034,7 @@ void Filler::fillHistoryActions() {
  		_peer, collect(u"silent_bell"_q, reorder));
  	::Entiny::Ghost::AddOverridesAction(
  		_peer, collect(u"ghost_overrides"_q, group));
@@ -20,7 +20,7 @@ index 0000000..0000000 100644
  	::Entiny::TextCleaner::AddRulesAction(_controller, _peer, _addAction);
  	if (::Entiny::Config::HidePinnedForever.current()
  		&& _thread
-@@ -2125,7 +2125,7 @@ void Filler::fillProfileActions() {
+@@ -2146,7 +2146,7 @@ void Filler::fillProfileActions() {
  
  void Filler::fillRepliesActions() {
  	if (_topic) {

@@ -16,6 +16,7 @@
 #include "lang/lang_keys.h"
 #include "styles/style_layers.h"
 #include "styles/style_widgets.h"
+#include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
@@ -378,6 +379,205 @@ void AddRulesAction(
 			controller->show(Box(RulesBox, &controller->session(), peer->id));
 		}, &st::menuIconEdit);
 	}
+}
+
+void SaveLines(
+		not_null<Main::Session*> session,
+		PeerId peer,
+		QString lines,
+		PeerId refreshPeer) {
+	auto ruleset = Compile(std::move(lines));
+	const auto key = peer ? kPeerPrefix + QString::number(peer.value, 16) : kKey;
+	auto &entries = Vault::ForSession<Store>(session).entries;
+	if (ruleset.lines.trimmed().isEmpty()) {
+		Vault::Remove(session->local(), key);
+		entries.erase(peer);
+	} else {
+		Vault::Write(session->local(), key, ruleset.lines.toUtf8());
+		entries.insert_or_assign(peer, std::move(ruleset));
+	}
+	if (refreshPeer) {
+		RefreshChat(session, refreshPeer);
+	} else if (peer) {
+		RefreshChat(session, peer);
+	}
+}
+
+[[nodiscard]] QString CurrentLines(
+		not_null<Main::Session*> session,
+		PeerId peer) {
+	auto &entries = Vault::ForSession<Store>(session).entries;
+	const auto i = entries.find(peer);
+	return (i != entries.end()) ? i->second.lines : QString();
+}
+
+[[nodiscard]] QStringList RuleLines(const QString &lines) {
+	auto result = QStringList();
+	for (const auto &line : lines.split(u'\n')) {
+		if (!line.trimmed().isEmpty()) {
+			result.push_back(line);
+		}
+	}
+	return result;
+}
+
+bool AppendNewRule(
+		not_null<Window::SessionController*> controller,
+		PeerId target,
+		PeerId refreshPeer,
+		const QString &escaped) {
+	auto lines = CurrentLines(&controller->session(), target);
+	if (RuleLines(lines).size() >= kMaxPatterns) {
+		controller->showToast(tr::lng_entiny_regex_rule_limit(tr::now));
+		return false;
+	}
+	if (!lines.isEmpty() && !lines.endsWith(u'\n')) {
+		lines += u'\n';
+	}
+	lines += escaped;
+	SaveLines(&controller->session(), target, std::move(lines), refreshPeer);
+	controller->showToast(tr::lng_entiny_regex_rule_added(tr::now));
+	return true;
+}
+
+void AppendToExisting(
+		not_null<Window::SessionController*> controller,
+		PeerId peer,
+		PeerId target,
+		int index,
+		const QString &escaped) {
+	auto lines = RuleLines(CurrentLines(&controller->session(), target));
+	if (index < 0 || index >= lines.size()) {
+		return;
+	}
+	lines[index] += u"|"_q + escaped;
+	SaveLines(
+		&controller->session(),
+		target,
+		lines.join(u'\n'),
+		peer);
+	controller->showToast(tr::lng_entiny_regex_rule_appended(tr::now));
+}
+
+void PickExistingRule(
+		not_null<Window::SessionController*> controller,
+		PeerId peer,
+		const QString &escaped) {
+	struct Candidate {
+		PeerId target;
+		int index = 0;
+		QString label;
+	};
+	auto candidates = std::vector<Candidate>();
+	const auto collect = [&](PeerId target, const QString &prefix) {
+		const auto lines = RuleLines(CurrentLines(&controller->session(), target));
+		for (auto i = 0; i != lines.size(); ++i) {
+			candidates.push_back({
+				target,
+				i,
+				prefix + lines[i].left(80),
+			});
+		}
+	};
+	if (peer) {
+		collect(peer, tr::lng_entiny_chat_regex_rules(tr::now) + u": "_q);
+	}
+	collect(PeerId(), tr::lng_entiny_regex_pattern(tr::now) + u": "_q);
+	if (candidates.empty()) {
+		return;
+	}
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		auto labels = box->lifetime().make_state<std::vector<QString>>();
+		labels->reserve(candidates.size());
+		for (const auto &candidate : candidates) {
+			labels->push_back(candidate.label);
+		}
+		SingleChoiceBox(box, {
+			.title = tr::lng_entiny_regex_add_to_existing(),
+			.options = *labels,
+			.callback = [=](int chosen) {
+				if (chosen >= 0 && chosen < int(candidates.size())) {
+					const auto &candidate = candidates[chosen];
+					AppendToExisting(
+						controller,
+						peer,
+						candidate.target,
+						candidate.index,
+						escaped);
+				}
+			},
+		});
+	}));
+}
+
+void FromSelectedBox(
+		not_null<Ui::GenericBox*> box,
+		not_null<Window::SessionController*> controller,
+		PeerId peer,
+		QString selected) {
+	box->setTitle(tr::lng_entiny_regex_from_selected());
+	box->setWidth(st::boxWideWidth);
+	const auto input = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_entiny_regex_from_selected_hint(),
+		selected));
+	const auto escaped = [=] {
+		return QRegularExpression::escape(input->getLastText().trimmed());
+	};
+	box->addButton(tr::lng_entiny_regex_new_rule(), [=] {
+		const auto value = escaped();
+		if (value.isEmpty()) {
+			return;
+		}
+		if (AppendNewRule(controller, peer, peer, value)) {
+			box->closeBox();
+		}
+	});
+	if (peer) {
+		box->addLeftButton(tr::lng_entiny_regex_new_rule_all(), [=] {
+			const auto value = escaped();
+			if (value.isEmpty()) {
+				return;
+			}
+			if (AppendNewRule(controller, PeerId(), peer, value)) {
+				box->closeBox();
+			}
+		});
+	}
+	const auto hasExisting = !RuleLines(CurrentLines(
+		&controller->session(),
+		PeerId())).isEmpty()
+		|| (peer && !RuleLines(CurrentLines(
+			&controller->session(),
+			peer)).isEmpty());
+	if (hasExisting) {
+		box->addLeftButton(tr::lng_entiny_regex_add_to_existing(), [=] {
+			const auto value = escaped();
+			if (value.isEmpty()) {
+				return;
+			}
+			box->closeBox();
+			PickExistingRule(controller, peer, value);
+		});
+	}
+	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+}
+
+void ShowFromSelected(
+		not_null<Window::SessionController*> controller,
+		PeerData *peer,
+		QString selected) {
+	selected = selected.trimmed();
+	if (!Config::RegexClean.current() || selected.isEmpty()) {
+		return;
+	}
+	controller->show(Box(
+		FromSelectedBox,
+		controller,
+		peer ? peer->id : PeerId(),
+		std::move(selected)));
 }
 
 }

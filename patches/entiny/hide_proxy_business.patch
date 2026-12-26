@@ -1,13 +1,17 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Oleksii Kulinich <entaytion@gmail.com>
 Date: Fri, 27 Nov 2026 19:01:01 +0200
-Subject: add hide clutter switches for the sponsor chat pinned by MTProto proxies and for the business bot panel above chats. both are off by default.
+Subject: allow hiding the proxy sponsor chat and its stories and the business bot panel above chats.
 
 ---
- Telegram/Resources/langs/lang.strings                  |  2 ++
- .../SourceFiles/data/components/promo_suggestions.cpp  | 10 +++++++++-
- .../history/view/history_view_contact_status.cpp       |  5 ++++-
- 3 files changed, 15 insertions(+), 2 deletions(-)
+ Telegram/Resources/langs/lang.strings         |  2 +
+ .../data/components/promo_suggestions.cpp     | 25 ++++++++++-
+ .../data/components/promo_suggestions.h       |  2 +
+ Telegram/SourceFiles/data/data_channel.cpp    |  9 ++--
+ Telegram/SourceFiles/data/data_stories.cpp    | 42 ++++++++++++++++++-
+ Telegram/SourceFiles/data/data_stories.h      |  6 +++
+ .../view/history_view_contact_status.cpp      |  5 ++-
+ 7 files changed, 84 insertions(+), 7 deletions(-)
 
 diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
 index 0000000..0000000 100644
@@ -17,7 +21,7 @@ index 0000000..0000000 100644
  "lng_entiny_confirm_gif_text" = "Send this GIF?";
  "lng_entiny_ghost_silent" = "Send messages without sound";
  "lng_entiny_silent_signup" = "Don't notify contacts on sign up";
-+"lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat";
++"lng_entiny_hide_proxy_sponsor" = "Proxy sponsor chat and stories";
 +"lng_entiny_hide_business_bot" = "Business bot panel";
  "lng_start_msgs" = "Start Messaging";
  
@@ -26,27 +30,64 @@ diff --git a/Telegram/SourceFiles/data/components/promo_suggestions.cpp b/Telegr
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/data/components/promo_suggestions.cpp
 +++ b/Telegram/SourceFiles/data/components/promo_suggestions.cpp
-@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -15,7 +15,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_changes.h"
  #include "data/data_histories.h"
  #include "data/data_session.h"
++#include "data/data_stories.h"
  #include "data/data_user.h"
 +#include "entiny/config/entiny_config.h"
  #include "history/history.h"
  #include "main/main_session.h"
  #include "main/main_session_settings.h"
-@@ -53,6 +54,11 @@ PromoSuggestions::PromoSuggestions(
+@@ -53,6 +55,13 @@ PromoSuggestions::PromoSuggestions(
  	) | rpl::on_next([=] {
  		refreshTopPromotion();
  	}, _lifetime);
 +
 +	::Entiny::Config::HideProxySponsor.changes(
 +	) | rpl::on_next([=] {
++		_session->data().stories().entinyHideSponsor(
++			::Entiny::Config::HideProxySponsor.current() ? _entinyProxySponsor : PeerId());
 +		invalidate();
 +	}, _lifetime);
  }
  
  PromoSuggestions::~PromoSuggestions() = default;
-@@ -136,7 +142,9 @@ void PromoSuggestions::refreshTopPromotion() {
+@@ -86,6 +95,10 @@ void PromoSuggestions::refreshTopPromotion() {
+ 		topPromotionDelayed(now, next);
+ 		return;
+ 	}
++	if (_topPromotionKey != key && _entinyProxySponsor) {
++		_entinyProxySponsor = {};
++		_session->data().stories().entinyHideSponsor({});
++	}
+ 	_topPromotionKey = key;
+ 	_topPromotionRequestId = _session->api().request(MTPhelp_GetPromoData(
+ 	)).done([=](const MTPhelp_PromoData &result) {
+@@ -99,6 +112,8 @@ void PromoSuggestions::refreshTopPromotion() {
+ 			_topPromotionNextRequestTime);
+ 
+ 		result.match([&](const MTPDhelp_promoDataEmpty &data) {
++			_entinyProxySponsor = {};
++			_session->data().stories().entinyHideSponsor({});
+ 			setTopPromoted(nullptr, QString(), QString());
+ 			if (!_pendingSuggestions.empty() || _custom) {
+ 				_pendingSuggestions.clear();
+@@ -106,6 +121,12 @@ void PromoSuggestions::refreshTopPromotion() {
+ 				_refreshed.fire({});
+ 			}
+ 		}, [&](const MTPDhelp_promoData &data) {
++			const auto sponsor = (data.is_proxy() && data.vpeer())
++				? peerFromMTP(*data.vpeer())
++				: PeerId();
++			_entinyProxySponsor = peerIsChannel(sponsor) ? sponsor : PeerId();
++			_session->data().stories().entinyHideSponsor(
++				::Entiny::Config::HideProxySponsor.current() ? _entinyProxySponsor : PeerId());
+ 			_session->data().processChats(data.vchats());
+ 			_session->data().processUsers(data.vusers());
+ 
+@@ -136,7 +157,9 @@ void PromoSuggestions::refreshTopPromotion() {
  					|= _dismissedSuggestions.emplace(qs(suggestion)).second;
  			}
  
@@ -57,6 +98,150 @@ index 0000000..0000000 100644
  				const auto peerId = peerFromMTP(*peer);
  				const auto history = _session->data().history(peerId);
  				setTopPromoted(
+diff --git a/Telegram/SourceFiles/data/components/promo_suggestions.h b/Telegram/SourceFiles/data/components/promo_suggestions.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/components/promo_suggestions.h
++++ b/Telegram/SourceFiles/data/components/promo_suggestions.h
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #pragma once
+ 
+ #include "base/timer.h"
++#include "data/data_peer_id.h"
+ 
+ class History;
+ 
+@@ -89,6 +90,7 @@ private:
+ 	std::vector<UserId> _contactBirthdays;
+ 	std::vector<UserId> _contactBirthdaysToday;
+ 
++	PeerId _entinyProxySponsor;
+ 	mtpRequestId _topPromotionRequestId = 0;
+ 	std::pair<QString, uint32> _topPromotionKey;
+ 	TimeId _topPromotionNextRequestTime = TimeId(0);
+diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_channel.cpp
++++ b/Telegram/SourceFiles/data/data_channel.cpp
+@@ -1225,15 +1225,18 @@ const Data::AllowedReactions &ChannelData::allowedReactions() const {
+ }
+ 
+ bool ChannelData::hasActiveStories() const {
+-	return flags() & Flag::HasActiveStories;
++	return (flags() & Flag::HasActiveStories)
++		&& !owner().stories().entinySponsorHidden(id);
+ }
+ 
+ bool ChannelData::hasUnreadStories() const {
+-	return flags() & Flag::HasUnreadStories;
++	return (flags() & Flag::HasUnreadStories)
++		&& !owner().stories().entinySponsorHidden(id);
+ }
+ 
+ bool ChannelData::hasActiveVideoStream() const {
+-	return flags() & Flag::HasActiveVideoStream;
++	return (flags() & Flag::HasActiveVideoStream)
++		&& !owner().stories().entinySponsorHidden(id);
+ }
+ 
+ void ChannelData::setStoriesState(StoriesState state) {
+diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_stories.cpp
++++ b/Telegram/SourceFiles/data/data_stories.cpp
+@@ -807,7 +807,40 @@ void Stories::preloadListsMore() {
+ 	}
+ }
+ 
++void Stories::entinyHideSponsor(PeerId id) {
++	if (_entinyHiddenSponsor == id) {
++		return;
++	}
++	const auto previous = _entinyHiddenSponsor;
++	_entinyHiddenSponsor = id;
++	for (const auto list : { StorySourcesList::NotHidden, StorySourcesList::Hidden }) {
++		notifySourcesChanged(list);
++		preloadSourcesChanged(list);
++	}
++	for (const auto changed : { previous, id }) {
++		if (changed) {
++			_sourceChanged.fire_copy(changed);
++			if (const auto peer = _owner->peerLoaded(changed)) {
++				if (const auto history = _owner->historyLoaded(peer)) {
++					history->updateChatListEntryPostponed();
++				}
++				session().changes().peerUpdated(peer, PeerUpdate::Flag::StoriesState);
++			}
++		}
++	}
++}
++
+ void Stories::notifySourcesChanged(StorySourcesList list) {
++	const auto index = static_cast<int>(list);
++	auto &visible = _entinyVisibleSources[index];
++	if (_entinyHiddenSponsor) {
++		visible = _sources[index];
++		std::erase_if(visible, [&](const auto &info) {
++			return info.id == _entinyHiddenSponsor;
++		});
++	} else {
++		visible.clear();
++	}
+ 	_sourcesChanged[static_cast<int>(list)].fire({});
+ 	if (list == StorySourcesList::Hidden) {
+ 		pushHiddenCountsToFolder();
+@@ -1152,13 +1185,18 @@ std::shared_ptr<HistoryItem> Stories::resolveItem(FullStoryId id) {
+ }
+ 
+ const StoriesSource *Stories::source(PeerId id) const {
++	if (entinySponsorHidden(id)) {
++		return nullptr;
++	}
+ 	const auto i = _all.find(id);
+ 	return (i != end(_all)) ? &i->second : nullptr;
+ }
+ 
+ const std::vector<StoriesSourceInfo> &Stories::sources(
+ 		StorySourcesList list) const {
+-	return _sources[static_cast<int>(list)];
++	return _entinyHiddenSponsor
++		? _entinyVisibleSources[static_cast<int>(list)]
++		: _sources[static_cast<int>(list)];
+ }
+ 
+ rpl::producer<> Stories::sourcesChanged(StorySourcesList list) const {
+@@ -2572,7 +2610,7 @@ bool Stories::rebuildPreloadSources(StorySourcesList list) {
+ 	}
+ 	auto now = std::vector<FullStoryId>();
+ 	auto processed = 0;
+-	for (const auto &source : _sources[index]) {
++	for (const auto &source : sources(list)) {
+ 		const auto i = _all.find(source.id);
+ 		if (i != end(_all)) {
+ 			if (const auto id = i->second.toOpen().id) {
+diff --git a/Telegram/SourceFiles/data/data_stories.h b/Telegram/SourceFiles/data/data_stories.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_stories.h
++++ b/Telegram/SourceFiles/data/data_stories.h
+@@ -184,6 +184,10 @@ public:
+ 	Story *applySingle(PeerId peerId, const MTPstoryItem &story);
+ 	void loadAround(FullStoryId id, StoriesContext context);
+ 
++	void entinyHideSponsor(PeerId id);
++	[[nodiscard]] bool entinySponsorHidden(PeerId id) const {
++		return _entinyHiddenSponsor && _entinyHiddenSponsor == id;
++	}
+ 	const StoriesSource *source(PeerId id) const;
+ 	[[nodiscard]] const std::vector<StoriesSourceInfo> &sources(
+ 		StorySourcesList list) const;
+@@ -435,6 +439,8 @@ private:
+ 		base::flat_set<not_null<HistoryItem*>>> _dependentMessages;
+ 
+ 	std::unordered_map<PeerId, StoriesSource> _all;
++	PeerId _entinyHiddenSponsor;
++	std::vector<StoriesSourceInfo> _entinyVisibleSources[kStorySourcesListCount];
+ 	std::vector<StoriesSourceInfo> _sources[kStorySourcesListCount];
+ 	rpl::event_stream<> _sourcesChanged[kStorySourcesListCount];
+ 	bool _sourcesLoaded[kStorySourcesListCount] = { false };
 diff --git a/Telegram/SourceFiles/history/view/history_view_contact_status.cpp b/Telegram/SourceFiles/history/view/history_view_contact_status.cpp
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/history/view/history_view_contact_status.cpp

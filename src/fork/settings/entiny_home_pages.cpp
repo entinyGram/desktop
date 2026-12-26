@@ -30,6 +30,11 @@ void BuildDialogs(SectionBuilder &builder) {
 		Config::HideFolderCounters);
 	AddEntinyToggle(
 		builder,
+		u"entiny/unlimited-pinned-chats"_q,
+		tr::lng_entiny_unlimited_pinned_chats(),
+		Config::UnlimitedPinnedChats);
+	AddEntinyToggle(
+		builder,
 		u"entiny/unread-chats-first"_q,
 		tr::lng_entiny_unread_chats_first(),
 		Config::UnreadChatsFirst);
@@ -170,6 +175,11 @@ void BuildProfile(SectionBuilder &builder) {
 		u"entiny/registration-date"_q,
 		tr::lng_entiny_registration_date(),
 		Config::ShowRegistrationDate);
+	AddEntinyToggle(
+		builder,
+		u"entiny/profile-restrictions"_q,
+		tr::lng_entiny_profile_restrictions_setting(),
+		Config::ProfileRestrictions);
 	AddEntinyToggle(
 		builder,
 		u"entiny/linked-channel"_q,

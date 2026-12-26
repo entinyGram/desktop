@@ -25,7 +25,7 @@ diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceF
 index 0000000..0000000 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -2125,6 +2125,7 @@ void Filler::fillProfileActions() {
+@@ -2146,6 +2146,7 @@ void Filler::fillProfileActions() {
  
  void Filler::fillRepliesActions() {
  	if (_topic) {

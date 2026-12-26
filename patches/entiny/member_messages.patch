@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oleksii Kulinich <entaytion@gmail.com>
+Date: Sat, 26 Dec 2026 16:06:21 +0200
+Subject: view messages from a group member through the participant menu.
+
+---
+ Telegram/CMakeLists.txt                               |  1 +
+ Telegram/Resources/langs/lang.strings                 |  3 +++
+ .../SourceFiles/boxes/peers/edit_participants_box.cpp | 11 +++++++++++
+ 3 files changed, 15 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1081,6 +1081,7 @@ PRIVATE
+     entiny/profile/entiny_local_names.cpp
+     entiny/profile/entiny_local_names.h
+     entiny/profile/entiny_phone_country.h
++    entiny/profile/entiny_member_messages.h
+     entiny/profile/entiny_contact_changes.cpp
+     entiny/profile/entiny_contact_changes.h
+     entiny/profile/entiny_contact_presence.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -685,6 +685,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_regex_rule_added" = "Rule added";
+ "lng_entiny_regex_rule_appended" = "Added to the rule";
+ "lng_entiny_regex_rule_limit" = "This list already has the maximum number of rules";
++"lng_entiny_member_messages" = "View messages";
++"lng_entiny_member_messages_menu" = "View messages in the member menu";
+ "lng_entiny_zalgo_filter" = "Zalgo filter";
+ "lng_entiny_side_button_action" = "Share button action";
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+@@ -10165,6 +10167,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_many_accounts_warning" = "Shows a confirmation warning before adding a ninth or later account.";
+ "lng_entiny_desc_markdown_links" = "Send [text](https://example.com) as a clickable link.";
+ "lng_entiny_desc_match_composer_text_size" = "Apply the custom message font size to the input field in new chat views.";
++"lng_entiny_desc_member_messages" = "Adds View messages to the member list menu in groups.";
+ "lng_entiny_desc_mention_separator" = "Appends a chosen punctuation separator automatically after inserted user mentions.";
+ "lng_entiny_desc_mention_separator_bots" = "Also append the mention separator after bot mentions.";
+ "lng_entiny_desc_menu_clear_cache_enabled" = "Adds a shortcut to clear the current account's media cache from the main menu.";
+diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
++++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/text/text_utilities.h"
+ #include "info/profile/info_profile_values.h"
+ #include "window/window_session_controller.h"
++#include "entiny/profile/entiny_member_messages.h"
+ #include "history/history.h"
+ #include "history/view/history_view_message.h"
+ #include "styles/style_chat.h"
+@@ -2063,6 +2064,16 @@ base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(
+ 				? &st::menuIconProfile
+ 				: &st::menuIconInfo));
+ 	}
++	if (user
++		&& _navigation
++		&& ::Entiny::MemberMessages::Available(_peer)) {
++		result->addAction(
++			tr::lng_entiny_member_messages(tr::now),
++			crl::guard(this, [=] {
++				::Entiny::MemberMessages::Open(_navigation, _peer, user);
++			}),
++			&st::menuIconSearch);
++	}
+ 	if (user && SupportsMemberTags(_peer)) {
+ 		const auto isSelf = user->isSelf();
+ 		const auto canEditSelf = isSelf

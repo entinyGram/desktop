@@ -96,9 +96,9 @@ index 0000000..0000000 100644
  			::Entiny::Chats::ForwardAll(show, peer, topicRootId);
  		}, &st::menuIconForward);
  	}
-@@ -2002,15 +2007,17 @@ void Filler::fillHistoryActions() {
- 		addJoinChat();
- 		addSendGift();
+@@ -2023,15 +2028,17 @@ void Filler::fillHistoryActions() {
+ 			}
+ 		}
  	}
 -	::Entiny::Chats::AddSilentBroadcastAction(_peer, _addAction);
 -	::Entiny::Ghost::AddOverridesAction(_peer, addEntiny);
@@ -117,7 +117,7 @@ index 0000000..0000000 100644
  			(hidden ? tr::lng_entiny_show_pinned_bar : tr::lng_entiny_hide_pinned_bar)(tr::now),
  			[=] { ::Entiny::Chats::SetPinnedBarHidden(peer, !hidden); },
  			hidden ? &st::menuIconPin : &st::menuIconUnpin);
-@@ -2032,29 +2039,45 @@ void Filler::fillHistoryActions() {
+@@ -2053,29 +2060,45 @@ void Filler::fillHistoryActions() {
  	addDirectMessages();
  	addExportChat();
  	if (::Entiny::Config::AddToFolderInChat.current()) {
