@@ -1,0 +1,244 @@
+name: Build entinyGram Desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-latest
+            archive: entinygram-linux-x64.tar.gz
+          - platform: macos-arm64
+            runner: macos-latest
+            archive: entinygram-macos-arm64.zip
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check build credentials
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          if [[ ! "$TG_API_ID" =~ ^[1-9][0-9]*$ || ! "$TG_API_HASH" =~ ^[[:xdigit:]]{32}$ ]]; then
+            echo "::error::Set valid TG_API_ID and TG_API_HASH repository secrets."
+            exit 1
+          fi
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+
+      - name: Fetch pinned Telegram Desktop and submodules
+        run: |
+          pin=$(tr -d '[:space:]' < upstream-commit)
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
+          git init worktree
+          git -C worktree remote add upstream https://github.com/telegramdesktop/tdesktop.git
+          git -C worktree fetch --depth=1 upstream "$pin"
+          git -C worktree checkout --detach "$pin"
+          git -C worktree submodule update --init --recursive --jobs 4 --depth=1
+
+      - name: Restore patch series and link fork sources
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r entry || [[ -n "$entry" ]]; do
+            git -C worktree apply --index --whitespace=nowarn "../patches/$entry"
+            count=$((count + 1))
+          done < series
+          test "$count" -gt 0
+          echo "Applied $count patches"
+          git -C worktree/Telegram/lib_ui apply --index ../../../patches/lib_ui/lib_ui.patch
+          mkdir -p worktree/.git/info
+          touch worktree/.git/info/exclude
+          bun install --frozen-lockfile
+          bun run setup
+          test worktree/Telegram/SourceFiles/entiny -ef src/fork
+          test worktree/Telegram/Resources/entiny -ef src/res/brand/assets
+          # Ninja's language subset generator skips symlinked source directories.
+          unlink worktree/Telegram/SourceFiles/entiny
+          cp -R src/fork worktree/Telegram/SourceFiles/entiny
+          bun run check-translations
+
+      - name: Build Linux x64 with the upstream Rocky Linux image
+        if: runner.os == 'Linux'
+        env:
+          # The 2026-11-23 image includes Boost.Regex 1.90 required by the pinned desktop sources.
+          IMAGE: ghcr.io/telegramdesktop/tdesktop/centos_env@sha256:1b5f68f59cc34080f2e5ae378b5e06dbd924c174f760439c9413dfedc3cab1a1
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$PWD/worktree:/usr/src/tdesktop" \
+            -v "$PWD/src:$PWD/src:ro" \
+            -v "$PWD/changelogs:/usr/src/changelogs:ro" \
+            -v "$RUNNER_TEMP/out:/usr/src/tdesktop/out" \
+            -e TG_API_ID -e TG_API_HASH -e CONFIG=Release -e KEEP_GOING=1 -e CMAKE_BUILD_PARALLEL_LEVEL=3 \
+            "$IMAGE" bash -ec '
+              exec Telegram/build/docker/centos_env/build.sh \
+                -DCMAKE_CONFIGURATION_TYPES=Release \
+                -DCMAKE_INSTALL_BINDIR=bin -DCMAKE_INSTALL_LIBEXECDIR=bin \
+                -DTDESKTOP_API_ID="$TG_API_ID" -DTDESKTOP_API_HASH="$TG_API_HASH"
+            ' 2>&1 | awk '!index($0, ENVIRON["TG_API_ID"]) && !index($0, ENVIRON["TG_API_HASH"])'
+
+      - name: Archive Linux binaries
+        if: runner.os == 'Linux'
+        run: |
+          cd "$RUNNER_TEMP/out/Release"
+          test -x entinygram
+          test -x TelegramDesktop/TelegramWidgetHelper
+          tar -czf "$RUNNER_TEMP/${{ matrix.archive }}" entinygram TelegramDesktop/TelegramWidgetHelper
+
+      - name: Set up macOS toolchain
+        if: runner.os == 'macOS'
+        env:
+          PREPARE_HASH: ${{ hashFiles('upstream-commit', 'worktree/Telegram/build/prepare/**', 'worktree/Telegram/build/qt_version.py') }}
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          brew install automake libtool meson nasm ninja pkg-config wget
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          minimum=$(/usr/libexec/PlistBuddy -c 'Print :SupportedTargets:macosx:MinimumDeploymentTarget' "$sdk/SDKSettings.plist")
+          toolchain=$( (xcodebuild -version; xcrun clang --version; cat "$sdk/SDKSettings.plist") | shasum -a 256 | cut -d' ' -f1)
+          {
+            echo "SDKROOT=$sdk"
+            echo "MACOSX_DEPLOYMENT_TARGET=$minimum"
+            echo "MAC_LIBS_KEY=macos-libs-$toolchain-$PREPARE_HASH"
+          } >> "$GITHUB_ENV"
+
+      - name: Restore macOS libraries
+        if: runner.os == 'macOS'
+        id: mac-libs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ env.MAC_LIBS_KEY }}-complete
+          restore-keys: ${{ env.MAC_LIBS_KEY }}-partial-
+
+      - name: Prepare macOS libraries
+        if: runner.os == 'macOS' && steps.mac-libs.outputs.cache-hit != 'true'
+        id: prepare-libs
+        env:
+          TDESKTOP_MAC_TOOLCHAIN: system
+        run: |
+          # Seed the generated crate with wallet-engine's lockfile for yanked serde 1.0.229.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('worktree/Telegram/build/prepare/prepare.py')
+          source = path.read_text()
+          add = '    cargo add --path ../wallet-engine'
+          if source.count(add) != 1:
+              raise SystemExit('Unexpected macOS wallet-engine preparation command')
+          path.write_text(source.replace(add, '    cp ../wallet-engine/Cargo.lock Cargo.lock\n' + add))
+          PY
+          python3 worktree/Telegram/build/prepare/prepare.py silent
+
+      - name: Trim macOS library cache
+        if: ${{ !cancelled() && (steps.prepare-libs.outcome == 'success' || steps.prepare-libs.outcome == 'failure') }}
+        id: trim-libs
+        env:
+          PREPARED: ${{ steps.prepare-libs.outcome }}
+        run: |
+          [[ -d Libraries/cache_keys && -d ThirdParty/cache_keys ]] || exit 0
+          key="$MAC_LIBS_KEY-complete"
+          if [[ "$PREPARED" == failure ]]; then
+            count=$(find Libraries/cache_keys ThirdParty/cache_keys -type f | wc -l | tr -d ' ')
+            (( count > 0 )) || exit 0
+            key="$MAC_LIBS_KEY-partial-$count"
+          fi
+          # prepare.py checks stage directories even when the installed files live in Libraries/local.
+          for stage in Libraries/qt_* Libraries/tdesktop_rust; do
+            [[ -d "$stage" ]] && find "$stage" -mindepth 1 -delete
+          done
+          rm -rf ThirdParty/rust/cargo/registry Libraries/wallet-engine/bindgen/cpp/target \
+            Libraries/{tg_owt,crashpad,tde2e}/out/{Debug*,Release.*}
+          find Libraries -type d -name .git -prune -exec rm -rf {} +
+          find Libraries -type f ! \( -name '*.a' -o -name '*.h' -o -name '*.hpp' \
+            -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name macos_toolchain.json \
+            -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' \
+            -o -path 'Libraries/tlottie/*' -o -path 'Libraries/wallet-engine/*' \
+            -o -path '*/patches/*' -o -path 'Libraries/local/*' -o -perm +111 \) -delete
+          du -sh Libraries ThirdParty
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Cache macOS libraries before building the app
+        if: ${{ !cancelled() && steps.trim-libs.outputs.key != '' && steps.trim-libs.outputs.key != steps.mac-libs.outputs.cache-matched-key }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ steps.trim-libs.outputs.key }}
+
+      - name: Prepare the macOS bundle template
+        if: runner.os == 'macOS'
+        run: |
+          # temporary_outdated.patch removes the macOS bundle template.
+          if [[ ! -f worktree/Telegram/Telegram.plist ]]; then
+            cmake_root=$(cmake --system-information | sed -n 's/^CMAKE_ROOT "\(.*\)"$/\1/p')
+            cp "$cmake_root/Modules/MacOSXBundleInfo.plist.in" worktree/Telegram/Telegram.plist
+          fi
+
+      - name: Build macOS arm64 with Ninja
+        if: runner.os == 'macOS'
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          qt=$(cd worktree/Telegram/build && python3 -c 'import os, qt_version; qt_version.resolve(""); print(os.environ["QT"])')
+          QT="$qt" cmake -S worktree -B "$RUNNER_TEMP/out" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_SYSROOT="$SDKROOT" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DDESKTOP_APP_MAC_ARCH=arm64 \
+            -DDESKTOP_APP_DISABLE_SWIFT6=ON -DDESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -DDESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -DTDESKTOP_API_ID="$TG_API_ID" -DTDESKTOP_API_HASH="$TG_API_HASH" \
+            2>&1 | awk '!index($0, ENVIRON["TG_API_ID"]) && !index($0, ENVIRON["TG_API_HASH"])'
+          cmake --build "$RUNNER_TEMP/out" --target Telegram --parallel 3 -- -k 0 \
+            2>&1 | awk '!index($0, ENVIRON["TG_API_ID"]) && !index($0, ENVIRON["TG_API_HASH"])'
+
+      - name: Ad-hoc sign and archive macOS app
+        if: runner.os == 'macOS'
+        run: |
+          app="$RUNNER_TEMP/out/entinygram.app"
+          test -x "$app/Contents/MacOS/entinygram"
+          test -x "$app/Contents/Helpers/TelegramWidgetHelper"
+          plist="$app/Contents/Info.plist"
+          version=$(awk '$1 == "AppVersionOriginal" {print $2}' worktree/Telegram/build/version)
+          plutil -replace CFBundleName -string entinyGram "$plist"
+          plutil -replace CFBundleIdentifier -string com.entinygram.desktop "$plist"
+          plutil -replace CFBundleVersion -string "$version" "$plist"
+          plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+          plutil -replace CFBundleIconFile -string Icon.icns "$plist"
+          plutil -insert NSCameraUsageDescription -string 'Use the camera for video calls and messages.' "$plist"
+          plutil -insert NSMicrophoneUsageDescription -string 'Use the microphone for calls and voice messages.' "$plist"
+          plutil -insert NSLocationUsageDescription -string 'Share your location in chats.' "$plist"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/${{ matrix.archive }}"
+
+      - name: Upload ${{ matrix.platform }} archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: entinygram-${{ matrix.platform }}
+          path: ${{ runner.temp }}/${{ matrix.archive }}
+          if-no-files-found: error
+          compression-level: 0
