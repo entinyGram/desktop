@@ -272,6 +272,7 @@ entiny/settings_titles.patch
 entiny/strict_downloads.patch
 entiny/timed_profile_media.patch
 entiny/translate_menu.patch
+entiny/chat_range.patch
 entiny/video_2k.patch
 entiny/video_files.patch
 entiny/view_once.patch

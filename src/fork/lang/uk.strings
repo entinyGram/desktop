@@ -475,7 +475,7 @@
 "lng_entiny_side_button_action_info" = "Що робить кругла кнопка поряд з постами каналів і пересланими повідомленнями.";
 "lng_entiny_forward_no_quote" = "Пересилка без цитування";
 "lng_entiny_select_all" = "Вибрати всі";
-"lng_entiny_shared_media_range" = "Вибір діапазону в спільних медіа";
+"lng_entiny_shared_media_range" = "Вибір діапазону в чатах, темах і спільних медіа";
 "lng_entiny_select_between" = "Вибрати елементи між виділеними";
 "lng_entiny_no_forward_selection_cap" = "Зняти ліміт вибору повідомлень у чатах і спільних медіа";
 "lng_entiny_many_accounts_title" = "Багато акаунтів";

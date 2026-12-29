@@ -172,6 +172,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - replace preview hosts for links such as x, instagram, tiktok, reddit, bluesky, pixiv and facebook, on by default; optionally rewrite those links on paste and reload a message preview from its menu
 - forward all forwardable messages from a chat and select all loaded items from the shared media selection menu, off by default
 - select the loaded items between two selected items in shared media, off by default
+- use the same range option in chats and topics to fill gaps between selected messages within the current selection limit
 - warn before adding a ninth or later account, off by default
 - allow up to 16 accounts without a Premium requirement, off by default
 - remove the message selection cap in shared media and global media search, off by default

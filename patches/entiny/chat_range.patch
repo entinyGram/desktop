@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graveyard9988 <116078041+Graveyard9988@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 23:04:02 +0330
+Subject: select loaded messages between selected items in chats and topics.
+
+---
+ Telegram/CMakeLists.txt                       |  1 +
+ Telegram/Resources/langs/lang.strings         |  2 +-
+ .../history/history_inner_widget.cpp          | 36 +++++++++++++++++++
+ .../view/history_view_context_menu.cpp        |  5 +++
+ .../history/view/history_view_element.cpp     |  7 ++--
+ .../history/view/history_view_element.h       |  1 +
+ .../history/view/history_view_list_widget.cpp | 32 +++++++++++++++++
+ .../history/view/history_view_list_widget.h   |  2 ++
+ 8 files changed, 83 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1067,6 +1067,7 @@ PRIVATE
+     entiny/calendar/entiny_jump_to_beginning.h
+     entiny/chats/entiny_chats.cpp
+     entiny/chats/entiny_chats.h
++    entiny/chats/entiny_selection_range.h
+     entiny/chats/entiny_channel_discuss.cpp
+     entiny/chats/entiny_channel_discuss.h
+     entiny/chats/entiny_channel_preview.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -873,7 +873,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_side_button_action_info" = "What the round button next to channel posts and forwarded messages does.";
+ "lng_entiny_forward_no_quote" = "No-Quote forward";
+ "lng_entiny_select_all" = "Select all";
+-"lng_entiny_shared_media_range" = "Select a range in shared media";
++"lng_entiny_shared_media_range" = "Select a range in chats, topics and shared media";
+ "lng_entiny_select_between" = "Select items between";
+ "lng_entiny_no_forward_selection_cap" = "Remove the message selection limit in chats and shared media";
+ "lng_entiny_many_accounts_title" = "Many accounts";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_inner_widget.h"
+ #include "entiny/chats/entiny_chat_snowflakes.h"
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/chats/entiny_selection_range.h"
+ #include "entiny/config/entiny_config.h"
+ 
+ #include "api/api_polls.h"
+@@ -3955,6 +3956,41 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 		}
+ 	}
+ 
++	const auto between = [this]() -> std::vector<not_null<HistoryItem*>> {
++		if (_selected.size() < 2 || _chooseForReportReason || hasSelectRestriction()
++			|| !::Entiny::Config::SharedMediaRange.current()) {
++			return {};
++		}
++		auto range = ::Entiny::SelectionRange<not_null<HistoryItem*>>(
++			int(_selected.size()), selectionLimit());
++		for (const auto history : { _migrated, _history.get() }) {
++			if (!history) continue;
++			for (const auto &block : history->blocks) {
++				for (const auto &view : block->messages) {
++					if (range.done()) {
++						return range.take();
++					}
++					if (view->entinyFiltered()) {
++						continue;
++					}
++					const auto item = view->data();
++					range.visit(item, _selected.contains(item), item->canBeSelected());
++				}
++			}
++		}
++		return range.take();
++	};
++	if (isUponSelected > 1 && !between().empty()) {
++		_menu->addAction(tr::lng_entiny_select_between(tr::now), [=] {
++			for (const auto item : between()) {
++				changeSelection(&_selected, item, SelectAction::Select);
++			}
++			_accessibilitySelectionAnchor = nullptr;
++			update();
++			_widget->updateTopBarSelection();
++		}, &st::menuIconSelect);
++	}
++
+ 	if (isUponSelected > 1
+ 		&& ::Entiny::Config::MessageShot.current()
+ 		&& !hasCopyRestrictionForSelected()) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -1332,6 +1332,11 @@ bool AddClearSelectionAction(
+ 	if (!request.overSelection || request.selectedItems.empty()) {
+ 		return false;
+ 	}
++	if (!list->entinyBetween().empty()) {
++		menu->addAction(tr::lng_entiny_select_between(tr::now), [=] {
++			list->entinySelectBetween();
++		}, &st::menuIconSelect);
++	}
+ 	menu->addAction(tr::lng_context_clear_selection(tr::now), [=] {
+ 		list->cancelSelection();
+ 	}, &st::menuIconSelect);
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -1652,8 +1652,11 @@ bool Element::isHiddenByGroup() const {
+ }
+ 
+ bool Element::isHidden() const {
+-	return isHiddenByGroup()
+-		|| ::Entiny::LocalHide::IsHidden(data())
++	return isHiddenByGroup() || entinyFiltered();
++}
++
++bool Element::entinyFiltered() const {
++	return ::Entiny::LocalHide::IsHidden(data())
+ 		|| ::Entiny::LocalHide::IsBlockedInGroup(data())
+ 		|| ::Entiny::ShadowBan::IsHidden(data())
+ 		|| ::Entiny::TextCleaner::Hides(data())
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.h b/Telegram/SourceFiles/history/view/history_view_element.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.h
++++ b/Telegram/SourceFiles/history/view/history_view_element.h
+@@ -525,6 +525,7 @@ public:
+ 	[[nodiscard]] virtual bool bottomInfoIsWide() const;
+ 
+ 	[[nodiscard]] bool isHiddenByGroup() const;
++	[[nodiscard]] bool entinyFiltered() const;
+ 	[[nodiscard]] virtual bool isHidden() const;
+ 
+ 	[[nodiscard]] bool isIsolatedEmoji() const {
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/controls/history_view_forward_panel.h"
+ #include "entiny/chats/entiny_chat_snowflakes.h"
+ #include "entiny/chats/entiny_chats.h"
++#include "entiny/chats/entiny_selection_range.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/deleted/entiny_deleted.h"
+ 
+@@ -2278,6 +2279,37 @@ bool ListWidget::canSelectItemsUpTo(not_null<HistoryItem*> item) const {
+ 	return !hasSelectRestriction() && !selectionUpTo(item).empty();
+ }
+ 
++std::vector<not_null<HistoryItem*>> ListWidget::entinyBetween() const {
++	if (_selected.size() < 2 || _chooseForReportReason || hasSelectRestriction()
++		|| (_context != Context::History && _context != Context::Replies)
++		|| !::Entiny::Config::SharedMediaRange.current()) {
++		return {};
++	}
++	auto range = ::Entiny::SelectionRange<not_null<HistoryItem*>>(
++		int(_selected.size()), selectionLimit());
++	for (const auto &view : _items) {
++		if (range.done()) {
++			return range.take();
++		}
++		if (view->entinyFiltered()) {
++			continue;
++		}
++		const auto item = view->data();
++		range.visit(item, _selected.contains(item->fullId()),
++			_delegate->listIsItemGoodForSelection(item));
++	}
++	return range.take();
++}
++
++void ListWidget::entinySelectBetween() {
++	for (const auto item : entinyBetween()) {
++		changeSelection(_selected, item, SelectAction::Select);
++	}
++	_accessibilitySelectionAnchor = nullptr;
++	pushSelectedItems();
++	update();
++}
++
+ bool ListWidget::canSelectLoadedItems() const {
+ 	return !hasSelectRestriction() && selectionLimit() != MaxSelectedItems;
+ }
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.h b/Telegram/SourceFiles/history/view/history_view_list_widget.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.h
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.h
+@@ -408,6 +408,8 @@ public:
+ 	void selectItem(not_null<HistoryItem*> item);
+ 	void selectItemAsGroup(not_null<HistoryItem*> item);
+ 	void selectLoadedItems();
++	[[nodiscard]] std::vector<not_null<HistoryItem*>> entinyBetween() const;
++	void entinySelectBetween();
+ 	[[nodiscard]] bool canSelectLoadedItems() const;
+ 	void selectItemsUpTo(not_null<HistoryItem*> item);
+ 	[[nodiscard]] bool canSelectItemsUpTo(

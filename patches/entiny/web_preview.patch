@@ -15,7 +15,7 @@ diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
 index 0000000..0000000 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -1136,6 +1136,8 @@ PRIVATE
+@@ -1137,6 +1137,8 @@ PRIVATE
      entiny/deleted/entiny_archive_media.h
      entiny/chats/entiny_text_cleaner.cpp
      entiny/chats/entiny_text_cleaner.h
@@ -121,7 +121,7 @@ index 0000000..0000000 100644
  #include "entiny/restrictions/entiny_restrictions.h"
  #include "entiny/saving/entiny_saving.h"
  #include "history/view/history_view_list_widget.h"
-@@ -1444,6 +1445,12 @@ void AddMessageActions(
+@@ -1449,6 +1450,12 @@ void AddMessageActions(
  	AddSaveRichHtmlAction(menu, request, list);
  	AddReportAction(menu, request, list);
  	AddBlockSenderAction(menu, request, list);

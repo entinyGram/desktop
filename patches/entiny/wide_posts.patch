@@ -17,7 +17,7 @@ diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
 index 0000000..0000000 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -1094,6 +1094,8 @@ PRIVATE
+@@ -1095,6 +1095,8 @@ PRIVATE
      entiny/chats/entiny_forward_all.h
      entiny/chats/entiny_local_hide.cpp
      entiny/chats/entiny_local_hide.h
