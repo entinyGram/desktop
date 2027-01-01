@@ -1,0 +1,261 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graveyard9988 <116078041+Graveyard9988@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 23:05:47 +0330
+Subject: keep up to three in-memory drafts with attachments per chat or topic.
+
+---
+ Telegram/Resources/langs/lang.strings         |   4 +
+ .../SourceFiles/data/data_compose_stash.h     |   1 +
+ .../controls/history_view_compose_stash.cpp   | 129 +++++++++++++++++-
+ .../controls/history_view_compose_stash.h     |   2 +
+ 4 files changed, 129 insertions(+), 7 deletions(-)
+
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10474,6 +10474,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_desc_multi_account" = "Raises the account limit to 16 without requiring a Telegram Premium subscription.";
+ "lng_entiny_desc_music_sleep_timer" = "Pause playback after 15, 30 or 60 minutes, or stop after the current track, from the player menu.";
+ "lng_entiny_desc_mutual_contact_icon_left" = "Put the mutual contact icon to the left of the avatar.";
++"lng_entiny_multi_stash" = "Keep multiple drafts in memory";
++"lng_entiny_desc_multi_stash" = "Ctrl+S saves up to three drafts with attachments per chat or topic until exit. Right-click the stash button to choose a draft.";
++"lng_entiny_stash_full" = "Three drafts already saved. Restore or delete one first.";
++"lng_entiny_stash_busy" = "Restore into an empty message field.";
+ "lng_entiny_desc_no_cloud_drafts" = "Keeps unsent text and article drafts on this computer instead of syncing them to Telegram's cloud.";
+ "lng_entiny_desc_no_forward_limit" = "Adds an action to forward all forwardable messages from a chat and select all loaded media.";
+ "lng_entiny_desc_no_forward_selection_cap" = "Removes the 100-item selection cap in chats, shared media and global media search.";
+diff --git a/Telegram/SourceFiles/data/data_compose_stash.h b/Telegram/SourceFiles/data/data_compose_stash.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/data/data_compose_stash.h
++++ b/Telegram/SourceFiles/data/data_compose_stash.h
+@@ -17,6 +17,7 @@ struct ComposeStash {
+ 	Draft draft;
+ 	ForwardDraft forward;
+ 	Ui::PreparedList files;
++	std::unique_ptr<ComposeStash> older;
+ 
+ 	[[nodiscard]] bool hasFiles() const {
+ 		return !files.files.empty() || !files.filesToProcess.empty();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer.h"
+ #include "history/view/history_view_corner_buttons.h"
+ #include "history/history.h"
++#include "entiny/config/entiny_config.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "menu/menu_send.h"
+@@ -75,16 +76,56 @@ StashManager::StashManager(StashManagerDescriptor &&descriptor)
+ 
+ 	_data.buttons->setStashMenuFiller(
+ 		crl::guard(this, [=](not_null<Ui::PopupMenu*> menu) {
+-			if (!current()) {
++			const auto first = current();
++			if (!first) {
++				return;
++			}
++			const auto history = _data.history();
++			const auto key = _data.key();
++			const auto unchanged = [=] {
++				return _data.history() == history && _data.key() == key
++					&& current() == first;
++			};
++			if (first->older) {
++				auto index = 0;
++				for (auto draft = first; draft; draft = draft->older.get(), ++index) {
++					const auto label = tr::lng_stash_restore(tr::now)
++						+ u" #"_q + QString::number(index + 1)
++						+ (draft->hasFiles() ? u" 📎"_q : QString());
++					menu->addAction(label, crl::guard(this, [=] {
++						if (!unchanged()) {
++							return;
++						}
++						auto target = current();
++						for (auto i = 0; target && i < index; ++i) {
++							target = target->older.get();
++						}
++						if (target == draft) {
++							restoreDraft(index);
++						}
++					}));
++				}
++				menu->addAction(tr::lng_context_delete_msg(tr::now) + u" #1"_q,
++					crl::guard(this, [=] {
++						if (unchanged()) {
++							remove();
++						}
++					}), &st::menuIconDelete);
+ 				return;
+ 			}
+ 			FillStashMenu(
+ 				menu,
+ 				_data.show,
+ 				_data.menuDetails(),
+-				crl::guard(this, [=] { remove(); }),
++				crl::guard(this, [=] {
++					if (unchanged()) {
++						remove();
++					}
++				}),
+ 				crl::guard(this, [=](Api::SendOptions options) {
+-					sendStashed(options);
++					if (unchanged()) {
++						sendStashed(options);
++					}
+ 				}));
+ 		}));
+ 
+@@ -129,11 +170,71 @@ bool StashManager::canExchange() const {
+ 	return _data.allowed() && (_data.hasContent() || current());
+ }
+ 
++bool StashManager::hasDraftRoom() const {
++	const auto first = current();
++	if (first && first->older && !::Entiny::Config::MultiStash.current()) {
++		_data.show->showToast(tr::lng_entiny_stash_busy(tr::now));
++		return false;
++	}
++	if (first && first->older && first->older->older) {
++		_data.show->showToast(tr::lng_entiny_stash_full(tr::now));
++		return false;
++	}
++	return true;
++}
++
++void StashManager::restoreDraft(int index) {
++	const auto history = _data.history();
++	if (!history || !_data.allowed() || !current()) {
++		return;
++	}
++	if (_data.hasContent()) {
++		_data.show->showToast(tr::lng_entiny_stash_busy(tr::now));
++		return;
++	}
++	const auto key = _data.key();
++	auto draft = current();
++	for (auto i = 0; i < index && draft; ++i) {
++		draft = draft->older.get();
++	}
++	if (!draft || !checkApplicable(*draft)
++		|| (draft->hasFiles() && _data.filesError(draft->files))) {
++		return;
++	}
++	auto remaining = history->takeComposeStash(key);
++	auto slot = &remaining;
++	for (auto i = 0; i < index; ++i) {
++		slot = &(*slot)->older;
++	}
++	auto chosen = std::move(*slot);
++	*slot = std::move(chosen->older);
++	applyStash(std::move(*chosen));
++	if (remaining) {
++		if (const auto failed = history->composeStash(key)) {
++			failed->older = std::move(remaining);
++		} else {
++			history->setComposeStash(key, std::move(remaining));
++		}
++	}
++	updateButton();
++}
++
+ bool StashManager::exchange() {
+ 	const auto history = _data.history();
+ 	const auto key = history ? _data.key() : Data::DraftKey::None();
+ 	if (!key || !_data.allowed()) {
+ 		return false;
++	} else if (const auto first = history->composeStash(key);
++			first && (first->older || ::Entiny::Config::MultiStash.current())) {
++		if (!_data.hasContent()) {
++			restoreDraft(0);
++		} else if (hasDraftRoom()) {
++			if (auto next = _data.take()) {
++				next->older = history->takeComposeStash(key);
++				history->setComposeStash(key, std::move(next));
++			}
++		}
++		return true;
+ 	} else if (const auto stashed = history->composeStash(key)) {
+ 		if (!checkApplicable(*stashed)) {
+ 			return false;
+@@ -179,7 +280,12 @@ void StashManager::keepFiles(Ui::PreparedList &&files) {
+ 
+ void StashManager::remove() {
+ 	if (const auto history = _data.history()) {
+-		history->setComposeStash(_data.key(), nullptr);
++		const auto key = _data.key();
++		if (auto removed = history->takeComposeStash(key)) {
++			if (removed->older) {
++				history->setComposeStash(key, std::move(removed->older));
++			}
++		}
+ 	}
+ 	updateButton();
+ }
+@@ -188,16 +294,19 @@ void StashManager::sendStashed(Api::SendOptions options) {
+ 	const auto history = _data.history();
+ 	const auto key = history ? _data.key() : Data::DraftKey::None();
+ 	const auto stashed = key ? history->composeStash(key) : nullptr;
+-	if (!stashed || !_data.allowed() || !checkApplicable(*stashed)) {
++	if (!stashed || stashed->older || !_data.allowed()
++		|| !checkApplicable(*stashed)
++		|| (stashed->hasFiles() && _data.filesError(stashed->files))) {
+ 		return;
+ 	}
++	const auto hadFiles = stashed->hasFiles();
+ 	auto kept = _data.take();
+ 	auto taken = history->takeComposeStash(key);
+ 	_openedBox = nullptr;
+ 	applyStash(std::move(*taken));
+ 	if (const auto box = _openedBox.data()) {
+ 		box->sendWithOptions(options);
+-	} else {
++	} else if (!hadFiles) {
+ 		_data.send(options);
+ 	}
+ 	if (kept) {
+@@ -217,6 +326,9 @@ bool StashManager::canTakeFromBox() const {
+ 		return false;
+ 	}
+ 	const auto previous = current();
++	if (previous && (previous->older || ::Entiny::Config::MultiStash.current())) {
++		return hasDraftRoom();
++	}
+ 	return !previous || applicable(*previous);
+ }
+ 
+@@ -245,6 +357,9 @@ void StashManager::takeFromBox(SendFilesStashed &&stashed) {
+ 	}
+ 	_data.clearComposer();
+ 	_data.session->api().saveCurrentDraftToCloud();
++	if (previous && (previous->older || ::Entiny::Config::MultiStash.current())) {
++		result->older = std::move(previous);
++	}
+ 	history->setComposeStash(key, std::move(result));
+ 
+ 	if (previous) {
+@@ -266,7 +381,7 @@ void StashManager::updateButton() {
+ 	const auto stash = current();
+ 	_data.buttons->updateVisibility(
+ 		CornerButtonType::Stash,
+-		stash && applicable(*stash));
++		stash && (applicable(*stash) || (stash->older && _data.allowed())));
+ }
+ 
+ } // namespace HistoryView::Controls
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.h b/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.h
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.h
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_stash.h
+@@ -74,6 +74,8 @@ private:
+ 	[[nodiscard]] bool checkApplicable(const Data::ComposeStash &stash) const;
+ 	void applyStash(Data::ComposeStash &&stash);
+ 	void keepFiles(Ui::PreparedList &&files);
++	void restoreDraft(int index);
++	[[nodiscard]] bool hasDraftRoom() const;
+ 	void remove();
+ 	void sendStashed(Api::SendOptions options);
+ 

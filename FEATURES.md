@@ -240,6 +240,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - streamer mode, off by default: main windows, the media viewer and the app's own notifications are hidden from screen capture; calls, picture in picture and system notifications are not covered
 - show notifications without delay, off by default
 - keep message drafts from being uploaded to the cloud, off by default; formatted article drafts stay on this computer after a restart, clearing a draft is still synced, article drafts require confirmation before saving to the cloud, and drafts from other devices still arrive
+- optionally keep up to three drafts per chat or topic in memory until exit. Press Ctrl+S in the composer or file preview to stash, then use an empty composer to restore the newest or right-click the stash button to choose
 - hide the bot menu button in the message field, off by default
 - disable per-chat themes and wallpapers, off by default
 - hide unread counters on chat folders, off by default

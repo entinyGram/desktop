@@ -442,6 +442,7 @@ Toggle HideMyPhoneNumber("hide_my_phone_number", true);
 Toggle HideOtherPhoneNumbers("hide_other_phone_numbers");
 Toggle InstantNotifications("instant_notifications");
 Toggle NoCloudDrafts("no_cloud_drafts");
+Toggle MultiStash("multi_stash");
 Toggle HideBotMenu("hide_bot_menu_button");
 Toggle DisableChatThemes("disable_chat_themes");
 Toggle HideFolderCounters("hide_folder_counters");

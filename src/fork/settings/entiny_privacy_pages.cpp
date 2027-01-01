@@ -124,6 +124,11 @@ void BuildAnonymity(SectionBuilder &builder) {
 		Config::NoCloudDrafts);
 	AddEntinyToggle(
 		builder,
+		u"entiny/multi-stash"_q,
+		tr::lng_entiny_multi_stash(),
+		Config::MultiStash);
+	AddEntinyToggle(
+		builder,
 		u"entiny/disable-call-debug-upload"_q,
 		tr::lng_entiny_disable_call_debug_upload(),
 		Config::DisableCallDebugUpload);

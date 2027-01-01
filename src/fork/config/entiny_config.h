@@ -274,6 +274,7 @@ extern Toggle HideMyPhoneNumber;
 extern Toggle HideOtherPhoneNumbers;
 extern Toggle InstantNotifications;
 extern Toggle NoCloudDrafts;
+extern Toggle MultiStash;
 extern Toggle HideBotMenu;
 extern Toggle DisableChatThemes;
 extern Toggle HideFolderCounters;

@@ -263,6 +263,7 @@ entiny/refresh_sticker_set.patch
 entiny/rich_copy.patch
 entiny/round_autoplay.patch
 entiny/round_video_512.patch
+entiny/multiple_drafts.patch
 entiny/search_deeplink.patch
 entiny/search_only_matches.patch
 entiny/seekable_gifs.patch

@@ -198,6 +198,7 @@ using Producer = rpl::producer<QString>;
 		{ u"entiny/multi-account"_q, [] { return Producer(tr::lng_entiny_desc_multi_account()); } },
 		{ u"entiny/music-sleep-timer"_q, [] { return Producer(tr::lng_entiny_desc_music_sleep_timer()); } },
 		{ u"entiny/mutual-contact-icon-left"_q, [] { return Producer(tr::lng_entiny_desc_mutual_contact_icon_left()); } },
+		{ u"entiny/multi-stash"_q, [] { return Producer(tr::lng_entiny_desc_multi_stash()); } },
 		{ u"entiny/no-cloud-drafts"_q, [] { return Producer(tr::lng_entiny_desc_no_cloud_drafts()); } },
 		{ u"entiny/no-forward-limit"_q, [] { return Producer(tr::lng_entiny_desc_no_forward_limit()); } },
 		{ u"entiny/no-forward-selection-cap"_q, [] { return Producer(tr::lng_entiny_desc_no_forward_selection_cap()); } },
