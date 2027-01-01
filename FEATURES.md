@@ -8,6 +8,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - keep deleted bot messages in the archive only
 - stay at the reading position after replying when unread messages remain below
 - send inline Markdown links such as `[text](https://example.com)`
+- copy messages, captions and selected text as Markdown from the copy menu, including links, quotes and code fences
 - right-click a mention suggestion to insert a custom visible name, off by default
 
 - disable replying to or quoting locally kept deleted messages, clear the reply bar when a target message is deleted while composing, and strip the reply before sending, off by default

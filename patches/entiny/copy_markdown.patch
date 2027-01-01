@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graveyard9988 <116078041+Graveyard9988@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 23:02:08 +0330
+Subject: copy message text and selections as markdown.
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/lang.strings         |  1 +
+ .../history/history_inner_widget.cpp          | 20 +++++++++++++++++++
+ .../view/history_view_context_menu.cpp        | 15 ++++++++++++++
+ 4 files changed, 38 insertions(+)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1081,6 +1081,8 @@ PRIVATE
+     entiny/chats/entiny_inline_without_via.h
+     entiny/chats/entiny_merge_messages.cpp
+     entiny/chats/entiny_merge_messages.h
++    entiny/chats/entiny_copy_markdown.cpp
++    entiny/chats/entiny_copy_markdown.h
+     entiny/chats/entiny_markdown_links.cpp
+     entiny/chats/entiny_markdown_links.h
+     entiny/chats/entiny_media_status.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -679,6 +679,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_only_selected_edits" = "Save edits only in selected chats";
+ "lng_entiny_skip_deleted_bots" = "Hide deleted bot messages in chats";
+ "lng_entiny_keep_reply_position" = "Stay in place after replying";
++"lng_entiny_copy_markdown" = "Copy as Markdown";
+ "lng_entiny_markdown_links" = "Inline Markdown links";
+ "lng_entiny_send_to_discuss_without_join" = "Write in discussion groups without joining";
+ "lng_entiny_send_inline_without_via" = "Send inline results without via";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "core/phone_click_handler.h"
+ #include "data/data_chat_participant_status.h"
++#include "entiny/chats/entiny_copy_markdown.h"
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/deleted/entiny_deleted.h"
+ #include "entiny/privacy/entiny_shadow_ban.h"
+@@ -3522,6 +3523,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 						}
+ 					},
+ 					&st::menuIconCopy);
++				_menu->addAction(tr::lng_entiny_copy_markdown(tr::now), [=] {
++					if (!showCopyRestrictionForSelected()) {
++						::Entiny::CopyMarkdown(getSelectedText());
++					}
++				}, &st::menuIconCopy);
+ 			}
+ 			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+ 				const auto peer = item->history()->peer;
+@@ -3690,6 +3696,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 						}
+ 					},
+ 					&st::menuIconCopy);
++				_menu->addAction(tr::lng_entiny_copy_markdown(tr::now), [=] {
++					if (!showCopyRestrictionForSelected()) {
++						::Entiny::CopyMarkdown(getSelectedText());
++					}
++				}, &st::menuIconCopy);
+ 			}
+ 			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+ 				const auto peer = item->history()->peer;
+@@ -3797,6 +3808,15 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 							tr::lng_context_copy_text(tr::now),
+ 							[=] { copyContextText(itemId); },
+ 							&st::menuIconCopy);
++						_menu->addAction(tr::lng_entiny_copy_markdown(tr::now), [=] {
++							const auto item = session->data().message(itemId);
++							if (item && !showCopyRestriction(item)) {
++								const auto group = session->data().groups().find(item);
++								::Entiny::CopyMarkdown((asGroup && group)
++									? HistoryGroupText(group)
++									: HistoryItemText(item));
++							}
++						}, &st::menuIconCopy);
+ 					}
+ 					if ((!item->translation() || !_history->translatedTo())
+ 						&& (view->hasVisibleText() || mediaHasTextForCopy)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_toggling_media.h" // Api::ToggleFavedSticker
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/unixtime.h"
++#include "entiny/chats/entiny_copy_markdown.h"
+ #include "entiny/chats/entiny_local_hide.h"
+ #include "entiny/privacy/entiny_shadow_ban.h"
+ #include "entiny/chats/entiny_message_details.h"
+@@ -1878,6 +1879,11 @@ void FillContextMenuItems(
+ 			list->copySelectedText();
+ 			list->clearSelected();
+ 		}, &st::menuIconCopy);
++		result->addAction(tr::lng_entiny_copy_markdown(tr::now), [=] {
++			if (!list->showCopyRestrictionForSelected()) {
++				::Entiny::CopyMarkdown(list->getSelectedText());
++			}
++		}, &st::menuIconCopy);
+ 		if (::Entiny::Config::RegexClean.current()) {
+ 			const auto selected = list->getSelectedText().expanded;
+ 			const auto peer = item ? item->history()->peer.get() : nullptr;
+@@ -1950,6 +1956,15 @@ void FillContextMenuItems(
+ 		if (!link && (view->hasVisibleText() || mediaHasTextForCopy)) {
+ 			if (!list->hasCopyRestriction(view->data())) {
+ 				const auto asGroup = (request.pointState != PointState::GroupPart);
++				result->addAction(tr::lng_entiny_copy_markdown(tr::now), [=] {
++					const auto item = owner->message(itemId);
++					if (item && !list->showCopyRestriction(item)) {
++						const auto group = owner->groups().find(item);
++						::Entiny::CopyMarkdown((asGroup && group)
++							? HistoryGroupText(group)
++							: HistoryItemText(item));
++					}
++				}, &st::menuIconCopy);
+ 				result->addAction(tr::lng_context_copy_text(tr::now), [=] {
+ 					if (const auto item = owner->message(itemId)) {
+ 						if (!list->showCopyRestriction(item)) {

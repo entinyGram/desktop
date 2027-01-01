@@ -272,6 +272,7 @@
 "lng_entiny_only_selected_edits" = "Сохранять правки только в выбранных чатах";
 "lng_entiny_skip_deleted_bots" = "Не оставлять в чатах удалённые сообщения ботов";
 "lng_entiny_keep_reply_position" = "Не прокручивать после ответа";
+"lng_entiny_copy_markdown" = "Копировать как Markdown";
 "lng_entiny_markdown_links" = "Ссылки Markdown в тексте";
 "lng_entiny_send_to_discuss_without_join" = "Писать в комментарии без вступления";
 "lng_entiny_send_inline_without_via" = "Отправлять инлайн-результаты без via";
