@@ -202,6 +202,9 @@ QString FormatResult(double value) {
 		return u"0"_q;
 	}
 	const auto magnitude = std::abs(value);
+	if (magnitude < 1e15 && std::trunc(value) == value) {
+		return QString::number(value, 'f', 0);
+	}
 	auto digits = QString::number(magnitude, 'e', 11);
 	const auto e = digits.indexOf(u'e');
 	const auto exponent = digits.mid(e + 1).toInt();
