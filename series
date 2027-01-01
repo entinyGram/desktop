@@ -267,6 +267,7 @@ entiny/search_deeplink.patch
 entiny/search_only_matches.patch
 entiny/seekable_gifs.patch
 entiny/send_error.patch
+entiny/voice_effects.patch
 entiny/session_login.patch
 entiny/settings_titles.patch
 entiny/strict_downloads.patch

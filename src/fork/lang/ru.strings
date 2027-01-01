@@ -587,6 +587,16 @@
 "lng_entiny_sleep_timer_minutes" = "Приостановить через {minutes} мин";
 "lng_entiny_sleep_timer_track" = "Остановить после текущего трека";
 "lng_entiny_sleep_timer_off" = "Выключить таймер сна";
+"lng_entiny_voice_effects" = "Эффекты голосовых сообщений";
+"lng_entiny_voice_original" = "Исходный голос";
+"lng_entiny_voice_echo" = "Эхо";
+"lng_entiny_voice_robot" = "Робот";
+"lng_entiny_voice_radio" = "Радио";
+"lng_entiny_voice_tremolo" = "Тремоло";
+"lng_entiny_voice_working" = "Обработка голоса…";
+"lng_entiny_voice_failed" = "Эффект недоступен. Звук не изменён.";
+"lng_entiny_voice_hint" = "Правый клик на кнопке воспроизведения — эффекты голоса";
+"lng_entiny_voice_effects_about" = "Прослушивайте запись до отправки. Правый клик на кнопке воспроизведения позволяет выбрать эффект или вернуть оригинал. Продолжение записи сбрасывает эффект.";
 "lng_entiny_voice_enhance" = "Усиливать тихий голос при записи";
 "lng_entiny_fast_file_upload" = "Ускоренная отправка файлов";
 "lng_entiny_fast_file_download" = "Ускорение скачивания";

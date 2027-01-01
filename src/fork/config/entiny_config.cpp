@@ -256,6 +256,7 @@ Toggle SmartLongCaptions("smart_long_captions");
 Toggle CallInsights("call_insights");
 
 Toggle VoiceEnhance("voice_enhance");
+Toggle VoiceEffects("voice_effects");
 
 Toggle MusicSleepTimer("music_sleep_timer");
 Toggle StopSongAutoplayNext("stop_song_autoplay_next");

@@ -194,6 +194,7 @@ open **settings → entinyGram** to find the fork’s controls. see the [readme]
 - show spoilers directly, off by default: text and media spoilers in chat messages, replies, shared media and media viewer captions open without a click, view-once, sensitive and paid media stay covered
 - hide last message preview, off by default: chat list and search previews are shown under a spoiler without media thumbnails
 - confirm before sending stickers and GIFs, preview voice and video messages before sending, separate switches, all off by default
+- preview voice messages before sending and right-click Play for echo, robot, radio, tremolo or the original. Effects are local, reset when recording resumes and are off by default
 - ghost mode can send messages without sound, Saved Messages excluded, off by default
 - ghost mode can send messages as scheduled about 12 seconds ahead so sending does not show you online; Saved Messages, bots and paid chats are skipped, off by default
 - ghost mode can join a live stream or voice chat as an available channel or group identity instead of yourself, and asks, joins as you, or stays out when that is not possible, including live stories, off by default

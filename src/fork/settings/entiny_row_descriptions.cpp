@@ -308,6 +308,7 @@ using Producer = rpl::producer<QString>;
 		{ u"entiny/unlimited-recent-stickers"_q, [] { return Producer(tr::lng_entiny_desc_unlimited_recent_stickers()); } },
 		{ u"entiny/unread-chats-alphabetical"_q, [] { return Producer(tr::lng_entiny_desc_unread_chats_alphabetical()); } },
 		{ u"entiny/unread-chats-first"_q, [] { return Producer(tr::lng_entiny_desc_unread_chats_first()); } },
+		{ u"entiny/voice-effects"_q, [] { return Producer(tr::lng_entiny_voice_effects_about()); } },
 		{ u"entiny/voice-enhance"_q, [] { return Producer(tr::lng_entiny_desc_voice_enhance()); } },
 		{ u"entiny/warn-link-mismatch"_q, [] { return Producer(tr::lng_entiny_desc_warn_link_mismatch()); } },
 		{ u"entiny/web-preview-replace-on-paste"_q, [] { return Producer(tr::lng_entiny_desc_web_preview_replace_on_paste()); } },

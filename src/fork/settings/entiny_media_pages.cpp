@@ -90,6 +90,11 @@ void BuildMedia(SectionBuilder &builder) {
 		Config::VoiceEnhance);
 	AddEntinyToggle(
 		builder,
+		u"entiny/voice-effects"_q,
+		tr::lng_entiny_voice_effects(),
+		Config::VoiceEffects);
+	AddEntinyToggle(
+		builder,
 		u"entiny/keep-screen-on-recording"_q,
 		tr::lng_entiny_keep_screen_on_recording(),
 		Config::KeepScreenOnRecording);

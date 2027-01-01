@@ -1,0 +1,270 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graveyard9988 <116078041+Graveyard9988@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 03:50:36 +0330
+Subject: preview optional voice effects locally before sending.
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/lang.strings         |  10 ++
+ .../history_view_voice_record_bar.cpp         | 143 +++++++++++++++++-
+ 3 files changed, 153 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1245,6 +1245,8 @@ PRIVATE
+     entiny/links/entiny_link_mismatch.h
+     entiny/links/entiny_tracking.cpp
+     entiny/links/entiny_tracking.h
++    entiny/media/entiny_voice_effect.cpp
++    entiny/media/entiny_voice_effect.h
+     entiny/media/entiny_voice_enhance.h
+     entiny/media/entiny_anonymous_file_name.cpp
+     entiny/media/entiny_anonymous_file_name.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 0000000..0000000 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -10037,6 +10037,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_entiny_sleep_timer_minutes" = "Pause in {minutes} minutes";
+ "lng_entiny_sleep_timer_track" = "Stop at the end of this track";
+ "lng_entiny_sleep_timer_off" = "Turn off sleep timer";
++"lng_entiny_voice_effects" = "Voice message effects";
++"lng_entiny_voice_original" = "Original voice";
++"lng_entiny_voice_echo" = "Echo";
++"lng_entiny_voice_robot" = "Robot";
++"lng_entiny_voice_radio" = "Radio";
++"lng_entiny_voice_tremolo" = "Tremolo";
++"lng_entiny_voice_working" = "Processing voice message…";
++"lng_entiny_voice_failed" = "Effect unavailable. Previous audio kept.";
++"lng_entiny_voice_hint" = "Right-click Play for voice effects";
++"lng_entiny_voice_effects_about" = "Preview before sending. Right-click Play to choose an effect or restore the original. Resuming recording resets the effect.";
+ "lng_entiny_voice_enhance" = "Boost quiet voice recordings";
+ "lng_entiny_fast_file_upload" = "Faster file uploads";
+ "lng_entiny_fast_file_download" = "Faster downloads";
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
+index 0000000..0000000 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
+@@ -15,6 +15,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/unixtime.h"
+ #include "entiny/config/entiny_config.h"
+ #include "entiny/media/entiny_round_video.h"
++#include "entiny/media/entiny_voice_effect.h"
++#include "base/weak_ptr.h"
++#include "ui/widgets/popup_menu.h"
++#include "ui/toast/toast.h"
++#include "styles/style_widgets.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "calls/calls_instance.h"
+ #include "chat_helpers/compose/compose_show.h"
+@@ -727,7 +732,7 @@ QPoint TTLButton::prepareRippleStartPosition() const {
+ 
+ } // namespace
+ 
+-class ListenWrap final {
++class ListenWrap final : public base::has_weak_ptr {
+ public:
+ 	ListenWrap(
+ 		not_null<Ui::RpWidget*> parent,
+@@ -743,6 +748,11 @@ public:
+ 	void prepareForSendAnimation();
+ 	[[nodiscard]] rpl::producer<> stopRequests() const;
+ 	void applyTrimBeforeSend();
++	void resetEffectForResume();
++	[[nodiscard]] bool effectBusy() const { return _render != nullptr; }
++	[[nodiscard]] bool effectMenuShown() const {
++		return _effectMenu && _effectMenu->isVisible();
++	}
+ 
+ 	void playPause();
+ 	[[nodiscard]] std::shared_ptr<Ui::DynamicImage> videoPreview();
+@@ -768,6 +778,9 @@ private:
+ 
+ 	void init();
+ 	void initPlayButton();
++	void showEffects();
++	void chooseEffect(Entiny::Voice::Effect effect, QString name);
++	void replaceVoice(QByteArray bytes, VoiceWaveform waveform);
+ 	void initPlayProgress();
+ 	void applyTrimSelection(bool resetSelection);
+ 	void updateControlGeometry();
+@@ -809,6 +822,11 @@ private:
+ 	const bool _video = false;
+ 	const crl::time _originalDuration;
+ 	const VoiceWaveform _originalWaveform;
++	QByteArray _originalVoice;
++	base::unique_qptr<Ui::PopupMenu> _effectMenu;
++	std::shared_ptr<std::atomic<bool>> _render;
++	Entiny::Voice::Effect _effect = Entiny::Voice::Effect::Original;
++	bool _effectsClosed = false;
+ 	const base::unique_qptr<Ui::IconButton> _delete;
+ 	const style::font &_durationFont;
+ 	QString _duration;
+@@ -1183,6 +1201,21 @@ void ListenWrap::initPlayButton() {
+ 		_playPause.paint(p, st::historyRecordVoiceFgActiveIcon);
+ 	}, _playPauseButton->lifetime());
+ 
++	if (!_video && ::Entiny::Config::VoiceEffects.current()) {
++		_playPauseButton->setToolTip(tr::lng_entiny_voice_hint(tr::now));
++		base::install_event_filter(_playPauseButton.get(), [=](not_null<QEvent*> e) {
++			if (e->type() == QEvent::ContextMenu && !_effectsClosed) {
++				showEffects();
++				return base::EventFilterResult::Cancel;
++			}
++			return base::EventFilterResult::Continue;
++		});
++		_lifetime.add([=] {
++			if (_render) {
++				_render->store(true);
++			}
++		});
++	}
+ 	_playPauseButton->setClickedCallback([=] {
+ 		playPause();
+ 	});
+@@ -1938,7 +1971,104 @@ void ListenWrap::prepareForSendAnimation() {
+ 	}
+ }
+ 
++void ListenWrap::showEffects() {
++	using Effect = ::Entiny::Voice::Effect;
++	_effectMenu = base::make_unique_q<Ui::PopupMenu>(
++		_playPauseButton.get(), st::popupMenuWithIcons);
++	const auto add = [&](Effect effect, QString name) {
++		_effectMenu->addAction(
++			(effect == _effect ? u"✓ "_q : QString()) + name,
++			crl::guard(this, [=] { chooseEffect(effect, name); }));
++	};
++	add(Effect::Original, tr::lng_entiny_voice_original(tr::now));
++	add(Effect::Echo, tr::lng_entiny_voice_echo(tr::now));
++	add(Effect::Robot, tr::lng_entiny_voice_robot(tr::now));
++	add(Effect::Radio, tr::lng_entiny_voice_radio(tr::now));
++	add(Effect::Tremolo, tr::lng_entiny_voice_tremolo(tr::now));
++	_effectMenu->popup(_playPauseButton->mapToGlobal(QPoint()));
++}
++
++void ListenWrap::replaceVoice(QByteArray bytes, VoiceWaveform waveform) {
++	if (isInPlayer()) {
++		::Media::Player::instance()->stop(AudioMsgId::Type::Voice, true);
++	}
++	_data->content = std::move(bytes);
++	_data->waveform = std::move(waveform);
++	_mediaView->setBytes(_data->content);
++	_document->size = _data->content.size();
++	_voiceData->waveform = _data->waveform;
++	_voiceData->wavemax = _voiceData->waveform.empty()
++		? uchar(0)
++		: *ranges::max_element(_voiceData->waveform);
++	_playProgress = anim::value();
++	_parent->update();
++}
++
++void ListenWrap::resetEffectForResume() {
++	_effectsClosed = true;
++	if (_render) {
++		_render->store(true);
++		_render.reset();
++	}
++	if (_effect != ::Entiny::Voice::Effect::Original) {
++		replaceVoice(_originalVoice, _originalWaveform);
++		_effect = ::Entiny::Voice::Effect::Original;
++	}
++}
++
++void ListenWrap::chooseEffect(Entiny::Voice::Effect effect, QString name) {
++	if (_effectsClosed || _video) {
++		return;
++	}
++	if (_render) {
++		_render->store(true);
++		_render.reset();
++	}
++	if (effect == _effect) {
++		return;
++	}
++	if (_originalVoice.isEmpty()) {
++		_originalVoice = _data->content;
++	}
++	if (effect == ::Entiny::Voice::Effect::Original) {
++		replaceVoice(_originalVoice, _originalWaveform);
++		_effect = effect;
++		Ui::Toast::Show(_parent->window(), name);
++		return;
++	}
++	const auto token = _render = std::make_shared<std::atomic<bool>>(false);
++	const auto source = _originalVoice;
++	const auto weak = base::make_weak(this);
++	Ui::Toast::Show(_parent->window(), tr::lng_entiny_voice_working(tr::now));
++	crl::async([=] {
++		auto bytes = ::Entiny::Voice::Render(source, effect, *token);
++		if (*token) {
++			return;
++		}
++		auto waveform = bytes.isEmpty()
++			? VoiceWaveform()
++			: audioCountWaveform(Core::FileLocation(), bytes);
++		crl::on_main(weak, [=, bytes = std::move(bytes), waveform = std::move(waveform)]() mutable {
++			if (_render != token || *token) {
++				return;
++			}
++			_render.reset();
++			if (bytes.isEmpty()) {
++				Ui::Toast::Show(_parent->window(), tr::lng_entiny_voice_failed(tr::now));
++				return;
++			}
++			replaceVoice(std::move(bytes), waveform.empty()
++				? _originalWaveform : std::move(waveform));
++			_effect = effect;
++			Ui::Toast::Show(_parent->window(), name);
++		});
++	});
++}
++
+ void ListenWrap::playPause() {
++	if (_render) {
++		return;
++	}
+ 	if (_video) {
+ 		_trimLoopTimer.cancel();
+ 		_trimPreview->frozen = false;
+@@ -2779,6 +2909,7 @@ void VoiceRecordBar::prepareOnSendPress() {
+ }
+ 
+ void VoiceRecordBar::applyListenTrimForResume() {
++	_listen->resetEffectForResume();
+ 	const auto beforeDuration = _data.duration;
+ 	const auto beforeSize = _data.content.size();
+ 	_listen->applyTrimBeforeSend();
+@@ -3110,7 +3241,8 @@ void VoiceRecordBar::recordUpdated(quint16 level, int samples) {
+ 
+ void VoiceRecordBar::stop(bool send) {
+ 	const auto confirm = send
+-		&& ::Entiny::Config::ConfirmSendVoice.current();
++		&& (::Entiny::Config::ConfirmSendVoice.current()
++			|| (!_recordingVideo && ::Entiny::Config::VoiceEffects.current()));
+ 	if (confirm && _recordingSamples < ::Media::Player::kDefaultFrequency) {
+ 		send = false;
+ 	}
+@@ -3409,6 +3541,10 @@ void VoiceRecordBar::drawMessage(QPainter &p, float64 recordActive) {
+ 
+ void VoiceRecordBar::requestToSendWithOptions(Api::SendOptions options) {
+ 	if (isListenState()) {
++		if (_listen->effectBusy()) {
++			_show->showToast(tr::lng_entiny_voice_working(tr::now));
++			return;
++		}
+ 		if (takeTTLState()) {
+ 			options.ttlSeconds = std::numeric_limits<int>::max();
+ 		}
+@@ -3585,6 +3721,9 @@ void VoiceRecordBar::installListenStateFilter() {
+ 			|| _send->type() == Ui::SendButton::Type::Schedule)) {
+ 			return Result::Continue;
+ 		}
++		if (_listen && _listen->effectMenuShown()) {
++			return Result::Continue;
++		}
+ 		switch(e->type()) {
+ 		case QEvent::KeyPress: {
+ 			const auto keyEvent = static_cast<QKeyEvent*>(e.get());

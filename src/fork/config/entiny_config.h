@@ -128,6 +128,7 @@ extern Toggle SmartLongCaptions;
 extern Toggle CallInsights;
 
 extern Toggle VoiceEnhance;
+extern Toggle VoiceEffects;
 
 extern Toggle MusicSleepTimer;
 extern Toggle StopSongAutoplayNext;
