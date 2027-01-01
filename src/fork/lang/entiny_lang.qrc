@@ -2,5 +2,23 @@
   <qresource prefix="/entiny/lang">
     <file>uk.strings</file>
     <file>ru.strings</file>
+    <file>ar.strings</file>
+    <file>bn.strings</file>
+    <file>ckb.strings</file>
+    <file>fa.strings</file>
+    <file>fil.strings</file>
+    <file>hi.strings</file>
+    <file>ja.strings</file>
+    <file>kk.strings</file>
+    <file>ko.strings</file>
+    <file>ne.strings</file>
+    <file>ps.strings</file>
+    <file>sw.strings</file>
+    <file>tg.strings</file>
+    <file>tk.strings</file>
+    <file>tr.strings</file>
+    <file>ur.strings</file>
+    <file>uz.strings</file>
+    <file>vi.strings</file>
   </qresource>
 </RCC>
